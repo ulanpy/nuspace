@@ -26,6 +26,7 @@ interface CourseSearchProps {
   /** Which saved plan the course is added to. */
   scheduleId: number | null
   syllabusLinks: SyllabusLinks
+  onAdded: (id: number) => void
 }
 
 export function CourseSearch({
@@ -34,8 +35,10 @@ export function CourseSearch({
   addedCodes,
   scheduleId,
   syllabusLinks,
+  onAdded,
 }: CourseSearchProps) {
   const [input, setInput] = useState("")
+  const [searchOpen, setSearchOpen] = useState(false)
   const addCourse = useAddPlannerCourse({ scheduleId })
 
   // Normalizing before it reaches the query key means a Cyrillic-layout search
@@ -43,11 +46,18 @@ export function CourseSearch({
   const query = useQuery(
     courseSearchQueryOptions(term, normalizeCourseQuery(input))
   )
+  const showResults = searchOpen && normalizeCourseQuery(input).length > 0
 
   const results: PlannerSearchResult[] = query.data?.items ?? []
 
   return (
-    <div className="mt-3 min-w-0 space-y-2">
+    <div
+      className="relative mt-3 min-w-0"
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget))
+          setSearchOpen(false)
+      }}
+    >
       <label htmlFor="course-search" className="sr-only">
         Search courses
       </label>
@@ -56,25 +66,37 @@ export function CourseSearch({
         value={input}
         onChange={(event) => {
           setInput(event.target.value)
+          setSearchOpen(true)
+        }}
+        onFocus={() => {
+          setSearchOpen(true)
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") setSearchOpen(false)
         }}
         placeholder="Search by code (e.g., MATH 161)"
         autoComplete="off"
       />
 
-      {query.isError && (
+      {addCourse.isError && (
+        <p role="alert" className="mt-2 text-sm text-destructive">
+          Could not add the course. Try again.
+        </p>
+      )}
+      {showResults && query.isError && (
         <p className="text-sm text-destructive">
           Course search is unavailable right now.
         </p>
       )}
 
-      {query.isSuccess && results.length === 0 && (
+      {showResults && query.isSuccess && results.length === 0 && (
         <p className="text-sm text-muted-foreground">
           No courses match that code in {termLabel}.
         </p>
       )}
 
-      {results.length > 0 && (
-        <ul className="max-h-96 min-w-0 divide-y divide-border/60 overflow-x-hidden overflow-y-auto rounded-xl border border-border/60 bg-card shadow-lg">
+      {showResults && results.length > 0 && (
+        <ul className="absolute inset-x-0 top-full z-20 mt-2 max-h-96 min-w-0 divide-y divide-border/60 overflow-x-hidden overflow-y-auto rounded-xl border border-border/60 bg-card shadow-lg">
           {results.map((result) => {
             const isAdded = addedCodes.has(result.course_code)
             const meta = [
@@ -110,12 +132,21 @@ export function CourseSearch({
                     className="shrink-0 self-start"
                     disabled={isAdded || addCourse.isPending}
                     onClick={() => {
-                      addCourse.mutate({
-                        course_code: result.course_code,
-                        term_value: term,
-                        term_label: termLabel,
-                        level: result.level,
-                      })
+                      addCourse.mutate(
+                        {
+                          course_code: result.course_code,
+                          term_value: term,
+                          term_label: termLabel,
+                          level: result.level,
+                        },
+                        {
+                          onSuccess: (course) => {
+                            setInput("")
+                            setSearchOpen(false)
+                            onAdded(course.id)
+                          },
+                        }
+                      )
                     }}
                   >
                     {isAdded ? (

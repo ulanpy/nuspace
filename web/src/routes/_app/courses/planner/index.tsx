@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router"
 import { useCallback } from "react"
 import { z } from "zod"
 
-import { Page } from "@/components/shared/page"
+import { CoursesPage } from "@/components/layouts/courses"
 
 import { ScheduleBuilderScreen } from "@/components/routes/courses/planner"
 
@@ -48,8 +48,8 @@ function ScheduleBuilderRoute() {
   )
 
   return (
-    <Page title="Schedule Builder">
+    <CoursesPage>
       <ScheduleBuilderScreen search={search} onSearchChange={onSearchChange} />
-    </Page>
+    </CoursesPage>
   )
 }

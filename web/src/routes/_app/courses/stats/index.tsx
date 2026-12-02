@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router"
 import { useCallback } from "react"
 import { z } from "zod"
 
-import { Page } from "@/components/shared/page"
+import { CoursesPage } from "@/components/layouts/courses"
 
 import { StatisticsScreen } from "@/components/routes/courses/stats"
 
@@ -45,8 +45,8 @@ function StatisticsRoute() {
   )
 
   return (
-    <Page title="Statistics">
+    <CoursesPage>
       <StatisticsScreen search={search} onSearchChange={onSearchChange} />
-    </Page>
+    </CoursesPage>
   )
 }

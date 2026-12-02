@@ -54,7 +54,10 @@ export function CourseSummary({
   ]
 
   return (
-    <Card size="sm" className="gap-3 p-4">
+    <Card
+      size="sm"
+      className="gap-3 rounded-md border border-border p-4 ring-0"
+    >
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
           Course summary

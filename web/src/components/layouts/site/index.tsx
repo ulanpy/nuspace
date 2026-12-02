@@ -19,8 +19,8 @@ export type { RailSection, ShellOptions } from "./types"
  * every match root first, so a layout route's sections cover its subtree and a
  * deeper route can override a key:
  *
- *     export const Route = createFileRoute("/_app/courses")({
- *       staticData: { shell: { sections: COURSES_SECTIONS } },
+ *     export const Route = createFileRoute("/_app/_account")({
+ *       staticData: { shell: { sections: ACCOUNT_SECTIONS } },
  *     })
  */
 export function SiteLayout() {

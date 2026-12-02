@@ -16,7 +16,6 @@ import {
   courseScoreCeiling,
   departmentAccent,
   formatGpa,
-  formatPoints,
   formatWeight,
   gradeBreakdown,
   isGraded,
@@ -111,7 +110,7 @@ export function CourseDetail({
   const ceiling = scoreToGpa(courseScoreCeiling(items))
 
   return (
-    <Card className="@container gap-4 p-4 sm:p-5">
+    <Card className="@container gap-4 rounded-lg border border-border p-4 ring-0 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
         <div className="flex min-w-0 items-center gap-2">
           <span
@@ -189,13 +188,16 @@ export function CourseDetail({
             <TableBody>
               {items.map((item) => {
                 const done = isGraded(item)
-                const contribution = done
-                  ? (item.obtained_score / item.max_score) *
-                    (item.total_weight_pct ?? 0)
+                const scoreRatio = done
+                  ? item.obtained_score / item.max_score
                   : null
+                const contribution =
+                  scoreRatio === null
+                    ? null
+                    : scoreRatio * (item.total_weight_pct ?? 0)
 
                 return (
-                  <TableRow key={item.id}>
+                  <TableRow key={item.id} className="border-0">
                     <TableCell className="min-w-24 py-2 pr-3 font-medium whitespace-normal text-foreground">
                       {item.item_name}
                       {/* The Status column is hidden in a narrow card; the
@@ -215,9 +217,15 @@ export function CourseDetail({
                         : formatWeight(item.total_weight_pct)}
                     </TableCell>
                     <TableCell className="py-2 pr-3 text-right tabular-nums">
-                      {done
-                        ? `${formatPoints(item.obtained_score)} / ${formatPoints(item.max_score)}`
-                        : "—"}
+                      {scoreRatio === null ? (
+                        "—"
+                      ) : (
+                        <span
+                          title={`${item.obtained_score} / ${item.max_score}`}
+                        >
+                          {formatWeight(scoreRatio * 100)}
+                        </span>
+                      )}
                     </TableCell>
                     <TableCell className="py-2 pr-3 text-right tabular-nums @max-md:hidden">
                       {contribution === null ? "—" : formatWeight(contribution)}

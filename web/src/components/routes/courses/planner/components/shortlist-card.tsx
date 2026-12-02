@@ -9,8 +9,8 @@ import { normalizeTitle } from "@/lib/courses/planner/schedule"
 import type { PlannerCourse } from "@/lib/courses/planner"
 
 /**
- * One planned course in the shortlist. Selecting it opens its section
- * controls under the schedule; the bin takes it out of the plan.
+ * One planned course in the shortlist. Selecting it changes the section
+ * controls above the schedule.
  */
 export function ShortlistCard({
   course,

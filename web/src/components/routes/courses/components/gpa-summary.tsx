@@ -35,9 +35,9 @@ export function GpaSummaryCard({ summary }: { summary: GpaSummary }) {
   const { current, projected, ceiling, excludedCount } = summary
 
   return (
-    <Card className="gap-4 p-4 lg:flex-row lg:items-center lg:gap-6 lg:p-5">
+    <Card className="gap-4 rounded-lg border border-border px-4 py-3.5 ring-0 sm:flex-row sm:items-center sm:gap-6 sm:px-5">
       <div className="flex shrink-0 items-baseline gap-2">
-        <p className="text-3xl leading-none font-semibold tracking-tight tabular-nums">
+        <p className="text-[2rem] leading-none font-semibold tracking-tight tabular-nums">
           {formatGpa(current)}
         </p>
         <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
@@ -45,7 +45,7 @@ export function GpaSummaryCard({ summary }: { summary: GpaSummary }) {
         </span>
       </div>
 
-      <div className="min-w-0 flex-1 lg:min-w-44">
+      <div className="min-w-0 flex-1 sm:min-w-32 sm:px-2">
         {/* Decorative: the figures beside it are already text, so a
             progressbar role would read the same numbers twice. */}
         <div
@@ -73,7 +73,7 @@ export function GpaSummaryCard({ summary }: { summary: GpaSummary }) {
         </div>
       </div>
 
-      <dl className="flex shrink-0 items-stretch gap-5 lg:gap-6">
+      <dl className="flex shrink-0 items-stretch gap-5 sm:gap-6">
         <Metric
           icon={TrendingUpIcon}
           label="Projected"
