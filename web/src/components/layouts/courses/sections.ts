@@ -5,25 +5,24 @@ import {
   GraduationCapIcon,
 } from "lucide-react"
 
-import type { RailSection } from "@/components/layouts/site"
-
-/**
- * The four courses sections, in the site shell's rail (a sheet from the
- * header's burger below `md`). Each is a real child route, not `useState`, so
- * it is linkable, back-button-able and separately code-split: the schedule
- * builder and degree audit are the two heaviest screens in the app.
- */
-export const COURSES_SECTIONS: readonly RailSection[] = [
+export const COURSES_SECTIONS = [
   { to: "/courses", label: "My Courses", icon: BookOpenIcon, exact: true },
   {
     to: "/courses/stats",
     label: "Statistics",
     icon: ChartNoAxesColumnIcon,
+    exact: false,
   },
   {
     to: "/courses/planner",
     label: "Schedule Builder",
     icon: CalendarDaysIcon,
+    exact: false,
   },
-  { to: "/courses/audit", label: "Degree Audit", icon: GraduationCapIcon },
-]
+  {
+    to: "/courses/audit",
+    label: "Degree Audit",
+    icon: GraduationCapIcon,
+    exact: false,
+  },
+] as const

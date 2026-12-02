@@ -22,7 +22,7 @@ import {
 } from "@/lib/courses/planner"
 import { CourseSearch } from "@/components/routes/courses/planner/components/course-search"
 import { PlanSwitcher } from "@/components/routes/courses/planner/components/plan-switcher"
-import { PlannerCourseCard } from "@/components/routes/courses/planner/components/planner-course-card"
+import { SectionPicker } from "@/components/routes/courses/planner/components/section-picker"
 import { ShortlistCard } from "@/components/routes/courses/planner/components/shortlist-card"
 import {
   ScheduleAgenda,
@@ -31,8 +31,7 @@ import {
 import {
   findClashes,
   formatScheduleShortlist,
-  formatDays,
-  formatRoom,
+  sectionTypeKey,
   parseCollapseEmptyEdges,
   timedEvents,
   selectionSnapshot,
@@ -53,6 +52,7 @@ import { Card } from "@/components/ui/card"
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuTrigger,
@@ -113,7 +113,7 @@ function PlannerView({
   scheduleId,
   requestedCourseId,
   onCourseSelect,
-  termSelect,
+  termControl,
   planSwitcher,
 }: {
   planner: PlannerSchedule
@@ -122,10 +122,13 @@ function PlannerView({
   scheduleId: number | null
   requestedCourseId: number | undefined
   onCourseSelect: (id: number) => void
-  termSelect: ReactNode
+  termControl: ReactNode
   planSwitcher: ReactNode
 }) {
-  const [detail, setDetail] = useState<SectionEvent | null>(null)
+  const [picker, setPicker] = useState<{
+    courseId: number
+    typeKey?: string
+  } | null>(null)
   const [confirmingReset, setConfirmingReset] = useState(false)
   const [collapseEmptyEdges, setCollapseEmptyEdges] = useState(() => {
     if (typeof window === "undefined") return false
@@ -152,18 +155,13 @@ function PlannerView({
     planner.courses[0] ??
     null
 
-  const [previousScheduleId, setPreviousScheduleId] = useState(scheduleId)
-  const detailCourse = planner.courses.find(
-    (course) => course.id === detail?.course.id
-  )
-  const detailSection = detailCourse?.sections.find(
-    (section) => section.id === detail?.section.id
-  )
-  if (previousScheduleId !== scheduleId) {
-    setPreviousScheduleId(scheduleId)
-    setDetail(null)
-  } else if (detail && !detailSection?.is_selected) {
-    setDetail(null)
+  const openPicker = (courseId: number, typeKey?: string) => {
+    if (courseId !== requestedCourseId) onCourseSelect(courseId)
+    setPicker({ courseId, typeKey })
+  }
+
+  const openEventPicker = ({ course, section }: SectionEvent) => {
+    openPicker(course.id, sectionTypeKey(section.section_code))
   }
 
   const changeCrop = (next: boolean) => {
@@ -226,14 +224,16 @@ function PlannerView({
           <PanelCard>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-semibold">Find a course</h2>
-              {termSelect}
+              {termControl}
             </div>
             <CourseSearch
+              key={term}
               term={term}
               termLabel={termLabel}
               addedCodes={addedCodes}
               scheduleId={scheduleId}
               syllabusLinks={syllabusLinks}
+              onAdded={openPicker}
             />
           </PanelCard>
 
@@ -250,40 +250,42 @@ function PlannerView({
                   }
                 />
                 <DropdownMenuContent align="end" className="w-64">
-                  <DropdownMenuLabel>Course actions</DropdownMenuLabel>
-                  <DropdownMenuItem
-                    className="items-start py-2"
-                    disabled={autoBuild.isPending || noCourses}
-                    onClick={runAutoBuild}
-                  >
-                    {autoBuild.isPending ? (
-                      <Loader2Icon className="animate-spin" aria-hidden />
-                    ) : (
-                      <WandSparklesIcon aria-hidden />
-                    )}
-                    <div className="min-w-0">
-                      <p className="leading-none font-medium">Auto-build</p>
-                      <p className="mt-1 text-xs font-normal text-muted-foreground">
-                        Pick a conflict-free set of sections.
-                      </p>
-                    </div>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    className="items-start py-2"
-                    variant="destructive"
-                    disabled={resetPlanner.isPending || noCourses}
-                    onClick={() => {
-                      setConfirmingReset(true)
-                    }}
-                  >
-                    <RotateCcwIcon aria-hidden />
-                    <div className="min-w-0">
-                      <p className="leading-none font-medium">Reset plan</p>
-                      <p className="mt-1 text-xs font-normal text-muted-foreground">
-                        Remove every course and section in this plan.
-                      </p>
-                    </div>
-                  </DropdownMenuItem>
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel>Course actions</DropdownMenuLabel>
+                    <DropdownMenuItem
+                      className="items-start py-2"
+                      disabled={autoBuild.isPending || noCourses}
+                      onClick={runAutoBuild}
+                    >
+                      {autoBuild.isPending ? (
+                        <Loader2Icon className="animate-spin" aria-hidden />
+                      ) : (
+                        <WandSparklesIcon aria-hidden />
+                      )}
+                      <div className="min-w-0">
+                        <p className="leading-none font-medium">Auto-build</p>
+                        <p className="mt-1 text-xs font-normal text-muted-foreground">
+                          Pick a conflict-free set of sections.
+                        </p>
+                      </div>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      className="items-start py-2"
+                      variant="destructive"
+                      disabled={resetPlanner.isPending || noCourses}
+                      onClick={() => {
+                        setConfirmingReset(true)
+                      }}
+                    >
+                      <RotateCcwIcon aria-hidden />
+                      <div className="min-w-0">
+                        <p className="leading-none font-medium">Reset plan</p>
+                        <p className="mt-1 text-xs font-normal text-muted-foreground">
+                          Remove every course and section in this plan.
+                        </p>
+                      </div>
+                    </DropdownMenuItem>
+                  </DropdownMenuGroup>
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>
@@ -380,19 +382,32 @@ function PlannerView({
           </p>
         )}
 
+        {activeCourse && (
+          <SectionPicker
+            key={activeCourse.id}
+            course={activeCourse}
+            events={events}
+            scheduleId={scheduleId}
+            open={picker?.courseId === activeCourse.id}
+            typeKey={picker?.typeKey}
+            onOpen={(typeKey) => openPicker(activeCourse.id, typeKey)}
+            onClose={() => setPicker(null)}
+          />
+        )}
+
         {events.length > 0 && (
           <>
             <div className="md:hidden">
               <ScheduleAgenda
                 events={events}
-                onSelect={setDetail}
+                onSelect={openEventPicker}
                 collapseEmptyEdges={collapseEmptyEdges}
               />
             </div>
             <div className="hidden md:block">
               <WeeklyGrid
                 events={events}
-                onSelect={setDetail}
+                onSelect={openEventPicker}
                 collapseEmptyEdges={collapseEmptyEdges}
               />
             </div>
@@ -400,64 +415,10 @@ function PlannerView({
         )}
         {events.length === 0 && (
           <Card className="border-dashed p-8 text-center text-sm text-muted-foreground">
-            Select sections below to populate the schedule preview.
+            {noCourses
+              ? "Add a course to start planning your week."
+              : "Choose a section above to add it to your schedule."}
           </Card>
-        )}
-
-        {detail && (
-          <Card className="space-y-1 p-4 text-sm">
-            <p className="font-semibold">
-              {detail.course.course_code} · {detail.section.section_code}
-            </p>
-            <p className="text-muted-foreground">
-              {formatDays(detail.section)} · {detail.section.times}
-            </p>
-            {formatRoom(detail.section.room) && (
-              <p className="text-muted-foreground">
-                Room {formatRoom(detail.section.room)}
-              </p>
-            )}
-            {detail.section.faculty && (
-              <p className="text-muted-foreground">{detail.section.faculty}</p>
-            )}
-            {syllabusLink(syllabusLinks, detail.course.course_code) && (
-              <Button
-                nativeButton={false}
-                size="sm"
-                variant="outline"
-                render={
-                  <a
-                    href={syllabusLink(
-                      syllabusLinks,
-                      detail.course.course_code
-                    )}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    View syllabus
-                  </a>
-                }
-              />
-            )}
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => {
-                setDetail(null)
-              }}
-            >
-              Close
-            </Button>
-          </Card>
-        )}
-
-        {activeCourse && (
-          <PlannerCourseCard
-            key={activeCourse.id}
-            course={activeCourse}
-            clashes={clashes}
-            scheduleId={scheduleId}
-          />
         )}
       </div>
 
@@ -562,33 +523,36 @@ export function ScheduleBuilderScreen({
 
   const { options, planList, activeTerm, activeLabel } = loadState
 
-  const termSelect = (
-    <Select
-      value={activeTerm}
-      onValueChange={(value) => {
-        // Base UI reports a cleared select as null; that reads as "no
-        // explicit term", the default-to-newest case. Keep the plan:
-        // changing term is not leaving it.
-        onSearchChange((previous) => ({
-          ...previous,
-          term: value ?? undefined,
-        }))
-      }}
-    >
-      <SelectTrigger size="sm" aria-label="Term" className="w-auto">
-        {/* Without this, the trigger shows registrar id "825" instead of
+  const termControl =
+    options.length === 1 ? (
+      <Badge variant="secondary">{activeLabel}</Badge>
+    ) : (
+      <Select
+        value={activeTerm}
+        onValueChange={(value) => {
+          // Base UI reports a cleared select as null; that reads as "no
+          // explicit term", the default-to-newest case. Keep the plan:
+          // changing term is not leaving it.
+          onSearchChange((previous) => ({
+            ...previous,
+            term: value ?? undefined,
+          }))
+        }}
+      >
+        <SelectTrigger size="sm" aria-label="Term" className="w-auto">
+          {/* Without this, the trigger shows registrar id "825" instead of
             a useful term label such as "Fall 2026". */}
-        <SelectValue>{activeLabel}</SelectValue>
-      </SelectTrigger>
-      <SelectContent>
-        {options.map((option) => (
-          <SelectItem key={option.value} value={option.value}>
-            {option.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  )
+          <SelectValue>{activeLabel}</SelectValue>
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((option) => (
+            <SelectItem key={option.value} value={option.value}>
+              {option.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    )
 
   const planSwitcher = (
     <PlanSwitcher
@@ -609,7 +573,7 @@ export function ScheduleBuilderScreen({
           <PanelCard>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-semibold">Find a course</h2>
-              {termSelect}
+              {termControl}
             </div>
           </PanelCard>
         }
@@ -633,6 +597,7 @@ export function ScheduleBuilderScreen({
 
   return (
     <PlannerView
+      key={activePlanId}
       planner={plannerQuery.data}
       term={activeTerm}
       termLabel={activeLabel}
@@ -641,7 +606,7 @@ export function ScheduleBuilderScreen({
       onCourseSelect={(id) => {
         onSearchChange((previous) => ({ ...previous, course: id }))
       }}
-      termSelect={termSelect}
+      termControl={termControl}
       planSwitcher={planSwitcher}
     />
   )

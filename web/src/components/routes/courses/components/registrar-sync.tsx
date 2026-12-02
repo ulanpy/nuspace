@@ -2,7 +2,6 @@ import { useRef, useState } from "react"
 import { FileUp, Loader2, ShieldCheck } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 
@@ -39,15 +38,7 @@ export function RegistrarSync() {
   const result = active.data
 
   return (
-    <Card className="space-y-4 p-4">
-      <div>
-        <h2 className="font-semibold">Sync with the registrar</h2>
-        <p className="text-sm text-muted-foreground">
-          Pulls your registered courses and weekly schedule for the current
-          term.
-        </p>
-      </div>
-
+    <div className="space-y-4">
       {usePdf ? (
         <form
           onSubmit={(event) => {
@@ -161,6 +152,6 @@ export function RegistrarSync() {
       )}
 
       {result && <SyncSummary result={result} />}
-    </Card>
+    </div>
   )
 }

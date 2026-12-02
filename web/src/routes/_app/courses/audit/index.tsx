@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router"
 import { useCallback } from "react"
 import { z } from "zod"
 
-import { Page } from "@/components/shared/page"
+import { CoursesPage } from "@/components/layouts/courses"
 
 import { DegreeAuditScreen } from "@/components/routes/courses/audit"
 
@@ -41,8 +41,8 @@ function DegreeAuditRoute() {
   )
 
   return (
-    <Page title="Degree Audit">
+    <CoursesPage>
       <DegreeAuditScreen search={search} onSearchChange={onSearchChange} />
-    </Page>
+    </CoursesPage>
   )
 }
