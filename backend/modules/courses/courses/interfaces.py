@@ -5,6 +5,7 @@ from typing import List, Protocol, Tuple
 from backend.modules.courses.registrar.schemas import (
     CatalogCourse,
     ScheduleResponse,
+    ScheduleView,
     SemesterOption,
 )
 
@@ -13,9 +14,11 @@ class StudentScheduleRegistrar(Protocol):
     @property
     def schedule_index_uid(self) -> str: ...
 
-    async def sync_schedule(self, username: str, password: str) -> ScheduleResponse: ...
+    async def sync_schedule(
+        self, username: str, password: str, schedule_view: ScheduleView | None = None
+    ) -> ScheduleResponse: ...
 
-    async def get_active_semester(self) -> SemesterOption: ...
+    async def list_catalog_semesters(self) -> list[SemesterOption]: ...
 
     async def find_catalog_course(
         self, *, course_code: str, term_value: str

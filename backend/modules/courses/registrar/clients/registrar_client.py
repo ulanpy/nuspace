@@ -8,6 +8,7 @@ from backend.modules.courses.registrar.http import (
     ensure_registrar_response,
     registrar_unavailable_from_request_error,
 )
+from backend.modules.courses.registrar.schemas import ScheduleView
 from httpx import Cookies
 
 HOST = "https://registrar.nu.edu.kz"
@@ -151,7 +152,9 @@ class RegistrarClient:
         except json.JSONDecodeError:
             return response.text
 
-    async def fetch_schedule(self, username: str, password: str) -> dict[str, Any]:
+    async def fetch_schedule(
+        self, username: str, password: str, schedule_view: ScheduleView | None = None
+    ) -> dict[str, Any]:
         """
         Fetch personal timetable.
 
@@ -169,7 +172,14 @@ class RegistrarClient:
         access = await self._get_schedule_access()
 
         # A non-empty registration view wins during registration/add-drop.
-        if access.get("reg") == 1:
+        if schedule_view is not None:
+            if schedule_view == "reg" and access.get("reg") != 1:
+                raise ValueError(
+                    "Registrar does not expose a registration schedule for this account"
+                )
+            schedule_type = schedule_view
+            primary = await self._get_schedule(schedule_type)
+        elif access.get("reg") == 1:
             registration = await self._get_schedule("reg")
             if self._schedule_entry_count(registration) > 0:
                 schedule_type = "reg"

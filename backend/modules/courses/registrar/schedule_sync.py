@@ -1,6 +1,8 @@
 import logging
 from typing import Sequence
+from uuid import uuid4
 
+from backend.common.utils.meilisearch import wait_for_task
 from backend.modules.courses.registrar.schedule_gcs import (
     SCHEDULE_GCS_OBJECT,
     download_schedule_catalog,
@@ -36,30 +38,39 @@ SCHEDULE_FILTERABLE_ATTRIBUTES: Sequence[str] = ("term", "term_id", "school", "l
 async def _recreate_schedule_index(
     meilisearch_client: AsyncClient, documents: Sequence[dict]
 ) -> None:
-    delete_response = await meilisearch_client.delete(f"/indexes/{SCHEDULE_INDEX_UID}")
-    if delete_response.status_code not in (200, 202, 204, 404):
-        delete_response.raise_for_status()
-
-    create_response = await meilisearch_client.post(
-        "/indexes", json={"uid": SCHEDULE_INDEX_UID, "primaryKey": SCHEDULE_PRIMARY_KEY}
+    build_uid = f"{SCHEDULE_INDEX_UID}_{uuid4().hex}"
+    create = await meilisearch_client.post(
+        "/indexes", json={"uid": build_uid, "primaryKey": SCHEDULE_PRIMARY_KEY}
     )
-    create_response.raise_for_status()
-
-    if documents:
-        upload_response = await meilisearch_client.post(
-            f"/indexes/{SCHEDULE_INDEX_UID}/documents", json=documents
+    await wait_for_task(meilisearch_client, create)
+    try:
+        settings = await meilisearch_client.patch(
+            f"/indexes/{build_uid}/settings",
+            json={
+                "searchableAttributes": list(SCHEDULE_SEARCHABLE_ATTRIBUTES),
+                "filterableAttributes": list(SCHEDULE_FILTERABLE_ATTRIBUTES),
+            },
         )
-        upload_response.raise_for_status()
+        await wait_for_task(meilisearch_client, settings)
+        upload = await meilisearch_client.post(f"/indexes/{build_uid}/documents", json=documents)
+        await wait_for_task(meilisearch_client, upload)
 
-    settings_payload = {
-        "searchableAttributes": list(SCHEDULE_SEARCHABLE_ATTRIBUTES),
-        "filterableAttributes": list(SCHEDULE_FILTERABLE_ATTRIBUTES),
-    }
-    settings_response = await meilisearch_client.patch(
-        f"/indexes/{SCHEDULE_INDEX_UID}/settings",
-        json=settings_payload,
-    )
-    settings_response.raise_for_status()
+        live = await meilisearch_client.get(f"/indexes/{SCHEDULE_INDEX_UID}")
+        if live.status_code == 404:
+            create_live = await meilisearch_client.post(
+                "/indexes", json={"uid": SCHEDULE_INDEX_UID, "primaryKey": SCHEDULE_PRIMARY_KEY}
+            )
+            await wait_for_task(meilisearch_client, create_live)
+        else:
+            live.raise_for_status()
+        swap = await meilisearch_client.post(
+            "/swap-indexes", json=[{"indexes": [SCHEDULE_INDEX_UID, build_uid]}]
+        )
+        await wait_for_task(meilisearch_client, swap)
+    finally:
+        delete = await meilisearch_client.delete(f"/indexes/{build_uid}")
+        if delete.status_code != 404:
+            await wait_for_task(meilisearch_client, delete)
 
 
 async def sync_schedule_catalog(

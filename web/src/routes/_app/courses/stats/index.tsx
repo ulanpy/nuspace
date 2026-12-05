@@ -39,6 +39,7 @@ function StatisticsRoute() {
       void navigate({
         search: updater,
         replace,
+        resetScroll: !replace,
       })
     },
     [navigate]

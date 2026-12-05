@@ -94,6 +94,7 @@ export const qk = {
     requirements: (year: string, name: string, type: string) =>
       ["courses", "degree-requirements", year, name, type] as const,
     semesters: () => ["courses", "semesters"] as const,
+    syncTerms: () => ["courses", "sync-terms"] as const,
     gradeTerms: () => ["courses", "grade-terms"] as const,
     grades: (filters: Record<string, unknown>) =>
       ["courses", "grades", filters] as const,

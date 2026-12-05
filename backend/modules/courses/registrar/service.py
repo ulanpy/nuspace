@@ -1,4 +1,5 @@
 import asyncio
+import json
 import logging
 import re
 from dataclasses import dataclass
@@ -26,11 +27,12 @@ from backend.modules.courses.registrar.schemas import (
     CourseSearchRequest,
     CourseSearchResponse,
     ScheduleResponse,
+    ScheduleView,
     SemesterOption,
 )
 from fastapi import HTTPException
 from google.cloud import storage
-from httpx import AsyncClient
+from httpx import AsyncClient, HTTPError
 from redis.asyncio import Redis
 
 logger = logging.getLogger(__name__)
@@ -114,9 +116,13 @@ class RegistrarService:
         self.schedule_index_uid = SCHEDULE_INDEX_UID
         self.active_semester = active_semester
 
-    async def sync_schedule(self, username: str, password: str) -> ScheduleResponse:
+    async def sync_schedule(
+        self, username: str, password: str, schedule_view: ScheduleView | None = None
+    ) -> ScheduleResponse:
         async with self.client_factory() as client:
-            raw = await client.fetch_schedule(username=username, password=password)
+            raw = await client.fetch_schedule(
+                username=username, password=password, schedule_view=schedule_view
+            )
         schedule: ScheduleResponse = parse_schedule(raw)
         return schedule
 
@@ -175,10 +181,38 @@ class RegistrarService:
         cursor = request.page + 1 if has_next else None
         return CourseSearchResponse(items=items, cursor=cursor)
 
+    async def list_catalog_semesters(self) -> list[SemesterOption]:
+        if self.meilisearch_client is None:
+            raise HTTPException(status_code=503, detail="Schedule catalog is unavailable")
+        try:
+            response = await self.meilisearch_client.post(
+                f"/indexes/{self.schedule_index_uid}/search",
+                json={"limit": 0, "facets": ["term_id"]},
+            )
+            response.raise_for_status()
+            counts = (response.json().get("facetDistribution") or {}).get("term_id", {})
+            options = []
+            for term_id in sorted(counts, key=lambda value: (len(value), value), reverse=True):
+                result = await meilisearch_utils.get(
+                    client=self.meilisearch_client,
+                    storage_name=self.schedule_index_uid,
+                    keyword="",
+                    filters=[f"term_id = {json.dumps(term_id)}"],
+                    page=1,
+                    size=1,
+                    attributes_to_retrieve=["term"],
+                )
+                hits = result.get("hits") or []
+                if hits and hits[0].get("term"):
+                    options.append(SemesterOption(value=term_id, label=hits[0]["term"]))
+            return options
+        except HTTPError as exc:
+            raise HTTPException(status_code=503, detail="Schedule catalog is unavailable") from exc
+
     async def find_catalog_course(
         self, *, course_code: str, term_value: str
     ) -> CatalogCourse | None:
-        """Return the exact offering for one code in the active schedule catalog."""
+        """Return the exact offering for this code and term."""
         if not course_code or not self.meilisearch_client:
             return None
 
@@ -186,6 +220,7 @@ class RegistrarService:
             client=self.meilisearch_client,
             storage_name=self.schedule_index_uid,
             keyword=course_code,
+            filters=[f"term_id = {json.dumps(term_value)}"],
             page=1,
             size=20,
         )
@@ -249,6 +284,7 @@ class RegistrarService:
             client=self.meilisearch_client,
             storage_name=self.schedule_index_uid,
             keyword=keyword or "",
+            filters=[f"term_id = {json.dumps(term)}"] if term and term.isdecimal() else None,
             page=page,
             size=size,
             attributes_to_retrieve=_COURSE_SUMMARY_ATTRIBUTES,
@@ -357,20 +393,11 @@ class RegistrarService:
             client=self.meilisearch_client,
             storage_name=self.schedule_index_uid,
             keyword=course_code or "",
+            filters=[f"term_id = {json.dumps(term)}"] if term and term.isdecimal() else None,
             page=1,
             size=5,
         )
         hits = result.get("hits", [])
-        if not hits:
-            result = await meilisearch_utils.get(
-                client=self.meilisearch_client,
-                storage_name=self.schedule_index_uid,
-                keyword=course_code or "",
-                page=1,
-                size=5,
-            )
-            hits = result.get("hits", [])
-
         for hit in hits:
             if not self._matches_term(hit, term):
                 continue

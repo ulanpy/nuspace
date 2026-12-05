@@ -939,6 +939,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registered_courses/sync/terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Registered Course Sync Terms */
+        get: operations["list_registered_course_sync_terms_registered_courses_sync_terms_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registered_courses/sync": {
         parameters: {
             query?: never;
@@ -950,24 +967,7 @@ export interface paths {
         put?: never;
         /**
          * Sync Courses From Registrar
-         * @description Syncs courses from the university registrar for the authenticated student.
-         *
-         *     **Access Policy:**
-         *     - Students can only sync their own courses
-         *
-         *     **Parameters:**
-         *     - `data`: Registrar credentials (password)
-         *
-         *     **Returns:**
-         *     - List of synced courses with total count
-         *
-         *     **Process:**
-         *     1. Fetches student's schedule from registrar
-         *     2. Determines current semester based on current date
-         *     3. For each course in the schedule:
-         *        - Checks if course exists in local database
-         *        - If not, fetches course details from registrar and creates it
-         *        - Creates StudentCourse registration if not already registered
+         * @description Import a Registrar schedule view into the semester confirmed by the student.
          */
         post: operations["sync_courses_from_registrar_registered_courses_sync_post"];
         delete?: never;
@@ -1907,7 +1907,7 @@ export interface components {
             /** Catalog Id */
             catalog_id: string;
             /** Catalog Term Id */
-            catalog_term_id: string;
+            catalog_term_id: string | null;
             /** Course Code */
             course_code: string;
             /** Pre Req */
@@ -3525,6 +3525,8 @@ export interface components {
         };
         /** RegistrarSyncPdfRequest */
         RegistrarSyncPdfRequest: {
+            /** Term Id */
+            term_id: string;
             /**
              * Pdf File
              * @description Base64-encoded registrar personal schedule PDF.
@@ -3533,6 +3535,13 @@ export interface components {
         };
         /** RegistrarSyncRequest */
         RegistrarSyncRequest: {
+            /** Term Id */
+            term_id: string;
+            /**
+             * Schedule View
+             * @enum {string}
+             */
+            schedule_view: "current" | "reg";
             /**
              * Password
              * @description Registrar password
@@ -5782,6 +5791,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    list_registered_course_sync_terms_registered_courses_sync_terms_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+                refresh_token?: string | null;
+                app_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SemesterOption"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

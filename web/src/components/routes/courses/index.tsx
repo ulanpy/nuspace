@@ -1,12 +1,6 @@
-import { useState, type ReactNode } from "react"
+import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
-import {
-  CalculatorIcon,
-  CalendarDaysIcon,
-  LifeBuoyIcon,
-  LogInIcon,
-  RefreshCcw,
-} from "lucide-react"
+import { CalendarDaysIcon, LifeBuoyIcon, RefreshCcw } from "lucide-react"
 
 import type { MyCoursesSearch } from "@/routes/_app/courses"
 import { registeredCoursesQueryOptions, selectedCourseId } from "@/lib/courses"
@@ -19,10 +13,10 @@ import { CourseSummary } from "@/components/routes/courses/components/course-sum
 import { GpaSummaryCard } from "@/components/routes/courses/components/gpa-summary"
 import { RegistrarSync } from "@/components/routes/courses/components/registrar-sync"
 import { RegisteredScheduleDialog } from "@/components/routes/courses/components/registered-schedule-dialog"
-import { useSignInHref } from "@/components/layouts/site/use-sign-in-href"
+import { CoursePrompt, CourseSignIn } from "./components/course-prompt"
 import { useSession } from "@/hooks/use-session"
 import { QueryBoundary } from "@/components/shared/query/boundary"
-import { Button, buttonVariants } from "@/components/ui/button"
+import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import {
   Dialog,
@@ -31,29 +25,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-
-function CoursePrompt({
-  title,
-  description,
-  children,
-}: {
-  title: string
-  description: string
-  children: ReactNode
-}) {
-  return (
-    <Card className="items-center gap-3 rounded-lg border border-border p-6 text-center ring-0">
-      <div className="flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
-        <CalculatorIcon className="size-6" aria-hidden />
-      </div>
-      <div>
-        <h2 className="text-lg font-semibold">{title}</h2>
-        <p className="text-sm text-muted-foreground">{description}</p>
-      </div>
-      {children}
-    </Card>
-  )
-}
 
 /**
  * My Courses: the GPA across the top, then three columns at `xl` (courses,
@@ -69,7 +40,6 @@ export function MyCoursesScreen({
 }) {
   const { course: requestedCourseId } = search
   const session = useSession()
-  const signInHref = useSignInHref()
   const query = useQuery({
     ...registeredCoursesQueryOptions(),
     enabled: session !== null,
@@ -83,19 +53,7 @@ export function MyCoursesScreen({
   )
   const editor = useAssignmentEditor()
 
-  if (!session) {
-    return (
-      <CoursePrompt
-        title="Sign in to track your courses"
-        description="Your course progress is saved to your account."
-      >
-        <a href={signInHref} className={buttonVariants()}>
-          <LogInIcon aria-hidden />
-          Sign in
-        </a>
-      </CoursePrompt>
-    )
-  }
+  if (!session) return <CourseSignIn section="courses" />
 
   return (
     <QueryBoundary
@@ -224,8 +182,8 @@ export function MyCoursesScreen({
                 <DialogHeader>
                   <DialogTitle>Sync with the registrar</DialogTitle>
                   <DialogDescription>
-                    Import your courses and weekly schedule for the current
-                    term.
+                    Import your courses and weekly schedule for the selected
+                    semester.
                   </DialogDescription>
                 </DialogHeader>
                 <RegistrarSync />

@@ -1,3 +1,5 @@
+import { CourseSignIn } from "../components/course-prompt"
+import { ApiError } from "@/api/client"
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import {
@@ -65,6 +67,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { Sheet } from "@/components/ui/sheet"
 import { Switch } from "@/components/ui/switch"
 import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 
@@ -382,18 +385,23 @@ function PlannerView({
           </p>
         )}
 
-        {activeCourse && (
-          <SectionPicker
-            key={activeCourse.id}
-            course={activeCourse}
-            events={events}
-            scheduleId={scheduleId}
-            open={picker?.courseId === activeCourse.id}
-            typeKey={picker?.typeKey}
-            onOpen={(typeKey) => openPicker(activeCourse.id, typeKey)}
-            onClose={() => setPicker(null)}
-          />
-        )}
+        <Sheet
+          open={activeCourse !== null && picker?.courseId === activeCourse.id}
+          onOpenChange={(open) => {
+            if (!open) setPicker(null)
+          }}
+        >
+          {activeCourse && (
+            <SectionPicker
+              key={activeCourse.id}
+              course={activeCourse}
+              events={events}
+              scheduleId={scheduleId}
+              typeKey={picker?.typeKey}
+              onOpen={(typeKey) => openPicker(activeCourse.id, typeKey)}
+            />
+          )}
+        </Sheet>
 
         {events.length > 0 && (
           <>
@@ -476,6 +484,14 @@ export function ScheduleBuilderScreen({
     ...plannerQueryOptions(activePlanId),
     enabled: activePlanId !== null,
   })
+
+  if (
+    [semesters.error, plansQuery.error, plannerQuery.error].some(
+      (error) => error instanceof ApiError && error.isUnauthorized
+    )
+  ) {
+    return <CourseSignIn section="planner" />
+  }
 
   if (loadState.status === "pending") {
     return <SkeletonLines />

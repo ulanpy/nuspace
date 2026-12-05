@@ -20,6 +20,8 @@ from backend.modules.courses.registrar.schedule_gcs import (
     SCHEDULE_GCS_META_OBJECT,
     SCHEDULE_GCS_OBJECT,
     download_schedule_meta,
+    merge_schedule_term,
+    read_schedule_catalog,
     upload_schedule_catalog,
     upload_schedule_meta,
 )
@@ -44,7 +46,7 @@ async def run() -> int:
 
     latest = await discover_latest_term()
     term_label = latest["label"]
-    term_id = latest["termid"]
+    term_id = str(latest["termid"])
     logger.info("Discovered term %s (termid=%s)", term_label, term_id)
 
     client = storage.Client(project=project_id)
@@ -93,16 +95,25 @@ async def run() -> int:
         )
         return 0
 
+    existing, generation = read_schedule_catalog(client, bucket_name, object_name=catalog_object)
+    if not generation and current_term_id:
+        raise ValueError("Schedule catalog is missing despite existing term metadata")
+    merged = merge_schedule_term(existing, documents, term_id)
+    if any(is_term_downgrade(term_id, str(row["term_id"])) for row in existing):
+        logger.info("Skipping upload: a newer semester is already present in the catalog")
+        return 0
+
     upload_schedule_catalog(
         client,
         bucket_name,
-        documents,
+        merged,
         catalog_object=catalog_object,
         meta_object=meta_object,
+        if_generation_match=generation,
         meta={
             "term_id": term_id,
             "term_label": term_label,
-            "doc_count": len(documents),
+            "doc_count": len(merged),
             "synced_at": checked_at,
             "catalog_object": catalog_object,
             "updated": True,
@@ -112,7 +123,7 @@ async def run() -> int:
 
     logger.info(
         "Uploaded %s schedule docs to gs://%s/%s (meta: gs://%s/%s, updated=true)",
-        len(documents),
+        len(merged),
         bucket_name,
         catalog_object,
         bucket_name,
