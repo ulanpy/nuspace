@@ -4,6 +4,7 @@ from typing import Any, List
 from backend.modules.courses.registrar.schemas import (
     SchedulePreferences,
     ScheduleResponse,
+    ScheduleView,
     UserScheduleItem,
 )
 from fastapi import Query
@@ -27,7 +28,7 @@ class CourseCreate(BaseModel):
 class BaseCourseSchema(BaseModel):
     id: int
     catalog_id: str
-    catalog_term_id: str
+    catalog_term_id: str | None
     course_code: str
     pre_req: str | None
     anti_req: str | None
@@ -134,10 +135,13 @@ class ListBaseCourseResponse(BaseModel):
 
 
 class RegistrarSyncRequest(BaseModel):
+    term_id: str = Field(min_length=1, max_length=32)
+    schedule_view: ScheduleView
     password: str = Field(min_length=1, description="Registrar password")
 
 
 class RegistrarSyncPdfRequest(BaseModel):
+    term_id: str = Field(min_length=1, max_length=32)
     pdf_file: bytes = Field(
         ...,
         description="Base64-encoded registrar personal schedule PDF.",

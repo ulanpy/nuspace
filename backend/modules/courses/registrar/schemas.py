@@ -1,4 +1,4 @@
-from typing import List, Optional
+from typing import List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -26,6 +26,9 @@ class UserScheduleItem(BaseModel):
 class SchedulePreferences(BaseModel):
     classes: List[str]
     colors: dict[str, str]
+
+
+ScheduleView = Literal["current", "reg"]
 
 
 class ScheduleResponse(BaseModel):

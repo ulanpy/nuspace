@@ -29,6 +29,7 @@ export function CoursesPage({ children }: { children: ReactNode }) {
               <Link
                 key={to}
                 to={to}
+                preload={to === "/courses/stats" ? "render" : undefined}
                 activeOptions={{ exact, includeSearch: false }}
                 className="inline-flex min-h-11 items-center gap-2 border-b-2 border-transparent px-3 text-sm font-medium whitespace-nowrap text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-[status=active]:border-primary data-[status=active]:text-foreground"
               >

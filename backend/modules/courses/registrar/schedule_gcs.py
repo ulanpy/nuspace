@@ -7,6 +7,7 @@ import logging
 from pathlib import Path
 from typing import Sequence
 
+from google.api_core.exceptions import NotFound
 from google.cloud import storage
 
 logger = logging.getLogger(__name__)
@@ -137,6 +138,7 @@ def upload_schedule_catalog(
     catalog_object: str = SCHEDULE_GCS_OBJECT,
     meta_object: str = SCHEDULE_GCS_META_OBJECT,
     meta: dict | None = None,
+    if_generation_match: int | None = None,
 ) -> None:
     """Upload catalog JSON and optional meta sidecar. Caller must ensure documents non-empty."""
     bucket = storage_client.bucket(bucket_name)
@@ -144,6 +146,7 @@ def upload_schedule_catalog(
     catalog_blob.upload_from_string(
         json.dumps(list(documents), ensure_ascii=False),
         content_type="application/json",
+        if_generation_match=if_generation_match,
     )
     if meta is not None:
         meta_blob = bucket.blob(meta_object)
@@ -151,3 +154,43 @@ def upload_schedule_catalog(
             json.dumps(meta, ensure_ascii=False),
             content_type="application/json",
         )
+
+
+def read_schedule_catalog(
+    storage_client: storage.Client, bucket_name: str, *, object_name: str
+) -> tuple[list[dict], int]:
+    """Read a specific live generation for a conditional read-modify-write."""
+    blob = storage_client.bucket(bucket_name).blob(object_name)
+    try:
+        blob.reload()
+    except NotFound:
+        return [], 0
+    generation = int(blob.generation)
+    documents = json.loads(blob.download_as_bytes(if_generation_match=generation))
+    if not isinstance(documents, list):
+        raise ValueError("Existing schedule catalog must be a JSON list")
+    return documents, generation
+
+
+def merge_schedule_term(existing: list[dict], documents: list[dict], term_id: str) -> list[dict]:
+    """Replace one term while retaining the document IDs of all other terms."""
+    if not documents:
+        raise ValueError("Cannot replace a semester with an empty catalog")
+
+    def validate(rows: list[dict]) -> None:
+        ids = set()
+        for row in rows:
+            if not isinstance(row, dict) or not row.get("id") or not row.get("term_id"):
+                raise ValueError("Schedule catalog rows require an id and term_id")
+            key = str(row["id"])
+            if key in ids:
+                raise ValueError(f"Duplicate schedule catalog ID: {key}")
+            ids.add(key)
+
+    validate(existing)
+    validate(documents)
+    if any(str(row["term_id"]) != term_id for row in documents):
+        raise ValueError(f"New schedule catalog contains records outside term {term_id}")
+    merged = [row for row in existing if str(row["term_id"]) != term_id] + documents
+    validate(merged)
+    return merged

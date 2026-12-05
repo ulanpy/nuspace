@@ -254,6 +254,13 @@ export function useImportCourseTemplate() {
   })
 }
 
+export function registrarSyncTermsQueryOptions() {
+  return queryOptions({
+    queryKey: qk.courses.syncTerms(),
+    queryFn: () => unwrap(api.GET("/registered_courses/sync/terms")),
+  })
+}
+
 /**
  * Sync registered courses straight from the registrar.
  *
@@ -266,8 +273,11 @@ export function useRegistrarSync() {
   const client = useQueryClient()
 
   return useMutation({
-    mutationFn: (password: string) =>
-      unwrap(api.POST("/registered_courses/sync", { body: { password } })),
+    mutationFn: (body: {
+      password: string
+      term_id: string
+      schedule_view: "current" | "reg"
+    }) => unwrap(api.POST("/registered_courses/sync", { body })),
     onSuccess: () => refreshCourses(client),
   })
 }
@@ -283,10 +293,10 @@ export function useRegistrarPdfSync() {
   const client = useQueryClient()
 
   return useMutation({
-    mutationFn: async (file: File) =>
+    mutationFn: async ({ file, termId }: { file: File; termId: string }) =>
       unwrap(
         api.POST("/registered_courses/sync/pdf", {
-          body: { pdf_file: await toBase64(file) },
+          body: { pdf_file: await toBase64(file), term_id: termId },
         })
       ),
     onSuccess: () => refreshCourses(client),

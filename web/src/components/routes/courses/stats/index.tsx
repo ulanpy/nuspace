@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { ChevronDownIcon } from "lucide-react"
 
@@ -17,7 +17,8 @@ import { useDebounced } from "@/hooks/use-debounced"
 import { useInfiniteList } from "@/hooks/use-infinite-list"
 import { EmptyState } from "@/components/shared/query/boundary"
 import { InfiniteList } from "@/components/shared/query/infinite-list"
-import { CardGrid, CardGridSkeleton } from "@/components/shared/page/card-grid"
+import { CardGridSkeleton } from "@/components/shared/page/card-grid"
+import { GradeReportGrid } from "./grade-report-grid"
 import { SearchFilter } from "@/components/shared/list-filters"
 import { Button } from "@/components/ui/button"
 import {
@@ -30,6 +31,46 @@ import {
 
 /** Base UI radio items need a value for "no term filter". */
 const ALL_TERMS = "__all__"
+const GRADE_REPORT_PAGE_SIZE = 8
+
+function StatisticsSearchField({
+  keyword,
+  onSearchChange,
+}: {
+  keyword: string | undefined
+  onSearchChange: (
+    updater: (previous: StatisticsSearch) => StatisticsSearch,
+    replace?: boolean
+  ) => void
+}) {
+  const [draft, setDraft] = useState(keyword ?? "")
+  const [seenKeyword, setSeenKeyword] = useState(keyword)
+  const submitted = useRef<string | undefined>(keyword)
+  const normalized = normalizeKeyword(draft)
+  const settled = useDebounced(normalized, 180)
+
+  if (seenKeyword !== keyword) {
+    setSeenKeyword(keyword)
+    if (submitted.current !== keyword) setDraft(keyword ?? "")
+  }
+
+  useEffect(() => {
+    if (settled !== normalized || settled === normalizeKeyword(keyword ?? ""))
+      return
+    submitted.current = settled
+    onSearchChange((previous) => ({ ...previous, keyword: settled }), true)
+  }, [keyword, normalized, onSearchChange, settled])
+
+  return (
+    <SearchFilter
+      value={draft}
+      label="Search past grade statistics"
+      placeholder="Search by course code, title or instructor"
+      className="min-w-64"
+      onChange={setDraft}
+    />
+  )
+}
 
 export function StatisticsScreen({
   search,
@@ -42,22 +83,8 @@ export function StatisticsScreen({
   ) => void
 }) {
   const { keyword: urlKeyword, term } = search
-
-  const [input, setInput] = useState(urlKeyword ?? "")
+  const keyword = normalizeKeyword(urlKeyword ?? "")
   const [selected, setSelected] = useState<GradeReport[]>([])
-
-  // A link followed while this screen is already open (the field and the URL
-  // normally move together, so only a change that did not come from typing
-  // reaches here) replaces what the field shows.
-  const [seenKeyword, setSeenKeyword] = useState(urlKeyword)
-  if (seenKeyword !== urlKeyword) {
-    setSeenKeyword(urlKeyword)
-    if (urlKeyword !== normalizeKeyword(input)) setInput(urlKeyword ?? "")
-  }
-
-  // Every keystroke would otherwise be its own request; the field stays
-  // immediate and only the query lags behind.
-  const keyword = normalizeKeyword(useDebounced(input))
 
   const terms = useQuery(gradeTermsQueryOptions())
   // `terms` has a server-side default, so the field is optional in the schema.
@@ -65,6 +92,7 @@ export function StatisticsScreen({
 
   const list = useInfiniteList<GradeReport>({
     queryKey: qk.courses.grades({ keyword, term }),
+    size: GRADE_REPORT_PAGE_SIZE,
     fetchPage: ({ page, size }) =>
       fetchGradesPage({ page, size, keyword, term }),
   })
@@ -84,20 +112,9 @@ export function StatisticsScreen({
       />
 
       <div className="flex flex-wrap items-center gap-3">
-        <SearchFilter
-          value={input}
-          label="Search past grade statistics"
-          placeholder="Search by course code, title or instructor"
-          className="min-w-64"
-          onChange={(next) => {
-            setInput(next)
-            // `replace` so typing doesn't bury the previous page under one
-            // history entry per character.
-            onSearchChange(
-              (previous) => ({ ...previous, keyword: normalizeKeyword(next) }),
-              true
-            )
-          }}
+        <StatisticsSearchField
+          keyword={urlKeyword}
+          onSearchChange={onSearchChange}
         />
 
         {termOptions.length > 0 && (
@@ -175,11 +192,7 @@ export function StatisticsScreen({
           />
         }
       >
-        {(cards) => (
-          <CardGrid columns={1} className="lg:grid-cols-2">
-            {cards}
-          </CardGrid>
-        )}
+        {(cards) => <GradeReportGrid cards={cards} />}
       </InfiniteList>
     </div>
   )

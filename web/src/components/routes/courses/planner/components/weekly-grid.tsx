@@ -64,7 +64,7 @@ function ScheduleBlock({ event, isClashing, onSelect }: BlockProps) {
       }}
       aria-label={blockLabel(event, isClashing)}
       className={cn(
-        "absolute inset-x-1 overflow-hidden rounded-md px-2 py-1 text-left text-[11px] font-semibold shadow transition-colors",
+        "absolute inset-x-1 inset-y-0 flex flex-col items-stretch justify-start overflow-hidden rounded-md px-2 py-1 text-left text-[11px] font-semibold shadow transition-colors",
         "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
         isClashing
           ? "bg-destructive text-destructive-foreground ring-2 ring-destructive"
