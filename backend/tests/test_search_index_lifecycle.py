@@ -6,7 +6,6 @@ and that the rebuild and the write-time upsert produce the same documents.
 """
 
 import asyncio
-import contextlib
 import csv
 import sys
 from collections.abc import Awaitable, Callable
@@ -24,10 +23,10 @@ from backend.bootstrap.search_indexes import ALL_MEILISEARCH_INDEXES
 from backend.common.utils import meilisearch
 from backend.modules.courses.csv_parsers.grade_reports import dump_csv_to_database
 from backend.modules.courses.models import Course, GradeReport
+from backend.modules.courses.registrar.schedule_sync import _recreate_schedule_index
 from backend.modules.courses.registrar.schemas import (
     SchedulePreferences,
     ScheduleResponse,
-    SemesterOption,
 )
 from backend.modules.courses.registrar.service import RegistrarService
 from backend.modules.events.models import (
@@ -91,11 +90,8 @@ async def test_a_course_created_by_a_schedule_sync_is_searchable(
     search_settled: Settled,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # The registrar boundary: the active term, the catalog it comes from and
-    # the PDF a student uploads. `courses` rows are written only by this sync.
-    monkeypatch.setattr(
-        app.state, "active_registrar_semester", SemesterOption(label="Fall 2026", value="825")
-    )
+    # Use the imported schedule's semester and a catalog with production settings.
+    term_id = "825"
     monkeypatch.setattr(
         RegistrarService,
         "parse_schedule_pdf",
@@ -104,25 +100,14 @@ async def test_a_course_created_by_a_schedule_sync_is_searchable(
             preferences=SchedulePreferences(classes=["PHYS 161"], colors={}),
         ),
     )
-    # Its own primary key, since `term_id` makes inferring one ambiguous.
-    client = app.state.meilisearch_client
-    with contextlib.suppress(RuntimeError):  # no catalog index yet
-        await meilisearch.wait_for_task(
-            client, await client.delete("/indexes/course_schedule_catalog")
-        )
-    created = await client.post(
-        "/indexes", json={"uid": "course_schedule_catalog", "primaryKey": "id"}
-    )
-    await meilisearch.wait_for_task(client, created)
-    await meilisearch.upsert_many(
+    await _recreate_schedule_index(
         app.state.meilisearch_client,
-        "course_schedule_catalog",
         [
             {
                 "id": "cat-phys-161",
                 "course_code": "PHYS 161",
                 "term": "Fall 2026",
-                "term_id": "825",
+                "term_id": term_id,
                 "title": "Physics I",
                 "school": "SSH",
                 "level": "UG",
@@ -132,7 +117,8 @@ async def test_a_course_created_by_a_schedule_sync_is_searchable(
     await search_settled()
 
     synced = await member.client.post(
-        "/api/registered_courses/sync/pdf", json={"pdf_file": "not-a-real-pdf"}
+        "/api/registered_courses/sync/pdf",
+        json={"pdf_file": "not-a-real-pdf", "term_id": term_id},
     )
     assert synced.status_code == 200, synced.text
     await search_settled()
