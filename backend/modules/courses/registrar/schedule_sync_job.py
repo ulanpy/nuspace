@@ -103,17 +103,21 @@ async def run() -> int:
         logger.info("Skipping upload: a newer semester is already present in the catalog")
         return 0
 
+    # Registrar term IDs increase chronologically, with possible gaps.
+    retained_terms = sorted({str(row["term_id"]) for row in merged}, key=int)[-2:]
+    retained_documents = [row for row in merged if str(row["term_id"]) in retained_terms]
+
     upload_schedule_catalog(
         client,
         bucket_name,
-        merged,
+        retained_documents,
         catalog_object=catalog_object,
         meta_object=meta_object,
         if_generation_match=generation,
         meta={
             "term_id": term_id,
             "term_label": term_label,
-            "doc_count": len(merged),
+            "doc_count": len(retained_documents),
             "synced_at": checked_at,
             "catalog_object": catalog_object,
             "updated": True,
@@ -123,7 +127,7 @@ async def run() -> int:
 
     logger.info(
         "Uploaded %s schedule docs to gs://%s/%s (meta: gs://%s/%s, updated=true)",
-        len(merged),
+        len(retained_documents),
         bucket_name,
         catalog_object,
         bucket_name,
