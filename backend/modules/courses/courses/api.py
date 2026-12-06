@@ -38,7 +38,7 @@ async def sync_courses_from_registrar(
     user: Annotated[tuple[dict, dict], Depends(get_creds_or_401)],
     service: StudentCourseService = Depends(get_student_course_service),
 ):
-    """Import a Registrar schedule view into the semester confirmed by the student."""
+    """Import a personal Registrar timetable for the selected semester."""
     try:
         student_sub = user[0].get("sub")
         student_username = (

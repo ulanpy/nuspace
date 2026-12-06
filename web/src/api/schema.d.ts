@@ -967,7 +967,7 @@ export interface paths {
         put?: never;
         /**
          * Sync Courses From Registrar
-         * @description Import a Registrar schedule view into the semester confirmed by the student.
+         * @description Import a personal Registrar timetable for the selected semester.
          */
         post: operations["sync_courses_from_registrar_registered_courses_sync_post"];
         delete?: never;
@@ -3539,9 +3539,10 @@ export interface components {
             term_id: string;
             /**
              * Schedule View
+             * @default auto
              * @enum {string}
              */
-            schedule_view: "current" | "reg";
+            schedule_view: "current" | "reg" | "auto";
             /**
              * Password
              * @description Registrar password

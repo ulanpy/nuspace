@@ -95,7 +95,7 @@ async def test_a_course_created_by_a_schedule_sync_is_searchable(
     monkeypatch.setattr(
         RegistrarService,
         "parse_schedule_pdf",
-        lambda self, pdf: ScheduleResponse(
+        lambda self, pdf, *, expected_term: ScheduleResponse(
             data=[[] for _ in range(7)],
             preferences=SchedulePreferences(classes=["PHYS 161"], colors={}),
         ),

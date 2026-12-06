@@ -273,11 +273,12 @@ export function useRegistrarSync() {
   const client = useQueryClient()
 
   return useMutation({
-    mutationFn: (body: {
-      password: string
-      term_id: string
-      schedule_view: "current" | "reg"
-    }) => unwrap(api.POST("/registered_courses/sync", { body })),
+    mutationFn: (body: { password: string; term_id: string }) =>
+      unwrap(
+        api.POST("/registered_courses/sync", {
+          body: { ...body, schedule_view: "auto" },
+        })
+      ),
     onSuccess: () => refreshCourses(client),
   })
 }

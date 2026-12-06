@@ -3,6 +3,7 @@ import json
 import logging
 import re
 from dataclasses import dataclass
+from datetime import time
 from typing import Dict, Sequence
 
 from backend.common.utils import meilisearch as meilisearch_utils
@@ -30,6 +31,7 @@ from backend.modules.courses.registrar.schemas import (
     ScheduleView,
     SemesterOption,
 )
+from backend.modules.courses.registrar.timetable_matching import find_catalog_section
 from fastapi import HTTPException
 from google.cloud import storage
 from httpx import AsyncClient, HTTPError
@@ -126,8 +128,109 @@ class RegistrarService:
         schedule: ScheduleResponse = parse_schedule(raw)
         return schedule
 
-    def parse_schedule_pdf(self, pdf_file: bytes) -> ScheduleResponse:
-        return parse_personal_schedule_pdf(pdf_file)
+    def parse_schedule_pdf(self, pdf_file: bytes, *, expected_term: str) -> ScheduleResponse:
+        return parse_personal_schedule_pdf(pdf_file, expected_term=expected_term)
+
+    async def sync_schedule_for_term(
+        self, username: str, password: str, term: SemesterOption, options: list[SemesterOption]
+    ) -> ScheduleResponse:
+        async with self.client_factory() as client:
+            candidates = await client.fetch_schedule_candidates(username, password)
+
+        explicit: dict[ScheduleView, ScheduleResponse] = {}
+        unidentified = []
+        selected_name = " ".join(term.label.split()).casefold()
+        unique_name = (
+            sum(" ".join(option.label.split()).casefold() == selected_name for option in options)
+            == 1
+        )
+        for candidate in candidates:
+            raw = candidate.raw
+            schedule = parse_schedule(raw)
+            if not any(schedule.data) and not schedule.preferences.classes:
+                continue
+            declared = {str(raw[key]) for key in ("term_id", "termid") if raw.get(key)}
+            name = " ".join((candidate.term_name or "").split()).casefold()
+            if declared and declared != {term.value}:
+                continue
+            if name and name != selected_name:
+                continue
+            if declared or (name and unique_name):
+                explicit[candidate.view] = schedule
+            else:
+                unidentified.append(schedule)
+
+        if explicit:
+            return explicit.get("current") or explicit["reg"]
+
+        matches = await self._match_timetable_sections(unidentified, term, options)
+        if matches and all(schedule == matches[0] for schedule in matches):
+            return matches[0]
+        raise ValueError(f"Could not verify a unique Registrar timetable for {term.label}.")
+
+    async def _match_timetable_sections(
+        self,
+        schedules: list[ScheduleResponse],
+        term: SemesterOption,
+        options: list[SemesterOption],
+    ) -> list[ScheduleResponse]:
+        if self.meilisearch_client is None or len(options) < 2:
+            return []
+
+        def course_codes(schedule: ScheduleResponse) -> set[str]:
+            return set(schedule.preferences.classes) | {
+                item.course_code for day in schedule.data for item in day
+            }
+
+        codes = set().union(*(course_codes(schedule) for schedule in schedules))
+        term_ids = [option.value for option in options]
+
+        async def find_offerings(code: str) -> tuple[str, list[dict]]:
+            result = await meilisearch_utils.get(
+                client=self.meilisearch_client,
+                storage_name=self.schedule_index_uid,
+                keyword=code,
+                filters=[f"term_id IN {json.dumps(term_ids)}"],
+                page=1,
+                size=20,
+            )
+            return code, [
+                hit
+                for hit in result.get("hits", [])
+                if self.course_codes_match(hit.get("course_code"), code)
+            ]
+
+        offerings = dict(await asyncio.gather(*(find_offerings(code) for code in codes)))
+        matches = []
+        for schedule in schedules:
+            blocks = [(day, item) for day, items in enumerate(schedule.data) for item in items]
+            if not blocks:
+                continue
+            possible = []
+            for term_id in term_ids:
+                by_code = {
+                    code: [hit for hit in offerings[code] if str(hit.get("term_id")) == term_id]
+                    for code in course_codes(schedule)
+                }
+                if not all(by_code.values()):
+                    continue
+                if all(
+                    any(
+                        find_catalog_section(
+                            hit=hit,
+                            weekday=day,
+                            start_time=time(item.time.start.hh, item.time.start.mm),
+                            end_time=time(item.time.end.hh, item.time.end.mm),
+                            location=item.cab,
+                        )
+                        for hit in by_code[item.course_code]
+                    )
+                    for day, item in blocks
+                ):
+                    possible.append(term_id)
+            if possible == [term.value]:
+                matches.append(schedule)
+        return matches
 
     async def get_active_semester(self) -> SemesterOption:
         """Return the semester read from the schedule catalog's GCS metadata."""

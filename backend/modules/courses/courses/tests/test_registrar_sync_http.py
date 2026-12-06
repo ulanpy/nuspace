@@ -9,14 +9,17 @@ from backend.modules.courses.models.grade_report import (
     StudentCourse,
     StudentSchedule,
 )
-from backend.modules.courses.registrar.clients.registrar_client import RegistrarClient
+from backend.modules.courses.registrar.clients.registrar_client import (
+    RegistrarClient,
+    TimetableCandidate,
+)
 from backend.modules.courses.registrar.schedule_sync import _recreate_schedule_index
 from pypdf import PdfWriter
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 from sqlalchemy import select
 
 
-def schedule_pdf(code: str) -> str:
+def schedule_pdf(code: str, heading: str = "Personal Schedule") -> str:
     writer = PdfWriter()
     page = writer.add_blank_page(612, 792)
     page[NameObject("/Resources")] = DictionaryObject(
@@ -35,9 +38,7 @@ def schedule_pdf(code: str) -> str:
         }
     )
     stream = DecodedStreamObject()
-    stream.set_data(
-        f"BT /F1 12 Tf 30 720 Td (Personal Schedule) Tj 0 -20 Td ({code}) Tj ET".encode()
-    )
+    stream.set_data(f"BT /F1 12 Tf 30 720 Td ({heading}) Tj 0 -20 Td ({code}) Tj ET".encode())
     page.replace_contents(stream)
     output = BytesIO()
     writer.write(output)
@@ -92,6 +93,25 @@ async def test_sync_is_term_scoped_and_preserves_data_on_lookup_failure(
     fall = await sync("825", "MATH 101")
     assert fall.status_code == 200, fall.text
     fall_id = fall.json()["synced_courses"][0]["id"]
+    if method == "pdf":
+        mismatch = await member.client.post(
+            "/registered_courses/sync/pdf",
+            json={
+                "term_id": "825",
+                "pdf_file": schedule_pdf("MATH 101", "Personal Schedule, Spring 2027"),
+            },
+        )
+        assert mismatch.status_code == 400, mismatch.text
+        assert "The PDF is for Spring 2027" in mismatch.json()["detail"]
+        confirmed = await member.client.post(
+            "/registered_courses/sync/pdf",
+            json={
+                "term_id": "825",
+                "pdf_file": schedule_pdf("MATH 101", "Personal Schedule, Fall 2026"),
+            },
+        )
+        assert confirmed.status_code == 200, confirmed.text
+        assert confirmed.json()["synced_courses"][0]["id"] == fall_id
 
     async with db.begin() as session:
         session.add(
@@ -164,3 +184,71 @@ async def test_sync_is_term_scoped_and_preserves_data_on_lookup_failure(
             .where(StudentCourse.student_sub == member.sub)
         )
         assert set(retained) == {"825-KOR-101", "826-MATH-101", "legacy"}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "phase", ["registration", "current", "ambiguous", "declared", "both_named", "different_names"]
+)
+async def test_automatic_sync_resolves_the_selected_term(member, app, monkeypatch, phase):
+    def timetable(start, end):
+        return {
+            "data": [],
+            "student_schedule_table": f"Monday<br>{start} {end} 7.105 MATH 101 Calculus",
+        }
+
+    fall = timetable("09:00 AM", "09:50 AM")
+    spring = timetable("10:00 AM", "10:50 AM")
+    if phase == "declared":
+        spring = {
+            "data": [],
+            "student_schedule_table": "Online classes<br>MATH 101 Calculus",
+            "termid": "826",
+        }
+    views = [spring, {"data": []}] if phase == "current" else [fall, spring]
+
+    names = {
+        "both_named": ("Spring 2027", "Spring 2027"),
+        "different_names": ("Fall 2026", "Spring 2027"),
+    }.get(phase, (None, None))
+
+    async def fetch_candidates(self, username, password):
+        return [
+            TimetableCandidate(view, name, raw)
+            for view, name, raw in zip(("current", "reg"), names, views, strict=True)
+        ]
+
+    monkeypatch.setattr(RegistrarClient, "fetch_schedule_candidates", fetch_candidates)
+    await _recreate_schedule_index(
+        app.state.meilisearch_client,
+        [
+            {
+                "id": f"{term}-MATH-101",
+                "term_id": term,
+                "term": label,
+                "course_code": "MATH 101",
+                "sections": [{"days": "M", "time": hours, "room": "7.105"}],
+            }
+            for term, label, hours in [
+                (
+                    "825",
+                    "Fall 2026",
+                    "10:00 AM-10:50 AM" if phase == "ambiguous" else "09:00 AM-09:50 AM",
+                ),
+                ("826", "Spring 2027", "10:00 AM-10:50 AM"),
+            ]
+        ],
+    )
+    response = await member.client.post(
+        "/registered_courses/sync", json={"term_id": "826", "password": "test-password"}
+    )
+    if phase == "ambiguous":
+        assert response.status_code == 400, response.text
+        assert "Could not verify" in response.json()["detail"]
+        assert (await member.client.get("/registered_courses")).json() == []
+    else:
+        assert response.status_code == 200, response.text
+        assert response.json()["term_value"] == "826"
+        if phase != "declared":
+            expected_hour = 9 if phase == "both_named" else 10
+            assert response.json()["schedule"]["data"][0][0]["time"]["start"]["hh"] == expected_hour

@@ -1,10 +1,9 @@
 from datetime import datetime
-from typing import Any, List
+from typing import Any, List, Literal
 
 from backend.modules.courses.registrar.schemas import (
     SchedulePreferences,
     ScheduleResponse,
-    ScheduleView,
     UserScheduleItem,
 )
 from fastapi import Query
@@ -136,7 +135,7 @@ class ListBaseCourseResponse(BaseModel):
 
 class RegistrarSyncRequest(BaseModel):
     term_id: str = Field(min_length=1, max_length=32)
-    schedule_view: ScheduleView
+    schedule_view: Literal["current", "reg", "auto"] = "auto"
     password: str = Field(min_length=1, description="Registrar password")
 
 

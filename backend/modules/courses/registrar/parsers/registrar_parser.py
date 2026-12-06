@@ -261,7 +261,9 @@ def parse_schedule(data: dict[str, Any]) -> ScheduleResponse:
     return ScheduleResponse(data=week, preferences=preferences)
 
 
-def parse_personal_schedule_pdf(pdf_file: bytes) -> ScheduleResponse:
+def parse_personal_schedule_pdf(
+    pdf_file: bytes, *, expected_term: str | None = None
+) -> ScheduleResponse:
     """Parse a registrar personal schedule PDF into the same shape as getTimetable."""
     text_parts: list[str] = []
     with pdfplumber.open(io.BytesIO(pdf_file)) as pdf:
@@ -273,6 +275,18 @@ def parse_personal_schedule_pdf(pdf_file: bytes) -> ScheduleResponse:
         raise ValueError("invalid_schedule_pdf_personal_timetable")
     if "PERSONAL SCHEDULE" not in normalized_text:
         raise ValueError("invalid_schedule_pdf")
+    if expected_term:
+        header_terms = {
+            " ".join(term.split()).title()
+            for term in re.findall(
+                r"^\s*Personal Schedule\s*[,–—: -]*\s*((?:Fall|Spring|Summer)\s+20\d{2})\b",
+                text,
+                flags=re.IGNORECASE | re.MULTILINE,
+            )
+        }
+        if header_terms and header_terms != {" ".join(expected_term.split()).title()}:
+            found = ", ".join(sorted(header_terms))
+            raise ValueError(f"The PDF is for {found}. Select the matching semester.")
     return _parse_personal_schedule_text(text)
 
 

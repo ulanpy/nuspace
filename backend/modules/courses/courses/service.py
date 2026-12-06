@@ -2,7 +2,7 @@ import asyncio
 import base64
 import re
 from datetime import date, datetime, time, timedelta, timezone
-from typing import List, Tuple
+from typing import List, Literal, Tuple
 from zoneinfo import ZoneInfo
 
 from backend.common.schemas import Infra
@@ -28,6 +28,7 @@ from backend.modules.courses.registrar.schemas import (
     SemesterOption,
     UserScheduleItem,
 )
+from backend.modules.courses.registrar.timetable_matching import find_catalog_section
 from backend.modules.media.models import EntityType
 from fastapi import HTTPException, status
 
@@ -332,58 +333,6 @@ class StudentCourseService:
         return min(starts), max(ends)
 
     @staticmethod
-    def _parse_catalog_time(value: str | None) -> tuple[time, time] | None:
-        """Parse catalog times such as ``03:00 PM-05:50 PM``."""
-        if not value:
-            return None
-        match = re.search(
-            r"(\d{1,2}):(\d{2})\s*(AM|PM)\s*-\s*(\d{1,2}):(\d{2})\s*(AM|PM)",
-            value,
-            flags=re.IGNORECASE,
-        )
-        if not match:
-            return None
-
-        def parse_clock(hour: str, minute: str, marker: str) -> time:
-            parsed_hour = int(hour)
-            if marker.upper() == "PM" and parsed_hour != 12:
-                parsed_hour += 12
-            elif marker.upper() == "AM" and parsed_hour == 12:
-                parsed_hour = 0
-            return time(parsed_hour, int(minute))
-
-        return parse_clock(*match.groups()[:3]), parse_clock(*match.groups()[3:])
-
-    @classmethod
-    def _find_catalog_section(
-        cls,
-        *,
-        hit: dict | None,
-        weekday: int,
-        start_time: time,
-        end_time: time,
-        location: str,
-    ) -> dict | None:
-        """Find the catalog section corresponding to one personal timetable block."""
-        if not hit:
-            return None
-        weekday_tokens = ("M", "T", "W", "R", "F", "S", "U")
-        wanted_day = weekday_tokens[weekday]
-        wanted_room = re.sub(r"\s+", "", location).upper()
-        for section in hit.get("sections") or []:
-            days = str(section.get("days") or "").upper().split()
-            if wanted_day not in days:
-                continue
-            section_time = cls._parse_catalog_time(section.get("time"))
-            if section_time != (start_time, end_time):
-                continue
-            section_room = re.sub(r"\s+", "", str(section.get("room") or "")).upper()
-            if wanted_room and wanted_room not in section_room:
-                continue
-            return section
-        return None
-
-    @staticmethod
     def _first_occurrence(start_date: date, target_weekday: int) -> date:
         """Return first date on/after start_date that falls on target_weekday (0=Mon)."""
         delta_days = (target_weekday - start_date.weekday()) % 7
@@ -513,7 +462,12 @@ class StudentCourseService:
         return await self._registrar.list_catalog_semesters()
 
     async def _sync_term(self, term_id: str) -> tuple[SemesterOption, bool]:
-        options = await self.list_sync_semesters()
+        return self._sync_term_options(term_id, await self.list_sync_semesters())
+
+    @staticmethod
+    def _sync_term_options(
+        term_id: str, options: list[SemesterOption]
+    ) -> tuple[SemesterOption, bool]:
         term = next((option for option in options if option.value == term_id), None)
         if term is None:
             raise ValueError("The selected semester is not available in the schedule catalog")
@@ -532,12 +486,18 @@ class StudentCourseService:
         password: str,
         username: str,
         term_id: str,
-        schedule_view: ScheduleView,
+        schedule_view: ScheduleView | Literal["auto"] = "auto",
     ) -> schemas.RegistrarSyncResponse:
-        term, unique_label = await self._sync_term(term_id)
-        schedule = await self._registrar.sync_schedule(
-            username=username, password=password, schedule_view=schedule_view
-        )
+        options = await self.list_sync_semesters()
+        term, unique_label = self._sync_term_options(term_id, options)
+        if schedule_view == "auto":
+            schedule = await self._registrar.sync_schedule_for_term(
+                username=username, password=password, term=term, options=options
+            )
+        else:
+            schedule = await self._registrar.sync_schedule(
+                username=username, password=password, schedule_view=schedule_view
+            )
         return await self._sync_courses_from_schedule_response(
             student_sub=student_sub,
             schedule_response=schedule,
@@ -549,7 +509,9 @@ class StudentCourseService:
         self, student_sub: str, pdf_file: bytes, term_id: str
     ) -> schemas.RegistrarSyncResponse:
         term, unique_label = await self._sync_term(term_id)
-        schedule = self._registrar.parse_schedule_pdf(_normalize_pdf_bytes(pdf_file))
+        schedule = self._registrar.parse_schedule_pdf(
+            _normalize_pdf_bytes(pdf_file), expected_term=term.label
+        )
         return await self._sync_courses_from_schedule_response(
             student_sub=student_sub,
             schedule_response=schedule,
@@ -833,7 +795,7 @@ class StudentCourseService:
             ]
 
             course_title = course_titles.get(normalized_code)
-            section = self._find_catalog_section(
+            section = find_catalog_section(
                 hit=course_catalog_hits.get(normalized_code),
                 weekday=valid_occurrences[0][0],
                 start_time=time(start_hh, start_mm),

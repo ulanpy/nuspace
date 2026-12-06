@@ -5,7 +5,13 @@ import { FileUp, Loader2, ShieldCheck } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 
 import {
   registrarErrorMessage,
@@ -34,7 +40,6 @@ function SyncSummary({ result }: { result: RegistrarSyncResponse }) {
 
 export function RegistrarSync() {
   const [termId, setTermId] = useState("")
-  const [scheduleView, setScheduleView] = useState<"current" | "reg">("current")
   const terms = useQuery(registrarSyncTermsQueryOptions())
   const [password, setPassword] = useState("")
   const [usePdf, setUsePdf] = useState(false)
@@ -45,28 +50,31 @@ export function RegistrarSync() {
 
   const active = usePdf ? pdfSync : sync
   const result = active.data
-  const selectedTerm = terms.data?.find((term) => term.value === termId)
+  const selectedTerm =
+    terms.data?.find((term) => term.value === termId) ?? terms.data?.[0]
 
   return (
     <div className="space-y-4">
       <div className="space-y-1">
         <Label htmlFor="registrar-sync-term">Schedule semester</Label>
-        <NativeSelect
-          id="registrar-sync-term"
-          value={termId}
-          onChange={(event) => setTermId(event.target.value)}
+        <Select
+          value={selectedTerm?.value ?? null}
+          onValueChange={(value) => setTermId(value ?? "")}
           disabled={!terms.data?.length || active.isPending}
-          className="w-full"
         >
-          <NativeSelectOption value="">
-            Select the semester shown on your schedule
-          </NativeSelectOption>
-          {terms.data?.map((term) => (
-            <NativeSelectOption key={term.value} value={term.value}>
-              {term.label}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
+          <SelectTrigger id="registrar-sync-term" className="w-full">
+            <SelectValue placeholder="Select a semester">
+              {selectedTerm?.label}
+            </SelectValue>
+          </SelectTrigger>
+          <SelectContent alignItemWithTrigger={false}>
+            {terms.data?.map((term) => (
+              <SelectItem key={term.value} value={term.value}>
+                {term.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         {terms.isPending && (
           <p className="text-xs text-muted-foreground">Loading semesters…</p>
         )}
@@ -144,7 +152,6 @@ export function RegistrarSync() {
               {
                 password,
                 term_id: selectedTerm.value,
-                schedule_view: scheduleView,
               },
               {
                 // Held only long enough to make the request.
@@ -156,32 +163,6 @@ export function RegistrarSync() {
           }}
           className="space-y-3"
         >
-          <div className="space-y-1">
-            <Label htmlFor="registrar-schedule-view">Registrar schedule</Label>
-            <NativeSelect
-              id="registrar-schedule-view"
-              value={scheduleView}
-              onChange={(event) =>
-                setScheduleView(
-                  event.target.value === "reg" ? "reg" : "current"
-                )
-              }
-              disabled={sync.isPending}
-              className="w-full"
-            >
-              <NativeSelectOption value="current">
-                Current timetable
-              </NativeSelectOption>
-              <NativeSelectOption value="reg">
-                Registration timetable
-              </NativeSelectOption>
-            </NativeSelect>
-            <p className="text-xs text-muted-foreground">
-              Choose the semester shown on this timetable. For another semester,
-              upload its Personal Schedule PDF.
-            </p>
-          </div>
-
           <div className="space-y-1">
             <Label htmlFor="registrar-password">Registrar password</Label>
             <Input
