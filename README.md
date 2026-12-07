@@ -71,6 +71,13 @@ docker compose up --build
 docker-compose up --build
 ```
 
+Local FastAPI trace and profile export is off by default. To enable it, set
+`OBSERVABILITY_ENABLED=true` in `infra/.env` and run this from `infra/`:
+
+```bash
+docker compose --profile monitoring up -d
+```
+
 ### 4. Fill the search indexes
 
 Meilisearch keeps its indexes on a volume, and the app does not rebuild them when it starts. On a fresh volume they are empty; fill them from Postgres once (and again after a bulk change made outside the app):

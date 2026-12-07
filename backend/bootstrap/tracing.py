@@ -104,13 +104,14 @@ class _RouteRateLimitSampler(Sampler):
 
 def tracing_enabled() -> bool:
     """Local tracing switch; keeps the HTTP boundary and exporter in sync."""
-    return os.getenv("TRACING_ENABLED", "true").lower() in {"1", "true", "yes"}
+    enabled = os.getenv("TRACING_ENABLED", "true").lower() in {"1", "true", "yes"}
+    return config.OBSERVABILITY_ENABLED and enabled
 
 
 def setup_tracing() -> bool:
     """Configure exporter, batching and library instrumentors once per process."""
     if not tracing_enabled():
-        logger.info("OTel tracing disabled (TRACING_ENABLED is false)")
+        logger.info("OTel tracing disabled by configuration")
         return False
 
     endpoint = config.OTEL_EXPORTER_OTLP_ENDPOINT.strip() or None

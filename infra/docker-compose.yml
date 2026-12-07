@@ -23,6 +23,8 @@ services:
     networks:
       - nuros
     restart: always
+    environment:
+      OBSERVABILITY_ENABLED: ${OBSERVABILITY_ENABLED:-false}
     # One client socket per in-flight request plus outbound connections (DB,
     # Meilisearch, telemetry). Docker's default 1024 descriptors makes Uvicorn
     # stop accepting connections under load before application limits are hit.
