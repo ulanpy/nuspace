@@ -6,11 +6,6 @@ import type { StatisticsSearch } from "@/routes/_app/courses/stats"
 import { qk } from "@/api/query-keys"
 import { fetchGradesPage, gradeTermsQueryOptions } from "@/lib/courses"
 import { GradeReportCard } from "@/components/routes/courses/components/grade-report-card"
-import { GradeComparison } from "@/components/routes/courses/components/grade-comparison"
-import {
-  MAX_GRADE_COMPARISONS,
-  toggleGradeComparison,
-} from "@/lib/courses/comparison"
 import { normalizeKeyword } from "@/lib/courses/grades"
 import type { GradeReport } from "@/lib/courses"
 import { useDebounced } from "@/hooks/use-debounced"
@@ -84,7 +79,6 @@ export function StatisticsScreen({
 }) {
   const { keyword: urlKeyword, term } = search
   const keyword = normalizeKeyword(urlKeyword ?? "")
-  const [selected, setSelected] = useState<GradeReport[]>([])
 
   const terms = useQuery(gradeTermsQueryOptions())
   // `terms` has a server-side default, so the field is optional in the schema.
@@ -99,18 +93,6 @@ export function StatisticsScreen({
 
   return (
     <div className="space-y-4">
-      <GradeComparison
-        selected={selected}
-        onRemove={(id) => {
-          setSelected((previous) =>
-            previous.filter((report) => report.id !== id)
-          )
-        }}
-        onClear={() => {
-          setSelected([])
-        }}
-      />
-
       <div className="flex flex-wrap items-center gap-3">
         <StatisticsSearchField
           keyword={urlKeyword}
@@ -159,16 +141,7 @@ export function StatisticsScreen({
       <InfiniteList
         items={list.items}
         getKey={(report) => report.id}
-        renderItem={(report) => (
-          <GradeReportCard
-            report={report}
-            selected={selected.some((item) => item.id === report.id)}
-            compareDisabled={selected.length >= MAX_GRADE_COMPARISONS}
-            onToggleCompare={() => {
-              setSelected((previous) => toggleGradeComparison(previous, report))
-            }}
-          />
-        )}
+        renderItem={(report) => <GradeReportCard report={report} />}
         pending={<CardGridSkeleton columns={2} count={4} />}
         isPending={list.isPending}
         isError={list.isError}

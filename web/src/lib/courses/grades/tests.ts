@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"
-import { gradeBands, normalizeKeyword } from "./functions"
+import { difficultyLabel, gradeBands, normalizeKeyword } from "./functions"
 
 const empty = {
   pct_A: null,
@@ -54,5 +54,20 @@ describe("normalizeKeyword", () => {
   it("treats blank and missing as no keyword", () => {
     assert.equal(normalizeKeyword(undefined), undefined)
     assert.equal(normalizeKeyword("   "), undefined)
+  })
+})
+
+describe("difficultyLabel", () => {
+  it("reads the spread as well as the average", () => {
+    assert.equal(difficultyLabel(3.6, 0.3), "Easy")
+    assert.equal(difficultyLabel(3.6, 0.9), "Moderate")
+    assert.equal(difficultyLabel(3.6, null), "Easy")
+  })
+
+  it("steps down with the average", () => {
+    assert.equal(difficultyLabel(3.1, 0.2), "Moderate")
+    assert.equal(difficultyLabel(2.6), "Hard")
+    assert.equal(difficultyLabel(2.1), "Very Hard")
+    assert.equal(difficultyLabel(null), "No signal")
   })
 })

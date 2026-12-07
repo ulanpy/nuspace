@@ -1,8 +1,7 @@
 import { useState } from "react"
-import { CheckIcon, GitCompareArrowsIcon, UsersIcon } from "lucide-react"
+import { UsersIcon } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import {
   Popover,
@@ -11,8 +10,7 @@ import {
 } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
 
-import { difficultyLabel } from "@/lib/courses/comparison"
-import { gradeBands } from "@/lib/courses/grades"
+import { difficultyLabel, gradeBands } from "@/lib/courses/grades"
 import { formatGpa, formatPoints } from "@/lib/courses/gpa"
 import type { GradeReport } from "@/lib/courses"
 
@@ -191,98 +189,55 @@ function GradeDistribution({ report }: { report: GradeReport }) {
   )
 }
 
-export function GradeReportCard({
-  report,
-  selected = false,
-  compareDisabled = false,
-  onToggleCompare,
-}: {
-  report: GradeReport
-  selected?: boolean
-  compareDisabled?: boolean
-  onToggleCompare?: () => void
-}) {
+export function GradeReportCard({ report }: { report: GradeReport }) {
   const level = difficultyLabel(report.avg_gpa, report.std_dev)
   const withdrew = report.pct_W_AW
 
   return (
-    <Card
-      className={cn(
-        "h-full gap-2 pb-1.5 transition-shadow duration-300 hover:shadow-lg",
-        selected && "border-primary/40 ring-2 ring-primary/50"
-      )}
-    >
+    <Card className="h-full gap-2 pb-1.5 transition-shadow duration-300 hover:shadow-lg">
       <CardHeader>
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 className="truncate text-lg font-bold">
-                {report.course_code}
-              </h3>
-              {report.section && (
-                <Badge variant="outline" className="shrink-0 text-[11px]">
-                  {report.section}
-                </Badge>
-              )}
-              {report.term && (
-                <Badge variant="secondary" className="shrink-0 text-[11px]">
-                  {report.term}
-                </Badge>
-              )}
-              <Badge
-                variant="outline"
-                className={cn(
-                  "shrink-0 text-[11px]",
-                  DIFFICULTY_TONE[level] ?? "text-muted-foreground"
-                )}
-              >
-                {level}
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="truncate text-lg font-bold">{report.course_code}</h3>
+            {report.section && (
+              <Badge variant="outline" className="shrink-0 text-[11px]">
+                {report.section}
               </Badge>
-            </div>
-            {report.course_title && (
-              <p className="mt-0.5 line-clamp-1 text-sm font-medium">
-                {report.course_title}
-              </p>
             )}
-            <p className="mt-1.5 text-sm text-muted-foreground">
-              <UsersIcon
-                className="mr-1 inline size-3.5 align-text-bottom"
-                aria-hidden
-              />
-              {report.faculty && (
-                <span className="font-medium text-foreground">
-                  {report.faculty}
-                  {report.grades_count !== null && " · "}
-                </span>
+            {report.term && (
+              <Badge variant="secondary" className="shrink-0 text-[11px]">
+                {report.term}
+              </Badge>
+            )}
+            <Badge
+              variant="outline"
+              className={cn(
+                "shrink-0 text-[11px]",
+                DIFFICULTY_TONE[level] ?? "text-muted-foreground"
               )}
-              {report.grades_count !== null &&
-                `based on ${String(report.grades_count)} students`}
-            </p>
-          </div>
-
-          {onToggleCompare && (
-            <Button
-              type="button"
-              size="sm"
-              variant={selected ? "default" : "outline"}
-              className="h-7 shrink-0 gap-1 rounded-md px-2.5 text-[11px] font-medium"
-              disabled={compareDisabled && !selected}
-              aria-pressed={selected}
-              onClick={onToggleCompare}
             >
-              {selected ? (
-                <>
-                  <CheckIcon className="size-3" aria-hidden />
-                  Selected
-                </>
-              ) : (
-                <>
-                  <GitCompareArrowsIcon className="size-3" aria-hidden />
-                  Compare
-                </>
-              )}
-            </Button>
+              {level}
+            </Badge>
+          </div>
+          {report.course_title && (
+            <p className="mt-0.5 line-clamp-1 text-sm font-medium">
+              {report.course_title}
+            </p>
           )}
+          <p className="mt-1.5 text-sm text-muted-foreground">
+            <UsersIcon
+              className="mr-1 inline size-3.5 align-text-bottom"
+              aria-hidden
+            />
+            {report.faculty && (
+              <span className="font-medium text-foreground">
+                {report.faculty}
+                {report.grades_count !== null && " · "}
+              </span>
+            )}
+            {report.grades_count !== null &&
+              `based on ${String(report.grades_count)} students`}
+          </p>
         </div>
       </CardHeader>
 

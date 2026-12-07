@@ -67,3 +67,20 @@ export function normalizeKeyword(raw: string | undefined): string | undefined {
   const keyword = raw?.trim().replace(/\s+/g, " ")
   return keyword ? keyword : undefined
 }
+
+/**
+ * How hard a section was graded, from its average and its spread.
+ *
+ * The spread matters: a 3.6 mean with a wide deviation means some students
+ * did badly, so it only counts as "Easy" when the marks also cluster.
+ */
+export function difficultyLabel(
+  avgGpa: number | null | undefined,
+  stdDev?: number | null
+): string {
+  if (avgGpa == null) return "No signal"
+  if (avgGpa >= 3.5 && (stdDev ?? 0) <= 0.5) return "Easy"
+  if (avgGpa >= 3) return "Moderate"
+  if (avgGpa >= 2.5) return "Hard"
+  return "Very Hard"
+}
