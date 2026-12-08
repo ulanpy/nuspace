@@ -51,10 +51,10 @@ function ServicesMenu() {
         }
       />
 
-      <DropdownMenuContent align="end" className="w-96 p-2">
+      <DropdownMenuContent align="end" className="w-72 p-2">
         <DropdownMenuGroup>
           <DropdownMenuLabel>All services</DropdownMenuLabel>
-          <div className="grid grid-cols-3 gap-1">
+          <div className="grid grid-cols-2 gap-1">
             {SERVICE_HOSTS.map(({ id, name, entry, icon: Icon }) => (
               <DropdownMenuItem
                 key={id}
@@ -126,7 +126,7 @@ function AccountMenu({
             className="justify-start gap-2"
           >
             <UserIcon aria-hidden />
-            Account
+            My Nuspace
           </DropdownMenuItem>
 
           <DropdownMenuItem
@@ -174,7 +174,10 @@ export function SiteHeader({
   search,
   courses = false,
   account = null,
-  accountHref = "?c=account",
+  brand = "Nuspace",
+  centered = false,
+  logoHref = "?c=nuspace",
+  accountHref = "?c=my-u-aigerb",
   onSignOut,
   rows,
 }: {
@@ -184,26 +187,51 @@ export function SiteHeader({
   /** A link to Courses, for the root host's corner. */
   courses?: boolean
   account?: { name: string; handle?: string } | null
+  brand?: string
+  centered?: boolean
+  logoHref?: string
   accountHref?: string
   onSignOut?: () => void
   rows?: ReactNode
 }) {
   return (
     <header className="sticky top-0 z-10 bg-background">
-      <div className="flex h-14 items-center pr-3">
-        {rail ? <div className="pl-4">{rail}</div> : null}
+      <div
+        className={
+          centered
+            ? "mx-auto flex h-14 w-full max-w-5xl items-center gap-2 px-4 sm:px-6"
+            : "flex h-14 items-center pr-3"
+        }
+      >
+        {rail ? (
+          centered ? (
+            rail
+          ) : (
+            <div className="pl-4">{rail}</div>
+          )
+        ) : null}
 
         {leading === undefined ? (
           // The mark holds the width the results column starts at, so the field
           // in the bar lands on the same left edge as the results below it.
           <a
-            href="?c=nuspace"
-            aria-label="Nuspace"
-            className="flex shrink-0 items-center gap-2 pl-4 rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none xl:w-44"
+            href={logoHref}
+            aria-label={brand}
+            className={
+              centered
+                ? "flex shrink-0 items-center gap-2 rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:pl-3"
+                : "flex shrink-0 items-center gap-2 pl-4 rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none xl:w-44"
+            }
           >
             <img src={logoUrl} alt="" aria-hidden className="size-6" />
-            <span className="hidden text-lg font-semibold tracking-tight md:inline">
-              Nuspace
+            <span
+              className={
+                centered
+                  ? "text-base font-semibold tracking-tight sm:text-lg"
+                  : "hidden text-lg font-semibold tracking-tight md:inline"
+              }
+            >
+              {brand}
             </span>
           </a>
         ) : (
@@ -235,7 +263,7 @@ export function SiteHeader({
             />
           ) : (
             <a
-              href="?c=account"
+              href="?c=my-u-aigerb"
               className="text-sm text-primary hover:underline"
             >
               Sign in

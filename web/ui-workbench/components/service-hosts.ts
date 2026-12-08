@@ -1,16 +1,14 @@
 import {
   BookOpenIcon,
   CalendarDaysIcon,
-  FileTextIcon,
   SearchIcon,
   UserIcon,
 } from "lucide-react"
 
 /**
- * The six hosts, in the order the launcher shows them. `entry` is the workbench
+ * The four hosts, in the order the launcher shows them. `entry` is the workbench
  * screen that stands in for the host, so every link in the workbench can be
- * followed: the launcher, the footer's links, the error page's list of the
- * other hosts.
+ * followed.
  */
 export const SERVICE_HOSTS = [
   {
@@ -35,19 +33,10 @@ export const SERVICE_HOSTS = [
     icon: CalendarDaysIcon,
   },
   {
-    id: "pages",
-    name: "Pages",
-    host: "pages.nuspace.kz",
-    entry: "pages",
-    icon: FileTextIcon,
-  },
-  {
     id: "my",
     name: "My Nuspace",
     host: "my.nuspace.kz",
-    // The host's front door is the people directory; the account lives under
-    // /account and is reached from the avatar menu.
-    entry: "people",
+    entry: "my-u-aigerb",
     icon: UserIcon,
   },
 ] as const

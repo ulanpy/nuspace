@@ -37,6 +37,11 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet"
 
+export type RailFooterItem = {
+  label: string
+  href: string
+}
+
 export type RailItem = {
   id: string
   label: string
@@ -104,17 +109,55 @@ export function RailNav({
  * against. It parks under the site header, which is 14 units tall and sticks
  * to the top of the same scrollport.
  */
+function RailFooterNav({ items }: { items: readonly RailFooterItem[] }) {
+  return (
+    <nav
+      aria-label="Footer"
+      className="mt-auto flex flex-col gap-0.5 pt-4"
+    >
+      {items.map((item) => (
+        <a
+          key={item.label}
+          href={item.href}
+          className="rounded-lg px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-sidebar-accent/60 hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
+          {item.label}
+        </a>
+      ))}
+    </nav>
+  )
+}
+
 export function SidebarRail({
   items,
   activeId,
+  footerItems,
+  centered = false,
 }: {
   items: RailItem[]
   activeId: string | null
+  footerItems?: readonly RailFooterItem[]
+  centered?: boolean
 }) {
   return (
-    <aside className="sticky top-14 hidden w-64 shrink-0 flex-col self-start overflow-hidden bg-sidebar md:flex">
-      <div className="flex-1 overflow-x-hidden overflow-y-auto p-2">
+    <aside
+      className={
+        centered
+          ? "hidden w-48 shrink-0 bg-sidebar md:block"
+          : "hidden w-56 shrink-0 bg-sidebar md:block"
+      }
+    >
+      <div
+        className={
+          centered
+            ? "sticky top-14 flex h-[calc(100svh-var(--wb-header,0px)-6.35rem)] flex-col overflow-y-auto py-6"
+            : "sticky top-14 flex h-[calc(100svh-var(--wb-header,0px)-6.35rem)] flex-col overflow-y-auto p-2"
+        }
+      >
         <RailNav items={items} activeId={activeId} />
+        {footerItems && footerItems.length > 0 ? (
+          <RailFooterNav items={footerItems} />
+        ) : null}
       </div>
     </aside>
   )
@@ -130,10 +173,14 @@ export function SidebarRail({
 export function SidebarSheet({
   items,
   activeId,
+  footerItems,
+  brand = "Nuspace",
   trigger,
 }: {
   items: RailItem[]
   activeId: string | null
+  footerItems?: readonly RailFooterItem[]
+  brand?: string
   trigger?: ReactElement
 }) {
   const [open, setOpen] = useState(false)
@@ -157,11 +204,14 @@ export function SidebarSheet({
 
         <div className="flex h-14 shrink-0 items-center gap-2 px-4">
           <img src={logoUrl} alt="" aria-hidden className="size-6" />
-          <span className="text-lg font-semibold tracking-tight">Nuspace</span>
+          <span className="text-lg font-semibold tracking-tight">{brand}</span>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-2">
+        <div className="flex flex-1 flex-col overflow-y-auto p-2">
           <RailNav items={items} activeId={activeId} />
+          {footerItems && footerItems.length > 0 ? (
+            <RailFooterNav items={footerItems} />
+          ) : null}
         </div>
       </SheetContent>
     </Sheet>
@@ -170,7 +220,7 @@ export function SidebarSheet({
 
 /** The app's own nav, for the preview below. */
 const APP_NAV: RailItem[] = [
-  { id: "mynuspace", label: "My Nuspace", icon: GlobeIcon, href: "?c=people" },
+  { id: "mynuspace", label: "My Nuspace", icon: GlobeIcon, href: "?c=my-u-aigerb" },
   { id: "events", label: "Events", icon: CalendarIcon, href: "?c=events" },
   { id: "courses", label: "Courses", icon: BookOpenIcon, href: "?c=courses" },
   { id: "contacts", label: "Contacts", icon: InfoIcon, href: "#" },
@@ -185,9 +235,7 @@ export default function AppSidebarPreview() {
         <p>
           The rail as the app ships it. The top strip, the account card and the
           collapse all went into the site header, so what is left is sections
-          and nothing else. No borders either. See{" "}
-          <code>account-layout.wb</code> for the account host&apos;s own, which
-          is a flat list with the row that leaves the host at the bottom.
+          and nothing else.
         </p>
       </div>
     </div>

@@ -93,7 +93,7 @@ export default function PageEditor() {
             data={DESIGN}
             onPublish={() => {}}
             onCancel={() => {
-              window.location.href = "?c=p-icpc-2026"
+              window.location.href = "?c=my-p-icpc-2026"
             }}
           />
         </div>
