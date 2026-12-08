@@ -30,8 +30,7 @@ const KIND_ICON: Record<SearchKind, LucideIcon> = {
  * the breadcrumb line; the title as the link; the snippet with its matches in
  * bold; then the kind's facts.
  *
- * The title opens the Source's bare canonical address, the one everyone else
- * sees. No sitelinks and no passage label: a flat crop cannot produce either.
+ * The title opens the Source's canonical address.
  */
 export function SourceCard({ source }: { source: SearchResult }) {
   const Icon = KIND_ICON[source.kind]

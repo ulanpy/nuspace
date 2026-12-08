@@ -201,11 +201,10 @@ export function Results({ q, kind }: { q: string; kind?: SearchKind }) {
       <>
         <Overview q={q} results={results} />
         <ol>
-          {/* `source-N` is the anchor an Overview citation [N] jumps to (#445). */}
-          {results.map((source, index) => (
+          {results.map((source) => (
             <li
               key={source.id}
-              id={`source-${index + 1}`}
+              id={`source-${source.id}`}
               className="scroll-mt-24"
             >
               <SourceCard source={source} />

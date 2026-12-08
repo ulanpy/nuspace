@@ -2,6 +2,7 @@
 
 from backend.common.datetime_utils import utc_now
 from backend.core.database.models.base import Base
+from backend.modules.courses.models.course_info import CourseInfo, grade_report_courses
 from sqlalchemy import (
     Boolean,
     Column,
@@ -24,6 +25,9 @@ class GradeReport(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     course_code: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
     course_title: Mapped[str] = mapped_column(String(512), nullable=True)
+    course_infos: Mapped[list[CourseInfo]] = relationship(
+        secondary=grade_report_courses, lazy="raise"
+    )
     section: Mapped[str] = mapped_column(String(64), nullable=True)
     term: Mapped[str] = mapped_column(String(32), nullable=True, index=True)
 
@@ -47,6 +51,18 @@ class GradeReport(Base):
 
     created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
     updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
+
+    @property
+    def joint_course_codes(self) -> list[str]:
+        return sorted(info.code for info in self.course_infos) if len(self.course_infos) > 1 else []
+
+    def content_key(self) -> tuple:
+        """Identity of an identical imported report, excluding storage metadata."""
+        return tuple(
+            getattr(self, column.key)
+            for column in self.__table__.columns
+            if column.key not in {"id", "created_at", "updated_at"}
+        )
 
 
 class Course(Base):

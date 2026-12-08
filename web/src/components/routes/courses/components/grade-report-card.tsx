@@ -189,7 +189,13 @@ function GradeDistribution({ report }: { report: GradeReport }) {
   )
 }
 
-export function GradeReportCard({ report }: { report: GradeReport }) {
+export function GradeReportCard({
+  report,
+  jointCourseCodes,
+}: {
+  report: GradeReport
+  jointCourseCodes?: string[]
+}) {
   const level = difficultyLabel(report.avg_gpa, report.std_dev)
   const withdrew = report.pct_W_AW
 
@@ -198,7 +204,21 @@ export function GradeReportCard({ report }: { report: GradeReport }) {
       <CardHeader>
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="truncate text-lg font-bold">{report.course_code}</h3>
+            <h3
+              className={cn(
+                "text-lg font-bold",
+                !jointCourseCodes?.length && "truncate"
+              )}
+            >
+              {jointCourseCodes?.length
+                ? jointCourseCodes.join(" / ")
+                : report.course_code}
+            </h3>
+            {!!jointCourseCodes?.length && (
+              <Badge variant="outline" className="shrink-0 text-[11px]">
+                Joint section
+              </Badge>
+            )}
             {report.section && (
               <Badge variant="outline" className="shrink-0 text-[11px]">
                 {report.section}

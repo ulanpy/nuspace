@@ -40,6 +40,7 @@ EVENTS = SourceIndex("event", SearchKind.event, "events", crop_attribute="descri
 COURSES = SourceIndex("course", SearchKind.course, "courses")
 GRADE_REPORTS = SourceIndex("grade_report", SearchKind.course, "grade_reports")
 CATALOGUE = SourceIndex("catalogue", SearchKind.course, "course_schedule_catalog")
+COURSE_INFO = SourceIndex("course_info", SearchKind.course, "course_info", "description")
 PROFILES = SourceIndex("profile", SearchKind.profile, "users")
 
 
@@ -72,11 +73,19 @@ SOURCES: tuple[SourceIndex, ...] = (
 )
 
 
-SOURCES_BY_NAME = {source.name: source for source in SOURCES}
+COURSE_INFO_SOURCES = (PAGES, EVENTS, COURSE_INFO, PROFILES)
+SOURCES_BY_NAME = {source.name: source for source in (*SOURCES, COURSE_INFO)}
 
 # The Sources embedded for dense retrieval (#441), by index uid. Messages and
 # profiles are not.
-EMBEDDED_SOURCES: tuple[SourceIndex, ...] = (PAGES, EVENTS, COURSES, GRADE_REPORTS, CATALOGUE)
+EMBEDDED_SOURCES: tuple[SourceIndex, ...] = (
+    PAGES,
+    EVENTS,
+    COURSES,
+    GRADE_REPORTS,
+    CATALOGUE,
+    COURSE_INFO,
+)
 EMBEDDED_SOURCES_BY_UID = {source.uid: source for source in EMBEDDED_SOURCES}
 
 

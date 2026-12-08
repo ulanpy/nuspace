@@ -74,34 +74,36 @@ function Answered({
   results: readonly SearchResult[]
 }) {
   const byId = new Map(results.map((source) => [source.id, source]))
+  const byNumber = new Map(sources?.map((source) => [source.n, source]))
   return (
     <Frame>
       <p className="px-4 py-3 text-sm leading-relaxed text-pretty text-foreground">
-        {overviewParts(answer).map((part, index) =>
-          "cite" in part ? (
+        {overviewParts(answer).map((part, index) => {
+          if ("text" in part) return <span key={index}>{part.text}</span>
+          const cited = byNumber.get(part.cite)
+          if (!cited) return <span key={index}>[{part.cite}]</span>
+          return (
             <a
               key={index}
-              href={`#source-${part.cite}`}
+              href={byId.has(cited.id) ? `#source-${cited.id}` : cited.url}
               className="text-primary hover:underline"
             >
               [{part.cite}]
             </a>
-          ) : (
-            <span key={index}>{part.text}</span>
           )
-        )}
+        })}
       </p>
       {sources?.length ? (
         <div className="flex gap-3 overflow-x-auto px-4 pb-3">
           {sources.map((cited) => {
             const source = byId.get(cited.id)
             const Icon = source ? KIND_ICON[source.kind] : undefined
+            const href =
+              !source || source.kind === "course"
+                ? cited.url
+                : `#source-${cited.id}`
             return (
-              <a
-                key={cited.n}
-                href={`#source-${cited.n}`}
-                className="w-36 shrink-0"
-              >
+              <a key={cited.n} href={href} className="w-36 shrink-0">
                 <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                   <span className="flex size-4 shrink-0 items-center justify-center rounded-full bg-background">
                     {Icon ? <Icon aria-hidden className="size-2.5" /> : null}

@@ -86,6 +86,9 @@ Meilisearch keeps its indexes on a volume, and the app does not rebuild them whe
 docker compose exec fastapi /nuros/backend/.venv/bin/python -m backend.bootstrap.rebuild_search
 ```
 
+To populate Course Info with syllabi and historical grade reports, follow the
+[local Course Info setup](backend/modules/courses/course_info/README.md#seed-a-local-development-environment).
+
 ### 5. Verify Setup
 
 Access the application at [localhost](http://localhost) to confirm everything is running correctly.

@@ -38,6 +38,7 @@ class Config(BaseSettings):
     SCHEDULE_SYNC_GCS_OBJECT: str = "registrar/course_schedule_catalog.json"
     MEILISEARCH_MASTER_KEY: str
     MEILISEARCH_URL: str
+    COURSE_INFO_SEARCH_ENABLED: bool = False
     CELERY_BROKER_URL: str
     IS_DEBUG: bool
     TELEGRAM_BOT_TOKEN: str

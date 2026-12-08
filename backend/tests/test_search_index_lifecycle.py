@@ -22,7 +22,7 @@ from backend.bootstrap import meilisearch as bootstrap
 from backend.bootstrap.search_indexes import ALL_MEILISEARCH_INDEXES
 from backend.common.utils import meilisearch
 from backend.modules.courses.csv_parsers.grade_reports import dump_csv_to_database
-from backend.modules.courses.models import Course, GradeReport
+from backend.modules.courses.models import Course, CourseInfo, GradeReport
 from backend.modules.courses.registrar.schedule_sync import _recreate_schedule_index
 from backend.modules.courses.registrar.schemas import (
     SchedulePreferences,
@@ -147,7 +147,7 @@ async def test_grade_reports_loaded_from_a_csv_are_searchable(
         app.state.meilisearch_client,
         batch_size=2,
     )
-    assert stats == {"inserted": 3, "errors": 0}
+    assert stats == {"inserted": 3, "reused": 0, "unlinked": 0, "errors": 0}
     await search_settled()
 
     found = await guest.client.get("/api/grades", params={"keyword": "Zoology"})
@@ -311,11 +311,12 @@ async def test_the_rebuild_and_the_write_time_upsert_write_the_same_documents(
             Course(catalog_id="c1", course_code="SAME 1", level="UG", school="SSH", term="FA")
         )
         session.add(GradeReport(course_code="SAME 1", course_title="Same", term="FA2025"))
+        session.add(CourseInfo(code="SAME 1", title="Same", description="Same curriculum"))
     # The event, the course and the harness users were inserted directly, so index them as the
     # service does, from the stored rows.
     async with db() as session:
         for index in ALL_MEILISEARCH_INDEXES:
-            if index.uid in {"events", "courses", "grade_reports", "users"}:
+            if index.uid in {"events", "courses", "course_info", "grade_reports", "users"}:
                 rows = (await session.execute(select(index.model))).scalars().all()
                 await index.upsert_many(app.state.meilisearch_client, rows)
     await search_settled()

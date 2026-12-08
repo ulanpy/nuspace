@@ -1,3 +1,4 @@
+from backend.modules.courses.models.course_info import CourseInfo, CourseInfoCode
 from backend.modules.courses.models.degree_audit import DegreeAuditResult
 from backend.modules.courses.models.grade_report import (
     Course,
@@ -14,6 +15,8 @@ from backend.modules.courses.models.grade_report import (
 
 __all__ = [
     "Course",
+    "CourseInfo",
+    "CourseInfoCode",
     "CourseItem",
     "CourseTemplate",
     "DegreeAuditResult",

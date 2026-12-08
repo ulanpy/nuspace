@@ -1,5 +1,5 @@
 from backend.bootstrap.meilisearch import MeilisearchIndexConfig
-from backend.modules.courses.models import Course, GradeReport
+from backend.modules.courses.models import Course, CourseInfo, GradeReport
 
 GRADE_REPORTS_INDEX = MeilisearchIndexConfig(
     model=GradeReport,
@@ -20,4 +20,15 @@ COURSES_INDEX = MeilisearchIndexConfig(
     primary_key=Course.id,
 )
 
-MEILISEARCH_INDEXES = [GRADE_REPORTS_INDEX, COURSES_INDEX]
+COURSE_INFO_INDEX = MeilisearchIndexConfig(
+    model=CourseInfo,
+    searchable_columns=[
+        CourseInfo.code,
+        CourseInfo.aliases,
+        CourseInfo.title,
+        CourseInfo.description,
+    ],
+    primary_key=CourseInfo.id,
+)
+
+MEILISEARCH_INDEXES = [GRADE_REPORTS_INDEX, COURSES_INDEX, COURSE_INFO_INDEX]

@@ -6,13 +6,11 @@ The backend's one copy of the canonical addresses in the route table
 with `config.service_origin(location.service)` for the absolute URL: the origin
 comes from the environment, never from a request header.
 
-Links are bare: no `?q=`, no filters, no focus. A Source that has no address of
-its own (a course, a grade report) points at the screen that
-lists it.
+Sources without an address of their own can link to a filtered list.
 """
 
 from dataclasses import dataclass
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 
 from backend.common.service_origin import Service
 
@@ -23,10 +21,11 @@ class Location:
 
     service: Service
     path: str
+    query: str = ""
 
     def url(self, origin: str) -> str:
         """The absolute URL on `origin` (the service's origin, no trailing slash)."""
-        return f"{origin}{self.path}"
+        return f"{origin}{self.path}?{self.query}" if self.query else f"{origin}{self.path}"
 
 
 @dataclass(frozen=True)
@@ -53,6 +52,12 @@ def profile(handle: str) -> Location:
     return Location("my", f"/u/{quote(handle)}")
 
 
-COURSES = Location("courses", "/")
-GRADE_REPORTS = Location("courses", "/stats")
-CATALOGUE = Location("courses", "/planner")
+def course_statistics(code: str, *, term: str | None = None) -> Location:
+    params = {"keyword": code} if code else {}
+    if term:
+        params["term"] = term
+    return Location("courses", "/stats", urlencode(params, quote_via=quote))
+
+
+def course_info(code: str) -> Location:
+    return Location("courses", "/stats", urlencode({"course": code}, quote_via=quote))

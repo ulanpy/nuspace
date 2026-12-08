@@ -34,6 +34,7 @@ from backend.modules.search.records import (
     Principal,
     Record,
     catalogue_record,
+    course_info_record,
     course_record,
     event_record,
     grade_report_record,
@@ -55,6 +56,8 @@ from backend.modules.search.schemas import (
 )
 from backend.modules.search.sources import (
     CATALOGUE,
+    COURSE_INFO,
+    COURSE_INFO_SOURCES,
     COURSES,
     EVENTS,
     GRADE_REPORTS,
@@ -84,11 +87,13 @@ class SearchService:
         retriever: LexicalRetriever,
         service_origin: Callable[[Service], str],
         embeddings: EmbeddingIndex | None = None,
+        course_info_enabled: bool = False,
     ) -> None:
         self.uow = uow
         self.retriever = retriever
         self.embeddings = embeddings
         self.service_origin = service_origin
+        self.sources = COURSE_INFO_SOURCES if course_info_enabled else SOURCES
 
     async def search(
         self,
@@ -103,7 +108,7 @@ class SearchService:
         wanted = offset + limit
         window = min(wanted, MAX_TOTAL_HITS)
 
-        sources: list[SourceIndex] = list(SOURCES)
+        sources: list[SourceIndex] = list(self.sources)
         selected = [source for source in sources if kind is None or source.kind == kind]
         admitted: list[tuple[Record, Hit | None]] = []
         totals: dict[str, int] = {}
@@ -111,7 +116,7 @@ class SearchService:
             async with self.uow:
                 repo = self.uow.get_repo(SearchRepository)
                 reach = await self._reach(repo, viewer)
-                sources = [*SOURCES, *await self.retriever.channel_sources()]
+                sources = [*self.sources, *await self.retriever.channel_sources()]
                 selected = [source for source in sources if kind is None or source.kind == kind]
                 lexical = await self.retriever.retrieve(
                     query,
@@ -176,9 +181,7 @@ class SearchService:
             return Reach(page_tiers=None, event_statuses=None, profile_tiers=None)
         tiers = tiers_open_to(viewer)
         if is_guest(viewer):
-            return Reach(
-                page_tiers=tiers, event_statuses=OPEN_EVENT_STATUSES, profile_tiers=tiers
-            )
+            return Reach(page_tiers=tiers, event_statuses=OPEN_EVENT_STATUSES, profile_tiers=tiers)
         sub = viewer[0]["sub"]
         return Reach(
             page_tiers=tiers,
@@ -240,6 +243,8 @@ class SearchService:
             found += [course_record(row) for row in await repo.courses(ids)]
         if ids := wanted.get(GRADE_REPORTS):
             found += [grade_report_record(row) for row in await repo.grade_reports(ids)]
+        if ids := wanted.get(COURSE_INFO):
+            found += [course_info_record(row) for row in await repo.course_infos(ids)]
         if ids := wanted.get(PROFILES):
             found += [
                 record

@@ -1,0 +1,184 @@
+from pathlib import Path
+
+import pytest
+from backend.modules.courses.course_info.catalog import (
+    CourseCatalog,
+    CurriculumRecord,
+    Syllabus,
+    normalize_code,
+)
+from backend.modules.courses.course_info.curriqunet import parse_report
+from backend.modules.courses.csv_parsers.grade_reports import dump_csv_to_database
+from backend.modules.courses.csv_parsers.run_pipeline import parse_grade_text
+from backend.tests.harness import Viewer
+from fastapi import FastAPI
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+
+def test_report_checks_the_code_and_extracts_plain_text():
+    report = """
+    <div class="report-body">
+      <div><div class="querytext-result-row"><h3>MATH 161 - Calculus I</h3></div></div>
+      <div>
+        <h3>General Course Information</h3>
+        <div class="meta-field">
+          <div class="field-label">Course Description - English</div>
+          <div class="field-value">Limits <b>and</b> continuity<script>ignore()</script></div>
+        </div>
+      </div>
+    </div>
+    """
+    syllabus = parse_report(report, "MATH 161")
+    assert syllabus.descriptions == {"en": "Limits and continuity"}
+    with pytest.raises(ValueError, match="does not match"):
+        parse_report(report, "MATH 162")
+
+
+@pytest.mark.parametrize(
+    ("source", "code"),
+    [
+        ("BIOL 370:", "BIOL 370"),
+        ("NUR 406.1", "NUR 406.1"),
+        ("NUR 406.2", "NUR 406.2"),
+        ("NUR 212/L", "NUR 212/L"),
+        ("NUR 213/C", "NUR 213/C"),
+    ],
+)
+def test_grade_codes_survive_parsing_and_catalog_linking(source: str, code: str) -> None:
+    assert normalize_code(source) == code
+    (report,) = parse_grade_text(f"{source} Example Title 1 10 3.0 0.5 3.0 20 60 20 0 0 0 0 0 10")
+    assert report["course_code"] == code
+    assert report["course_title"] == "Example Title"
+
+
+@pytest.mark.parametrize(
+    ("source", "code"),
+    [
+        ("BIOL 800-0", "BIOL 800-0"),
+        ("MPA-O 602II ", "MPA-O 602II"),
+        ("ENG 400 СEE", "ENG 400 CEE"),
+        ("ENG 400 CHME", "ENG 400 CHME"),
+    ],
+)
+def test_curriculum_codes_preserve_course_suffixes(source: str, code: str) -> None:
+    syllabus = parse_report(
+        f"""
+        <div class="report-body">
+          <div class="querytext-result-row"><h3>{source} - Test course</h3></div>
+          <div>
+            <h3>General Course Information</h3>
+            <div class="meta-field">
+              <div class="field-label">Course Description - English</div>
+              <div class="field-value">Description.</div>
+            </div>
+          </div>
+        </div>
+        """,
+        code,
+    )
+    assert syllabus.descriptions == {"en": "Description."}
+
+
+@pytest.mark.asyncio
+async def test_curriculum_and_grade_imports_share_one_search_result(
+    app: FastAPI,
+    db: async_sessionmaker[AsyncSession],
+    guest: Viewer,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    monkeypatch.setattr(app.state.config, "COURSE_INFO_SEARCH_ENABLED", True)
+    async with db.begin() as session:
+        catalog = await CourseCatalog.load(session)
+        await catalog.apply(
+            CurriculumRecord(
+                code="MATH 161",
+                title="Calculus I",
+                aliases=["TEST 161"],
+                source_url=(
+                    "https://nukz.curriqunet.com/DynamicReports/"
+                    "AllFieldsReportByEntity/2536?entityType=Course&reportId=482"
+                ),
+                syllabus=Syllabus(descriptions={"en": "Limits and continuity."}),
+            )
+        )
+
+    csv_data = tmp_path / "grades.csv"
+    csv_data.write_text(
+        "course_code,course_title,section,term,faculty\n"
+        "MATH161,Calculus I,01,FA2025,First Instructor\n"
+        "MATH 161/TEST 161,Calculus I,02,SP2026,Second Instructor\n"
+        "MATH 161/MATH 162,Ambiguous,01,SP2026,Third Instructor\n"
+        "PHYS 179,New course,01,SP2026,Fourth Instructor\n"
+    )
+    client = app.state.meilisearch_client
+    first = await dump_csv_to_database(str(csv_data), app.state.db_manager, client)
+    second = await dump_csv_to_database(str(csv_data), app.state.db_manager, client)
+    assert first == {"inserted": 4, "reused": 0, "unlinked": 1, "errors": 0}
+    assert second == {"inserted": 0, "reused": 4, "unlinked": 1, "errors": 0}
+
+    search = await guest.client.get(
+        "/api/search/results", params={"q": "MATH 161", "kind": "course"}
+    )
+    assert search.status_code == 200, search.text
+    (result,) = search.json()["results"]
+    assert result["title"] == "MATH 161 · Calculus I"
+    assert result["url"] == "https://courses.nuspace.kz/stats?course=MATH%20161"
+    assert result["snippet"]["text"] == "Limits and continuity."
+
+    detail = await guest.client.get("/api/course-info", params={"code": "TEST 161"})
+    assert detail.status_code == 200, detail.text
+    assert detail.json()["code"] == "MATH 161"
+    assert {report["term"] for report in detail.json()["grade_reports"]} == {"FA2025", "SP2026"}
+    assert len(detail.json()["grade_reports"]) == 2
+
+    grade_only = await guest.client.get("/api/course-info", params={"code": "PHYS 179"})
+    assert grade_only.status_code == 200, grade_only.text
+    assert grade_only.json()["syllabus"] is None
+    assert len(grade_only.json()["grade_reports"]) == 1
+
+
+@pytest.mark.asyncio
+async def test_verified_joint_section_shares_a_report_without_merging_courses(
+    app: FastAPI, guest: Viewer, tmp_path: Path
+):
+    csv_data = tmp_path / "joint.csv"
+    csv_data.write_text(
+        "course_code,course_title,section,term,faculty\n"
+        "SOC 214/ANT 214,Qualitative Methods,1S,FA2023,Philipp Schroeder\n"
+        "SOC 214/ANT 214,Different term,1S,FA2027,Philipp Schroeder\n"
+        "SOC 214/ANT 214,Different section,99S,FA2023,Philipp Schroeder\n"
+        "SOC 214/ANT 214,Different instructor,1S,FA2023,Another instructor\n"
+        "NUR 212/L,Foundations of Nursing Practice II,1L,SP2025,First Instructor\n"
+        "NUR 213/C,Medical-Surgical Nursing I: Clinical,1ClinPract,SP2025,Second Instructor\n"
+    )
+    manager = app.state.db_manager
+    client = app.state.meilisearch_client
+    assert await dump_csv_to_database(str(csv_data), manager, client) == {
+        "inserted": 6,
+        "reused": 0,
+        "unlinked": 3,
+        "errors": 0,
+    }
+    assert await dump_csv_to_database(str(csv_data), manager, client) == {
+        "inserted": 0,
+        "reused": 6,
+        "unlinked": 3,
+        "errors": 0,
+    }
+
+    reports = []
+    for code in ("ANT 214", "SOC 214", "NUR 212/L", "NUR 213/C"):
+        detail = await guest.client.get("/api/course-info", params={"code": code})
+        assert detail.status_code == 200, detail.text
+        assert detail.json()["code"] == code
+        assert detail.json()["aliases"] == []
+        (report,) = detail.json()["grade_reports"]
+        reports.append(report)
+
+    assert reports[0]["id"] == reports[1]["id"]
+    assert reports[0]["joint_course_codes"] == ["ANT 214", "SOC 214"]
+    assert reports[2]["joint_course_codes"] == reports[3]["joint_course_codes"] == []
+    for incomplete_code in ("NUR 212", "NUR 213"):
+        missing = await guest.client.get("/api/course-info", params={"code": incomplete_code})
+        assert missing.status_code == 404

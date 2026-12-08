@@ -23,12 +23,13 @@ from backend.common import canonical
 from backend.common.canonical import ExternalLocation, Location
 from backend.modules.auth.dependencies import is_guest
 from backend.modules.auth.models import User
-from backend.modules.courses.models import Course, GradeReport
+from backend.modules.courses.models import Course, CourseInfo, GradeReport
 from backend.modules.events.models import Event, EventStatus
 from backend.modules.pages.models import Page, PageVisibility
 from backend.modules.search.schemas import SearchKind, SourceDate
 from backend.modules.search.sources import (
     CATALOGUE,
+    COURSE_INFO,
     COURSES,
     EVENTS,
     GRADE_REPORTS,
@@ -168,7 +169,7 @@ def course_record(course: Course) -> Record:
         source=COURSES,
         primary_key=course.id,
         title=_coded_title(course.course_code, course.title),
-        location=canonical.COURSES,
+        location=canonical.course_statistics(_clean(course.course_code)),
         gate=Ungated(),
         facts=_facts(course.term, _credits(course.credits), course.level, course.school),
     )
@@ -179,7 +180,7 @@ def grade_report_record(report: GradeReport) -> Record:
         source=GRADE_REPORTS,
         primary_key=report.id,
         title=_coded_title(report.course_code, report.course_title),
-        location=canonical.GRADE_REPORTS,
+        location=canonical.course_statistics(_clean(report.course_code), term=report.term),
         gate=Ungated(),
         facts=_facts(
             report.term,
@@ -188,6 +189,20 @@ def grade_report_record(report: GradeReport) -> Record:
             f"Average GPA {float(report.avg_gpa):.2f}" if report.avg_gpa is not None else None,
             f"{report.grades_count} grades" if report.grades_count else None,
         ),
+    )
+
+
+def course_info_record(course: CourseInfo) -> Record:
+    return Record(
+        source=COURSE_INFO,
+        primary_key=course.id,
+        title=_coded_title(course.code, course.title)
+        if course.code != course.title
+        else course.code,
+        location=canonical.course_info(course.code),
+        gate=Ungated(),
+        text=course.description,
+        facts=_facts(*course.aliases),
     )
 
 
@@ -242,7 +257,7 @@ def catalogue_record(document: dict[str, Any]) -> Record:
         source=CATALOGUE,
         primary_key=document["id"],
         title=_coded_title(document.get("course_code"), document.get("title")),
-        location=canonical.CATALOGUE,
+        location=canonical.course_statistics(_clean(document.get("course_code"))),
         gate=Ungated(),
         facts=_facts(
             document.get("term"),

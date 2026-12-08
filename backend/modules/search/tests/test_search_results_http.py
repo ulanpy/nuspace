@@ -250,18 +250,23 @@ async def test_each_source_links_to_its_canonical_address(
             "events.nuspace.kz",
             str(event.id),
         ),
-        "ZEBR 101": ("course", "https://courses.nuspace.kz/", "courses.nuspace.kz", ""),
+        "ZEBR 101": (
+            "course",
+            "https://courses.nuspace.kz/stats?keyword=ZEBR%20101",
+            "courses.nuspace.kz",
+            "stats",
+        ),
         "ZEBR 102 · Zebras": (
             "course",
-            "https://courses.nuspace.kz/stats",
+            "https://courses.nuspace.kz/stats?keyword=ZEBR%20102&term=FA2025",
             "courses.nuspace.kz",
             "stats",
         ),
         "ZEBR 103 · Zebra Behaviour": (
             "course",
-            "https://courses.nuspace.kz/planner",
+            "https://courses.nuspace.kz/stats?keyword=ZEBR%20103",
             "courses.nuspace.kz",
-            "planner",
+            "stats",
         ),
     }
     assert by_title["Zebra Night"]["facts"] == ["Social", "Block C"]

@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from backend.modules.auth.models import User
-from backend.modules.courses.models import Course, GradeReport
+from backend.modules.courses.models import Course, CourseInfo, GradeReport
 from backend.modules.events.models import Event, EventStatus
 from backend.modules.pages.models import Page, PageAdmin, PageVisibility
 
@@ -58,6 +58,10 @@ class SearchRepository:
 
     async def grade_reports(self, ids: Sequence[int]) -> list[GradeReport]:
         stmt = select(GradeReport).where(GradeReport.id.in_(ids))
+        return list((await self.db_session.execute(stmt)).scalars().all())
+
+    async def course_infos(self, ids: Sequence[int]) -> list[CourseInfo]:
+        stmt = select(CourseInfo).where(CourseInfo.id.in_(ids))
         return list((await self.db_session.execute(stmt)).scalars().all())
 
     async def profiles(self, subs: Sequence[str]) -> list[User]:

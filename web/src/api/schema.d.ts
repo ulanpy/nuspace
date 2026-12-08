@@ -1414,6 +1414,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/course-info": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Course Info */
+        get: operations["get_course_info_course_info_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/grades/terms": {
         parameters: {
             query?: never;
@@ -2055,6 +2072,75 @@ export interface components {
             name: string;
             /** Count */
             count: number;
+        };
+        /** CourseInfoGradeReportSchema */
+        CourseInfoGradeReportSchema: {
+            /** Id */
+            id: number;
+            /** Course Code */
+            course_code: string;
+            /** Course Title */
+            course_title: string | null;
+            /** Section */
+            section: string | null;
+            /** Term */
+            term: string | null;
+            /** Grades Count */
+            grades_count: number | null;
+            /** Avg Gpa */
+            avg_gpa: number | null;
+            /** Std Dev */
+            std_dev: number | null;
+            /** Median Gpa */
+            median_gpa: number | null;
+            /** Pct A */
+            pct_A: number | null;
+            /** Pct B */
+            pct_B: number | null;
+            /** Pct C */
+            pct_C: number | null;
+            /** Pct D */
+            pct_D: number | null;
+            /** Pct F */
+            pct_F: number | null;
+            /** Pct P */
+            pct_P: number | null;
+            /** Pct I */
+            pct_I: number | null;
+            /** Pct Au */
+            pct_AU: number | null;
+            /** Pct W Aw */
+            pct_W_AW: number | null;
+            /** Letters Count */
+            letters_count: number | null;
+            /** Faculty */
+            faculty: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Joint Course Codes */
+            joint_course_codes: string[];
+        };
+        /** CourseInfoResponse */
+        CourseInfoResponse: {
+            /** Code */
+            code: string;
+            /** Title */
+            title: string;
+            /** Aliases */
+            aliases: string[];
+            syllabus: components["schemas"]["Syllabus"] | null;
+            /** Source Url */
+            source_url: string | null;
+            /** Grade Reports */
+            grade_reports: components["schemas"]["CourseInfoGradeReportSchema"][];
         };
         /** CourseItemCreate */
         CourseItemCreate: {
@@ -3848,6 +3934,22 @@ export interface components {
         SurveyResponseCount: {
             /** Survey Responses */
             survey_responses: number;
+        };
+        /** Syllabus */
+        Syllabus: {
+            /** Descriptions */
+            descriptions?: {
+                [key: string]: string;
+            };
+            /** Sections */
+            sections?: components["schemas"]["SyllabusSection"][];
+        };
+        /** SyllabusSection */
+        SyllabusSection: {
+            /** Title */
+            title: string;
+            /** Entries */
+            entries: string[];
         };
         /** TCCourse */
         TCCourse: {
@@ -6715,6 +6817,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_course_info_course_info_get: {
+        parameters: {
+            query: {
+                code: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+                refresh_token?: string | null;
+                app_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseInfoResponse"];
+                };
             };
             /** @description Validation Error */
             422: {

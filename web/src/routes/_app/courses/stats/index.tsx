@@ -5,6 +5,7 @@ import { z } from "zod"
 import { CoursesPage } from "@/components/layouts/courses"
 
 import { StatisticsScreen } from "@/components/routes/courses/stats"
+import { CourseInfoScreen } from "@/components/routes/courses/stats/course-info"
 
 const statisticsSearchSchema = z.object({
   /**
@@ -18,6 +19,7 @@ const statisticsSearchSchema = z.object({
   keyword: z.union([z.string(), z.number()]).transform(String).optional(),
   /** A term code like `FA2025`; absent means every term. */
   term: z.string().optional(),
+  course: z.string().trim().min(1).optional(),
 })
 
 export type StatisticsSearch = z.infer<typeof statisticsSearchSchema>
@@ -47,7 +49,11 @@ function StatisticsRoute() {
 
   return (
     <CoursesPage>
-      <StatisticsScreen search={search} onSearchChange={onSearchChange} />
+      {search.course ? (
+        <CourseInfoScreen key={search.course} code={search.course} />
+      ) : (
+        <StatisticsScreen search={search} onSearchChange={onSearchChange} />
+      )}
     </CoursesPage>
   )
 }

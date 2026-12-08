@@ -3,11 +3,52 @@ from typing import Annotated, List
 from backend.common.dependencies import get_uow
 from backend.core.database.uow import UnitOfWork
 from backend.modules.auth.dependencies import get_creds_or_guest
+from backend.modules.courses.course_info.catalog import normalize_code
+from backend.modules.courses.models import CourseInfo, CourseInfoCode, GradeReport
 from backend.modules.courses.statistics import schemas
 from backend.modules.courses.statistics.service import list_grade_reports
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from sqlalchemy import select
+from sqlalchemy.orm import selectinload
 
 router = APIRouter(tags=["Course Statistics"])
+
+
+@router.get("/course-info", response_model=schemas.CourseInfoResponse)
+async def get_course_info(
+    code: str,
+    _user: Annotated[tuple[dict, dict], Depends(get_creds_or_guest)],
+    uow: UnitOfWork = Depends(get_uow),
+) -> schemas.CourseInfoResponse:
+    async with uow:
+        session = uow.require_session()
+        course = await session.scalar(
+            select(CourseInfo)
+            .join(CourseInfoCode, CourseInfoCode.course_info_id == CourseInfo.id)
+            .where(CourseInfoCode.code == normalize_code(code))
+        )
+        if course is None:
+            raise HTTPException(status_code=404, detail="Course not found")
+        reports = await session.scalars(
+            select(GradeReport)
+            .options(selectinload(GradeReport.course_infos))
+            .where(GradeReport.course_infos.any(CourseInfo.id == course.id))
+            .order_by(GradeReport.created_at.desc(), GradeReport.id.desc())
+        )
+        unique_reports = {}
+        for report in reports:
+            unique_reports.setdefault(report.content_key(), report)
+        return schemas.CourseInfoResponse(
+            code=course.code,
+            title=course.title,
+            aliases=course.aliases,
+            syllabus=course.syllabus,
+            source_url=course.source_url,
+            grade_reports=[
+                schemas.CourseInfoGradeReportSchema.model_validate(row)
+                for row in unique_reports.values()
+            ],
+        )
 
 
 @router.get("/grades/terms", response_model=schemas.ListGradeTermsResponse)
@@ -18,9 +59,6 @@ async def list_grade_terms(
     """
     Returns distinct grade report terms (e.g., FA2024, SP2025) for filtering.
     """
-
-    from backend.modules.courses.models.grade_report import GradeReport
-    from sqlalchemy import select
 
     stmt = select(GradeReport.term).distinct().order_by(GradeReport.term.desc())
     async with uow:
