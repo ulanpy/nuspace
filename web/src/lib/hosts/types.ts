@@ -1,14 +1,9 @@
-/** Where a hostname is served from. Each one names its own five hosts. */
+/** Where a hostname is served from. Each one names its own four hosts. */
 export type Environment = "production" | "staging" | "development"
 
-export type ServiceKey =
-  | "root"
-  | "courses"
-  | "events"
-  | "pages"
-  | "my"
+export type ServiceKey = "root" | "courses" | "events" | "my"
 
-/** One of the five first-party hosts, as a visitor knows it. */
+/** One of the four first-party hosts, as a visitor knows it. */
 export interface Service {
   key: ServiceKey
   /** What the launcher calls the host: "Events". The root host is "Search". */

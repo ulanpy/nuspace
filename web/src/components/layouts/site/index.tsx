@@ -35,22 +35,52 @@ export function SiteLayout() {
   // The session is already in the cache: `_app` resolves it before any screen
   // renders. A row that is about the signed-in person drops out without one.
   const { data: session } = useQuery(sessionQueryOptions)
+  const user = session?.user ?? null
   const sections = visibleSections(shell.sections, Boolean(session))
 
   if (shell.bare) return <Outlet />
 
   return (
     <div className="flex min-h-svh flex-col bg-background">
-      <SiteHeader sections={sections} search={shell.search} />
-      <div className="flex flex-1">
-        {sections ? <Rail sections={sections} /> : null}
+      <SiteHeader
+        sections={sections}
+        user={user}
+        activeSection={shell.activeSection}
+        search={shell.search}
+        brand={shell.brand}
+        brandTo={shell.brandTo}
+        centered={shell.centered}
+        footerInRail={shell.footerInRail}
+      />
+      <div
+        className={
+          shell.centered
+            ? "mx-auto flex min-h-0 w-full max-w-5xl flex-1 gap-6 px-4 sm:px-6 md:gap-8"
+            : "flex flex-1"
+        }
+      >
+        {sections ? (
+          <Rail
+            sections={sections}
+            user={user}
+            activeSection={shell.activeSection}
+            centered={shell.centered}
+            footerInRail={shell.footerInRail}
+          />
+        ) : null}
         {/* The gutter lives here and nowhere else: screens never set their own
             padding, so they cannot end up padded twice. */}
-        <main className="min-w-0 flex-1 px-3 py-4 sm:px-4 sm:py-6 lg:px-6">
+        <main
+          className={
+            shell.centered
+              ? "min-w-0 flex-1 py-6"
+              : "min-w-0 flex-1 px-3 py-4 sm:px-4 sm:py-6 lg:px-6"
+          }
+        >
           <Outlet />
         </main>
       </div>
-      <SiteFooter />
+      {shell.footerInRail ? null : <SiteFooter />}
     </div>
   )
 }

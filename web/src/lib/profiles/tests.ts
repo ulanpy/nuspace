@@ -1,7 +1,13 @@
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"
-import { NEW_PROFILE_DESIGN } from "./constants"
-import { designToEdit, handleSchema, profileAddress } from "./functions"
+import { MAX_BIO, MAX_LINKS } from "./constants"
+import {
+  handleSchema,
+  isHttpUrl,
+  profileAddress,
+  profileBioSchema,
+  profileLinksSchema,
+} from "./functions"
 
 describe("handleSchema", () => {
   const accepts = (value: string) => handleSchema().safeParse(value).success
@@ -27,15 +33,73 @@ describe("handleSchema", () => {
     assert.equal(accepts("settings"), false)
   })
 
-  it("refuses the account host's own words", () => {
-    for (const handle of ["account", "pages", "profile", "people"]) {
+  it("refuses the my host's own words", () => {
+    for (const handle of [
+      "account",
+      "pages",
+      "profile",
+      "people",
+      "discover",
+      "create",
+      "p",
+      "t",
+      "u",
+    ]) {
       assert.equal(accepts(handle), false, handle)
     }
   })
 })
 
+describe("profileBioSchema", () => {
+  it("accepts up to 500 trimmed chars and rejects over 500", () => {
+    assert.equal(profileBioSchema().safeParse("  Builder  ").success, true)
+    assert.equal(
+      profileBioSchema().safeParse("x".repeat(MAX_BIO)).success,
+      true
+    )
+    assert.equal(
+      profileBioSchema().safeParse("x".repeat(MAX_BIO + 1)).success,
+      false
+    )
+  })
+})
+
+describe("profileLinksSchema", () => {
+  it("accepts up to 10 http/https links and rejects invalid schemes or counts", () => {
+    assert.equal(isHttpUrl("https://github.com/aigerb"), true)
+    assert.equal(isHttpUrl("http://aigerb.dev"), true)
+    assert.equal(isHttpUrl("javascript:alert(1)"), false)
+    assert.equal(isHttpUrl("ftp://aigerb.dev"), false)
+
+    const valid = Array.from({ length: MAX_LINKS }, (_, i) => ({
+      label: `Link ${i + 1}`,
+      url: `https://example.com/${i}`,
+    }))
+    assert.equal(profileLinksSchema().safeParse(valid).success, true)
+    assert.equal(
+      profileLinksSchema().safeParse([
+        ...valid,
+        { label: "Extra", url: "https://example.com/11" },
+      ]).success,
+      false
+    )
+    assert.equal(
+      profileLinksSchema().safeParse([
+        { label: "Bad", url: "javascript:alert(1)" },
+      ]).success,
+      false
+    )
+    assert.equal(
+      profileLinksSchema().safeParse([
+        { label: "   ", url: "https://example.com" },
+      ]).success,
+      false
+    )
+  })
+})
+
 describe("profileAddress", () => {
-  it("names the account host of the environment the viewer is in", () => {
+  it("names the my host of the environment the viewer is in", () => {
     assert.equal(
       profileAddress("aigerim-b", "my.nuspace.kz"),
       "my.nuspace.kz/u/aigerim-b"
@@ -55,31 +119,5 @@ describe("profileAddress", () => {
       profileAddress("aigerim-b", "example.com"),
       "my.nuspace.kz/u/aigerim-b"
     )
-  })
-})
-
-describe("designToEdit", () => {
-  it("opens a profile never saved on the About and Links design", () => {
-    const { content } = designToEdit(null)
-
-    assert.ok(Array.isArray(content))
-    assert.deepEqual(
-      content.map((block: unknown) =>
-        typeof block === "object" && block !== null && "type" in block
-          ? block.type
-          : null
-      ),
-      ["Heading", "RichText", "Heading", "LinkTree"]
-    )
-  })
-
-  it("opens a saved profile on what was saved, even an empty design", () => {
-    const saved = { content: [], root: { props: {} } }
-
-    assert.equal(designToEdit(saved), saved)
-  })
-
-  it("hands out a copy of the template, never the template itself", () => {
-    assert.notEqual(designToEdit(null), NEW_PROFILE_DESIGN)
   })
 })

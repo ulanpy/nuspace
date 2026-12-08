@@ -3,6 +3,9 @@ import type { components, operations } from "@/api/schema"
 export type Page = components["schemas"]["PageResponse"]
 export type PageCreate = components["schemas"]["PageCreateRequest"]
 export type PageUpdate = components["schemas"]["PageUpdateRequest"]
+export type PageTemplateListItem =
+  components["schemas"]["PageTemplateListItem"]
+export type PageTemplate = components["schemas"]["PageTemplateResponse"]
 export type PageAdmin = components["schemas"]["AdminResponse"]
 export type PageAdminPage = components["schemas"]["ListPageAdmins"]
 export type AdminLink = components["schemas"]["AdminLinkResponse"]

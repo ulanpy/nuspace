@@ -3,10 +3,16 @@ import { createFileRoute } from "@tanstack/react-router"
 import { ACCOUNT_SECTIONS } from "@/components/layouts/account/sections"
 
 /**
- * The account host's rail. Pathless: it only carries the shell options. The
- * people directory at `/my` is open to everyone; each gated route below wraps
- * its screen in `SignInGate`.
+ * The `my` host's centered shell (`My Nuspace`, bordered-less rail with footer links).
  */
 export const Route = createFileRoute("/_app/_account")({
-  staticData: { shell: { sections: ACCOUNT_SECTIONS } },
+  staticData: {
+    shell: {
+      sections: ACCOUNT_SECTIONS,
+      brand: "My Nuspace",
+      brandTo: "/my",
+      centered: true,
+      footerInRail: true,
+    },
+  },
 })

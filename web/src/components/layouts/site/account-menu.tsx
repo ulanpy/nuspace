@@ -50,18 +50,20 @@ function AccountMenu({ user }: { user: CurrentUser }) {
           </button>
         }
       />
-      <DropdownMenuContent align="end" className="w-60">
+      <DropdownMenuContent align="end" className="w-56">
         <DropdownMenuGroup>
           <DropdownMenuLabel>
             <span className="block truncate text-foreground">{user.name}</span>
-            <span className="block truncate font-normal">{user.email}</span>
+            <span className="block truncate font-normal">@{user.handle}</span>
           </DropdownMenuLabel>
           <DropdownMenuItem
-            render={<Link to="/my/account" />}
+            render={
+              <Link to="/my/u/$handle" params={{ handle: user.handle }} />
+            }
             className="justify-start gap-2"
           >
             <UserIcon aria-hidden />
-            Account
+            My Nuspace
           </DropdownMenuItem>
           <DropdownMenuItem
             className="justify-start gap-2"

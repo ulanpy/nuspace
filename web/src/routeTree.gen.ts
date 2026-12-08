@@ -17,7 +17,6 @@ import { Route as AppEventsRouteRouteImport } from './routes/_app/events/route'
 import { Route as PublicIndexRouteImport } from './routes/_public/index'
 import { Route as AppCoursesIndexRouteImport } from './routes/_app/courses/index'
 import { Route as AppEventsIndexRouteImport } from './routes/_app/events/index'
-import { Route as AppPagesIndexRouteImport } from './routes/_app/pages/index'
 import { Route as PublicAboutIndexRouteImport } from './routes/_public/about/index'
 import { Route as PublicPrivacyIndexRouteImport } from './routes/_public/privacy/index'
 import { Route as PublicTermsIndexRouteImport } from './routes/_public/terms/index'
@@ -26,15 +25,16 @@ import { Route as AppCoursesAuditIndexRouteImport } from './routes/_app/courses/
 import { Route as AppCoursesPlannerIndexRouteImport } from './routes/_app/courses/planner/index'
 import { Route as AppCoursesStatsIndexRouteImport } from './routes/_app/courses/stats/index'
 import { Route as AppEventsEventIdIndexRouteImport } from './routes/_app/events/$eventId/index'
-import { Route as AppPagesSlugIndexRouteImport } from './routes/_app/pages/$slug/index'
-import { Route as AppAccountMyAccountIndexRouteImport } from './routes/_app/_account/my/account/index'
+import { Route as AppAccountMyCreateIndexRouteImport } from './routes/_app/_account/my/create/index'
 import { Route as AppAccountMyPagesIndexRouteImport } from './routes/_app/_account/my/pages/index'
-import { Route as AppAccountMyProfileIndexRouteImport } from './routes/_app/_account/my/profile/index'
+import { Route as AppAccountMyPeopleIndexRouteImport } from './routes/_app/_account/my/people/index'
+import { Route as AppAccountMySettingsIndexRouteImport } from './routes/_app/_account/my/settings/index'
 import { Route as AppCoursesAuditGuideIndexRouteImport } from './routes/_app/courses/audit/guide/index'
-import { Route as AppPagesSlugEditIndexRouteImport } from './routes/_app/pages/$slug/edit/index'
-import { Route as AppPagesSlugSettingsIndexRouteImport } from './routes/_app/pages/$slug/settings/index'
-import { Route as AppAccountMyProfileEditIndexRouteImport } from './routes/_app/_account/my/profile/edit/index'
+import { Route as AppAccountMyPSlugIndexRouteImport } from './routes/_app/_account/my/p/$slug/index'
+import { Route as AppAccountMyTSlugIndexRouteImport } from './routes/_app/_account/my/t/$slug/index'
 import { Route as AppAccountMyUHandleIndexRouteImport } from './routes/_app/_account/my/u/$handle/index'
+import { Route as AppAccountMyPSlugEditIndexRouteImport } from './routes/_app/_account/my/p/$slug/edit/index'
+import { Route as AppAccountMyPSlugSettingsIndexRouteImport } from './routes/_app/_account/my/p/$slug/settings/index'
 
 const AppRouteRoute = AppRouteRouteImport.update({
   id: '/_app',
@@ -72,11 +72,6 @@ const AppEventsIndexRoute = AppEventsIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => AppEventsRouteRoute,
-} as any)
-const AppPagesIndexRoute = AppPagesIndexRouteImport.update({
-  id: '/pages/',
-  path: '/pages/',
-  getParentRoute: () => AppRouteRoute,
 } as any)
 const PublicAboutIndexRoute = PublicAboutIndexRouteImport.update({
   id: '/about/',
@@ -118,26 +113,25 @@ const AppEventsEventIdIndexRoute = AppEventsEventIdIndexRouteImport.update({
   path: '/$eventId/',
   getParentRoute: () => AppEventsRouteRoute,
 } as any)
-const AppPagesSlugIndexRoute = AppPagesSlugIndexRouteImport.update({
-  id: '/pages/$slug/',
-  path: '/pages/$slug/',
-  getParentRoute: () => AppRouteRoute,
+const AppAccountMyCreateIndexRoute = AppAccountMyCreateIndexRouteImport.update({
+  id: '/my/create/',
+  path: '/my/create/',
+  getParentRoute: () => AppAccountRouteRoute,
 } as any)
-const AppAccountMyAccountIndexRoute =
-  AppAccountMyAccountIndexRouteImport.update({
-    id: '/my/account/',
-    path: '/my/account/',
-    getParentRoute: () => AppAccountRouteRoute,
-  } as any)
 const AppAccountMyPagesIndexRoute = AppAccountMyPagesIndexRouteImport.update({
   id: '/my/pages/',
   path: '/my/pages/',
   getParentRoute: () => AppAccountRouteRoute,
 } as any)
-const AppAccountMyProfileIndexRoute =
-  AppAccountMyProfileIndexRouteImport.update({
-    id: '/my/profile/',
-    path: '/my/profile/',
+const AppAccountMyPeopleIndexRoute = AppAccountMyPeopleIndexRouteImport.update({
+  id: '/my/people/',
+  path: '/my/people/',
+  getParentRoute: () => AppAccountRouteRoute,
+} as any)
+const AppAccountMySettingsIndexRoute =
+  AppAccountMySettingsIndexRouteImport.update({
+    id: '/my/settings/',
+    path: '/my/settings/',
     getParentRoute: () => AppAccountRouteRoute,
   } as any)
 const AppCoursesAuditGuideIndexRoute =
@@ -146,27 +140,32 @@ const AppCoursesAuditGuideIndexRoute =
     path: '/audit/guide/',
     getParentRoute: () => AppCoursesRouteRoute,
   } as any)
-const AppPagesSlugEditIndexRoute = AppPagesSlugEditIndexRouteImport.update({
-  id: '/pages/$slug/edit/',
-  path: '/pages/$slug/edit/',
-  getParentRoute: () => AppRouteRoute,
+const AppAccountMyPSlugIndexRoute = AppAccountMyPSlugIndexRouteImport.update({
+  id: '/my/p/$slug/',
+  path: '/my/p/$slug/',
+  getParentRoute: () => AppAccountRouteRoute,
 } as any)
-const AppPagesSlugSettingsIndexRoute =
-  AppPagesSlugSettingsIndexRouteImport.update({
-    id: '/pages/$slug/settings/',
-    path: '/pages/$slug/settings/',
-    getParentRoute: () => AppRouteRoute,
-  } as any)
-const AppAccountMyProfileEditIndexRoute =
-  AppAccountMyProfileEditIndexRouteImport.update({
-    id: '/my/profile/edit/',
-    path: '/my/profile/edit/',
-    getParentRoute: () => AppAccountRouteRoute,
-  } as any)
+const AppAccountMyTSlugIndexRoute = AppAccountMyTSlugIndexRouteImport.update({
+  id: '/my/t/$slug/',
+  path: '/my/t/$slug/',
+  getParentRoute: () => AppAccountRouteRoute,
+} as any)
 const AppAccountMyUHandleIndexRoute =
   AppAccountMyUHandleIndexRouteImport.update({
     id: '/my/u/$handle/',
     path: '/my/u/$handle/',
+    getParentRoute: () => AppAccountRouteRoute,
+  } as any)
+const AppAccountMyPSlugEditIndexRoute =
+  AppAccountMyPSlugEditIndexRouteImport.update({
+    id: '/my/p/$slug/edit/',
+    path: '/my/p/$slug/edit/',
+    getParentRoute: () => AppAccountRouteRoute,
+  } as any)
+const AppAccountMyPSlugSettingsIndexRoute =
+  AppAccountMyPSlugSettingsIndexRouteImport.update({
+    id: '/my/p/$slug/settings/',
+    path: '/my/p/$slug/settings/',
     getParentRoute: () => AppAccountRouteRoute,
   } as any)
 
@@ -176,7 +175,6 @@ export interface FileRoutesByFullPath {
   '/events': typeof AppEventsRouteRouteWithChildren
   '/courses/': typeof AppCoursesIndexRoute
   '/events/': typeof AppEventsIndexRoute
-  '/pages/': typeof AppPagesIndexRoute
   '/about/': typeof PublicAboutIndexRoute
   '/privacy/': typeof PublicPrivacyIndexRoute
   '/terms/': typeof PublicTermsIndexRoute
@@ -185,21 +183,21 @@ export interface FileRoutesByFullPath {
   '/courses/planner/': typeof AppCoursesPlannerIndexRoute
   '/courses/stats/': typeof AppCoursesStatsIndexRoute
   '/events/$eventId/': typeof AppEventsEventIdIndexRoute
-  '/pages/$slug/': typeof AppPagesSlugIndexRoute
-  '/my/account/': typeof AppAccountMyAccountIndexRoute
+  '/my/create/': typeof AppAccountMyCreateIndexRoute
   '/my/pages/': typeof AppAccountMyPagesIndexRoute
-  '/my/profile/': typeof AppAccountMyProfileIndexRoute
+  '/my/people/': typeof AppAccountMyPeopleIndexRoute
+  '/my/settings/': typeof AppAccountMySettingsIndexRoute
   '/courses/audit/guide/': typeof AppCoursesAuditGuideIndexRoute
-  '/pages/$slug/edit/': typeof AppPagesSlugEditIndexRoute
-  '/pages/$slug/settings/': typeof AppPagesSlugSettingsIndexRoute
-  '/my/profile/edit/': typeof AppAccountMyProfileEditIndexRoute
+  '/my/p/$slug/': typeof AppAccountMyPSlugIndexRoute
+  '/my/t/$slug/': typeof AppAccountMyTSlugIndexRoute
   '/my/u/$handle/': typeof AppAccountMyUHandleIndexRoute
+  '/my/p/$slug/edit/': typeof AppAccountMyPSlugEditIndexRoute
+  '/my/p/$slug/settings/': typeof AppAccountMyPSlugSettingsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof PublicIndexRoute
   '/courses': typeof AppCoursesIndexRoute
   '/events': typeof AppEventsIndexRoute
-  '/pages': typeof AppPagesIndexRoute
   '/about': typeof PublicAboutIndexRoute
   '/privacy': typeof PublicPrivacyIndexRoute
   '/terms': typeof PublicTermsIndexRoute
@@ -208,15 +206,16 @@ export interface FileRoutesByTo {
   '/courses/planner': typeof AppCoursesPlannerIndexRoute
   '/courses/stats': typeof AppCoursesStatsIndexRoute
   '/events/$eventId': typeof AppEventsEventIdIndexRoute
-  '/pages/$slug': typeof AppPagesSlugIndexRoute
-  '/my/account': typeof AppAccountMyAccountIndexRoute
+  '/my/create': typeof AppAccountMyCreateIndexRoute
   '/my/pages': typeof AppAccountMyPagesIndexRoute
-  '/my/profile': typeof AppAccountMyProfileIndexRoute
+  '/my/people': typeof AppAccountMyPeopleIndexRoute
+  '/my/settings': typeof AppAccountMySettingsIndexRoute
   '/courses/audit/guide': typeof AppCoursesAuditGuideIndexRoute
-  '/pages/$slug/edit': typeof AppPagesSlugEditIndexRoute
-  '/pages/$slug/settings': typeof AppPagesSlugSettingsIndexRoute
-  '/my/profile/edit': typeof AppAccountMyProfileEditIndexRoute
+  '/my/p/$slug': typeof AppAccountMyPSlugIndexRoute
+  '/my/t/$slug': typeof AppAccountMyTSlugIndexRoute
   '/my/u/$handle': typeof AppAccountMyUHandleIndexRoute
+  '/my/p/$slug/edit': typeof AppAccountMyPSlugEditIndexRoute
+  '/my/p/$slug/settings': typeof AppAccountMyPSlugSettingsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -228,7 +227,6 @@ export interface FileRoutesById {
   '/_public/': typeof PublicIndexRoute
   '/_app/courses/': typeof AppCoursesIndexRoute
   '/_app/events/': typeof AppEventsIndexRoute
-  '/_app/pages/': typeof AppPagesIndexRoute
   '/_public/about/': typeof PublicAboutIndexRoute
   '/_public/privacy/': typeof PublicPrivacyIndexRoute
   '/_public/terms/': typeof PublicTermsIndexRoute
@@ -237,15 +235,16 @@ export interface FileRoutesById {
   '/_app/courses/planner/': typeof AppCoursesPlannerIndexRoute
   '/_app/courses/stats/': typeof AppCoursesStatsIndexRoute
   '/_app/events/$eventId/': typeof AppEventsEventIdIndexRoute
-  '/_app/pages/$slug/': typeof AppPagesSlugIndexRoute
-  '/_app/_account/my/account/': typeof AppAccountMyAccountIndexRoute
+  '/_app/_account/my/create/': typeof AppAccountMyCreateIndexRoute
   '/_app/_account/my/pages/': typeof AppAccountMyPagesIndexRoute
-  '/_app/_account/my/profile/': typeof AppAccountMyProfileIndexRoute
+  '/_app/_account/my/people/': typeof AppAccountMyPeopleIndexRoute
+  '/_app/_account/my/settings/': typeof AppAccountMySettingsIndexRoute
   '/_app/courses/audit/guide/': typeof AppCoursesAuditGuideIndexRoute
-  '/_app/pages/$slug/edit/': typeof AppPagesSlugEditIndexRoute
-  '/_app/pages/$slug/settings/': typeof AppPagesSlugSettingsIndexRoute
-  '/_app/_account/my/profile/edit/': typeof AppAccountMyProfileEditIndexRoute
+  '/_app/_account/my/p/$slug/': typeof AppAccountMyPSlugIndexRoute
+  '/_app/_account/my/t/$slug/': typeof AppAccountMyTSlugIndexRoute
   '/_app/_account/my/u/$handle/': typeof AppAccountMyUHandleIndexRoute
+  '/_app/_account/my/p/$slug/edit/': typeof AppAccountMyPSlugEditIndexRoute
+  '/_app/_account/my/p/$slug/settings/': typeof AppAccountMyPSlugSettingsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -255,7 +254,6 @@ export interface FileRouteTypes {
     | '/events'
     | '/courses/'
     | '/events/'
-    | '/pages/'
     | '/about/'
     | '/privacy/'
     | '/terms/'
@@ -264,21 +262,21 @@ export interface FileRouteTypes {
     | '/courses/planner/'
     | '/courses/stats/'
     | '/events/$eventId/'
-    | '/pages/$slug/'
-    | '/my/account/'
+    | '/my/create/'
     | '/my/pages/'
-    | '/my/profile/'
+    | '/my/people/'
+    | '/my/settings/'
     | '/courses/audit/guide/'
-    | '/pages/$slug/edit/'
-    | '/pages/$slug/settings/'
-    | '/my/profile/edit/'
+    | '/my/p/$slug/'
+    | '/my/t/$slug/'
     | '/my/u/$handle/'
+    | '/my/p/$slug/edit/'
+    | '/my/p/$slug/settings/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/courses'
     | '/events'
-    | '/pages'
     | '/about'
     | '/privacy'
     | '/terms'
@@ -287,15 +285,16 @@ export interface FileRouteTypes {
     | '/courses/planner'
     | '/courses/stats'
     | '/events/$eventId'
-    | '/pages/$slug'
-    | '/my/account'
+    | '/my/create'
     | '/my/pages'
-    | '/my/profile'
+    | '/my/people'
+    | '/my/settings'
     | '/courses/audit/guide'
-    | '/pages/$slug/edit'
-    | '/pages/$slug/settings'
-    | '/my/profile/edit'
+    | '/my/p/$slug'
+    | '/my/t/$slug'
     | '/my/u/$handle'
+    | '/my/p/$slug/edit'
+    | '/my/p/$slug/settings'
   id:
     | '__root__'
     | '/_app'
@@ -306,7 +305,6 @@ export interface FileRouteTypes {
     | '/_public/'
     | '/_app/courses/'
     | '/_app/events/'
-    | '/_app/pages/'
     | '/_public/about/'
     | '/_public/privacy/'
     | '/_public/terms/'
@@ -315,15 +313,16 @@ export interface FileRouteTypes {
     | '/_app/courses/planner/'
     | '/_app/courses/stats/'
     | '/_app/events/$eventId/'
-    | '/_app/pages/$slug/'
-    | '/_app/_account/my/account/'
+    | '/_app/_account/my/create/'
     | '/_app/_account/my/pages/'
-    | '/_app/_account/my/profile/'
+    | '/_app/_account/my/people/'
+    | '/_app/_account/my/settings/'
     | '/_app/courses/audit/guide/'
-    | '/_app/pages/$slug/edit/'
-    | '/_app/pages/$slug/settings/'
-    | '/_app/_account/my/profile/edit/'
+    | '/_app/_account/my/p/$slug/'
+    | '/_app/_account/my/t/$slug/'
     | '/_app/_account/my/u/$handle/'
+    | '/_app/_account/my/p/$slug/edit/'
+    | '/_app/_account/my/p/$slug/settings/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -389,13 +388,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppEventsIndexRouteImport
       parentRoute: typeof AppEventsRouteRoute
     }
-    '/_app/pages/': {
-      id: '/_app/pages/'
-      path: '/pages'
-      fullPath: '/pages/'
-      preLoaderRoute: typeof AppPagesIndexRouteImport
-      parentRoute: typeof AppRouteRoute
-    }
     '/_public/about/': {
       id: '/_public/about/'
       path: '/about'
@@ -452,18 +444,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppEventsEventIdIndexRouteImport
       parentRoute: typeof AppEventsRouteRoute
     }
-    '/_app/pages/$slug/': {
-      id: '/_app/pages/$slug/'
-      path: '/pages/$slug'
-      fullPath: '/pages/$slug/'
-      preLoaderRoute: typeof AppPagesSlugIndexRouteImport
-      parentRoute: typeof AppRouteRoute
-    }
-    '/_app/_account/my/account/': {
-      id: '/_app/_account/my/account/'
-      path: '/my/account'
-      fullPath: '/my/account/'
-      preLoaderRoute: typeof AppAccountMyAccountIndexRouteImport
+    '/_app/_account/my/create/': {
+      id: '/_app/_account/my/create/'
+      path: '/my/create'
+      fullPath: '/my/create/'
+      preLoaderRoute: typeof AppAccountMyCreateIndexRouteImport
       parentRoute: typeof AppAccountRouteRoute
     }
     '/_app/_account/my/pages/': {
@@ -473,11 +458,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAccountMyPagesIndexRouteImport
       parentRoute: typeof AppAccountRouteRoute
     }
-    '/_app/_account/my/profile/': {
-      id: '/_app/_account/my/profile/'
-      path: '/my/profile'
-      fullPath: '/my/profile/'
-      preLoaderRoute: typeof AppAccountMyProfileIndexRouteImport
+    '/_app/_account/my/people/': {
+      id: '/_app/_account/my/people/'
+      path: '/my/people'
+      fullPath: '/my/people/'
+      preLoaderRoute: typeof AppAccountMyPeopleIndexRouteImport
+      parentRoute: typeof AppAccountRouteRoute
+    }
+    '/_app/_account/my/settings/': {
+      id: '/_app/_account/my/settings/'
+      path: '/my/settings'
+      fullPath: '/my/settings/'
+      preLoaderRoute: typeof AppAccountMySettingsIndexRouteImport
       parentRoute: typeof AppAccountRouteRoute
     }
     '/_app/courses/audit/guide/': {
@@ -487,25 +479,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppCoursesAuditGuideIndexRouteImport
       parentRoute: typeof AppCoursesRouteRoute
     }
-    '/_app/pages/$slug/edit/': {
-      id: '/_app/pages/$slug/edit/'
-      path: '/pages/$slug/edit'
-      fullPath: '/pages/$slug/edit/'
-      preLoaderRoute: typeof AppPagesSlugEditIndexRouteImport
-      parentRoute: typeof AppRouteRoute
+    '/_app/_account/my/p/$slug/': {
+      id: '/_app/_account/my/p/$slug/'
+      path: '/my/p/$slug'
+      fullPath: '/my/p/$slug/'
+      preLoaderRoute: typeof AppAccountMyPSlugIndexRouteImport
+      parentRoute: typeof AppAccountRouteRoute
     }
-    '/_app/pages/$slug/settings/': {
-      id: '/_app/pages/$slug/settings/'
-      path: '/pages/$slug/settings'
-      fullPath: '/pages/$slug/settings/'
-      preLoaderRoute: typeof AppPagesSlugSettingsIndexRouteImport
-      parentRoute: typeof AppRouteRoute
-    }
-    '/_app/_account/my/profile/edit/': {
-      id: '/_app/_account/my/profile/edit/'
-      path: '/my/profile/edit'
-      fullPath: '/my/profile/edit/'
-      preLoaderRoute: typeof AppAccountMyProfileEditIndexRouteImport
+    '/_app/_account/my/t/$slug/': {
+      id: '/_app/_account/my/t/$slug/'
+      path: '/my/t/$slug'
+      fullPath: '/my/t/$slug/'
+      preLoaderRoute: typeof AppAccountMyTSlugIndexRouteImport
       parentRoute: typeof AppAccountRouteRoute
     }
     '/_app/_account/my/u/$handle/': {
@@ -515,25 +500,47 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAccountMyUHandleIndexRouteImport
       parentRoute: typeof AppAccountRouteRoute
     }
+    '/_app/_account/my/p/$slug/edit/': {
+      id: '/_app/_account/my/p/$slug/edit/'
+      path: '/my/p/$slug/edit'
+      fullPath: '/my/p/$slug/edit/'
+      preLoaderRoute: typeof AppAccountMyPSlugEditIndexRouteImport
+      parentRoute: typeof AppAccountRouteRoute
+    }
+    '/_app/_account/my/p/$slug/settings/': {
+      id: '/_app/_account/my/p/$slug/settings/'
+      path: '/my/p/$slug/settings'
+      fullPath: '/my/p/$slug/settings/'
+      preLoaderRoute: typeof AppAccountMyPSlugSettingsIndexRouteImport
+      parentRoute: typeof AppAccountRouteRoute
+    }
   }
 }
 
 interface AppAccountRouteRouteChildren {
   AppAccountMyIndexRoute: typeof AppAccountMyIndexRoute
-  AppAccountMyAccountIndexRoute: typeof AppAccountMyAccountIndexRoute
+  AppAccountMyCreateIndexRoute: typeof AppAccountMyCreateIndexRoute
   AppAccountMyPagesIndexRoute: typeof AppAccountMyPagesIndexRoute
-  AppAccountMyProfileIndexRoute: typeof AppAccountMyProfileIndexRoute
-  AppAccountMyProfileEditIndexRoute: typeof AppAccountMyProfileEditIndexRoute
+  AppAccountMyPeopleIndexRoute: typeof AppAccountMyPeopleIndexRoute
+  AppAccountMySettingsIndexRoute: typeof AppAccountMySettingsIndexRoute
+  AppAccountMyPSlugIndexRoute: typeof AppAccountMyPSlugIndexRoute
+  AppAccountMyTSlugIndexRoute: typeof AppAccountMyTSlugIndexRoute
   AppAccountMyUHandleIndexRoute: typeof AppAccountMyUHandleIndexRoute
+  AppAccountMyPSlugEditIndexRoute: typeof AppAccountMyPSlugEditIndexRoute
+  AppAccountMyPSlugSettingsIndexRoute: typeof AppAccountMyPSlugSettingsIndexRoute
 }
 
 const AppAccountRouteRouteChildren: AppAccountRouteRouteChildren = {
   AppAccountMyIndexRoute: AppAccountMyIndexRoute,
-  AppAccountMyAccountIndexRoute: AppAccountMyAccountIndexRoute,
+  AppAccountMyCreateIndexRoute: AppAccountMyCreateIndexRoute,
   AppAccountMyPagesIndexRoute: AppAccountMyPagesIndexRoute,
-  AppAccountMyProfileIndexRoute: AppAccountMyProfileIndexRoute,
-  AppAccountMyProfileEditIndexRoute: AppAccountMyProfileEditIndexRoute,
+  AppAccountMyPeopleIndexRoute: AppAccountMyPeopleIndexRoute,
+  AppAccountMySettingsIndexRoute: AppAccountMySettingsIndexRoute,
+  AppAccountMyPSlugIndexRoute: AppAccountMyPSlugIndexRoute,
+  AppAccountMyTSlugIndexRoute: AppAccountMyTSlugIndexRoute,
   AppAccountMyUHandleIndexRoute: AppAccountMyUHandleIndexRoute,
+  AppAccountMyPSlugEditIndexRoute: AppAccountMyPSlugEditIndexRoute,
+  AppAccountMyPSlugSettingsIndexRoute: AppAccountMyPSlugSettingsIndexRoute,
 }
 
 const AppAccountRouteRouteWithChildren = AppAccountRouteRoute._addFileChildren(
@@ -578,20 +585,12 @@ interface AppRouteRouteChildren {
   AppAccountRouteRoute: typeof AppAccountRouteRouteWithChildren
   AppCoursesRouteRoute: typeof AppCoursesRouteRouteWithChildren
   AppEventsRouteRoute: typeof AppEventsRouteRouteWithChildren
-  AppPagesIndexRoute: typeof AppPagesIndexRoute
-  AppPagesSlugIndexRoute: typeof AppPagesSlugIndexRoute
-  AppPagesSlugEditIndexRoute: typeof AppPagesSlugEditIndexRoute
-  AppPagesSlugSettingsIndexRoute: typeof AppPagesSlugSettingsIndexRoute
 }
 
 const AppRouteRouteChildren: AppRouteRouteChildren = {
   AppAccountRouteRoute: AppAccountRouteRouteWithChildren,
   AppCoursesRouteRoute: AppCoursesRouteRouteWithChildren,
   AppEventsRouteRoute: AppEventsRouteRouteWithChildren,
-  AppPagesIndexRoute: AppPagesIndexRoute,
-  AppPagesSlugIndexRoute: AppPagesSlugIndexRoute,
-  AppPagesSlugEditIndexRoute: AppPagesSlugEditIndexRoute,
-  AppPagesSlugSettingsIndexRoute: AppPagesSlugSettingsIndexRoute,
 }
 
 const AppRouteRouteWithChildren = AppRouteRoute._addFileChildren(

@@ -3,10 +3,13 @@ import { describe, it } from "node:test"
 import { isPageAdminSort, isPageSort } from "./constants"
 import {
   adminPageActions,
+  hasNonEmptyContent,
+  mergeUniqueNonEmptyPages,
   pageAddress,
   pageOwnership,
   pageStats,
   sortingToSearch,
+  suggestAvailableSlugs,
 } from "./functions"
 import type { Page } from "./types"
 
@@ -214,25 +217,74 @@ describe("pageStats", () => {
 })
 
 describe("pageAddress", () => {
-  it("names the Page on the pages host of the visitor's environment", () => {
+  it("names the Page at my.<host>/p/<slug> in the visitor's environment", () => {
     assert.equal(
       pageAddress("chess-club", "nuspace.kz"),
-      "pages.nuspace.kz/chess-club"
+      "my.nuspace.kz/p/chess-club"
     )
     assert.equal(
       pageAddress("chess-club", "my_staging.nuspace.kz"),
-      "pages_staging.nuspace.kz/chess-club"
+      "my_staging.nuspace.kz/p/chess-club"
     )
     assert.equal(
-      pageAddress("chess-club", "pages.localhost"),
-      "pages.localhost/chess-club"
+      pageAddress("chess-club", "my.localhost"),
+      "my.localhost/p/chess-club"
     )
   })
 
   it("falls back to production on a host outside the table", () => {
     assert.equal(
       pageAddress("chess-club", "127.0.0.1"),
-      "pages.nuspace.kz/chess-club"
+      "my.nuspace.kz/p/chess-club"
+    )
+  })
+})
+
+describe("suggestAvailableSlugs", () => {
+  it("suggests <handle>-<slug> and <slug>-2 on collision", () => {
+    assert.deepEqual(suggestAvailableSlugs("cv", "aigerb"), [
+      "aigerb-cv",
+      "cv-2",
+    ])
+  })
+
+  it("skips already-taken or reserved candidates", () => {
+    assert.deepEqual(
+      suggestAvailableSlugs("cv", "aigerb", new Set(["aigerb-cv"])),
+      ["cv-2"]
+    )
+  })
+
+  it("avoids doubling handle prefix", () => {
+    assert.deepEqual(suggestAvailableSlugs("aigerb-cv", "aigerb"), [
+      "aigerb-cv-2",
+    ])
+  })
+})
+
+describe("mergeUniqueNonEmptyPages", () => {
+  it("deduplicates by id and omits empty-design Pages", () => {
+    const empty = pageWith("me")
+    const filledMine = {
+      ...pageWith("me"),
+      id: 2,
+      slug: "filled-mine",
+      page_content: { content: [{ type: "Heading", props: { text: "Hi" } }] },
+    }
+    const filledDup = { ...filledMine }
+    const filledOther = {
+      ...pageWith("other"),
+      id: 3,
+      slug: "filled-other",
+      page_content: { content: [{ type: "Text", props: { text: "Body" } }] },
+    }
+    assert.equal(hasNonEmptyContent(empty.page_content), false)
+    assert.equal(hasNonEmptyContent(filledMine.page_content), true)
+    assert.deepEqual(
+      mergeUniqueNonEmptyPages([empty, filledMine], [filledDup, filledOther]).map(
+        (p) => p.slug
+      ),
+      ["filled-mine", "filled-other"]
     )
   })
 })

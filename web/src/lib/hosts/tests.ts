@@ -208,7 +208,7 @@ describe("nginx include", () => {
 })
 
 describe("404 page", () => {
-  it("names the five hosts of its environment and loads no script", () => {
+  it("names the four hosts of its environment and loads no script", () => {
     const page = renderNotFoundPage(SERVICES, "staging")
     for (const service of SERVICES) {
       assert.ok(page.includes(`https://${service.hosts.staging}/`))
@@ -266,18 +266,22 @@ describe("host rewrite", () => {
     )
   })
 
-  it("serves the account page on the account host, and links to it from anywhere", () => {
+  it("serves the unified my host routes and links to them from anywhere", () => {
     assert.equal(
-      input("https://my.nuspace.kz/account"),
-      "https://my.nuspace.kz/my/account"
+      input("https://my.nuspace.kz/settings"),
+      "https://my.nuspace.kz/my/settings"
     )
     assert.equal(
-      output("https://events.nuspace.kz/my/account"),
-      "https://my.nuspace.kz/account"
+      output("https://events.nuspace.kz/my/settings"),
+      "https://my.nuspace.kz/settings"
     )
     assert.equal(
       output("https://my_staging.nuspace.kz/my/pages?page=2"),
       "https://my_staging.nuspace.kz/pages?page=2"
+    )
+    assert.equal(
+      output("https://nuspace.kz/my/p/chess-club"),
+      "https://my.nuspace.kz/p/chess-club"
     )
   })
 
@@ -293,52 +297,66 @@ describe("host rewrite", () => {
   })
 })
 
-describe("the pages host", () => {
+describe("the unified my host", () => {
   const include = renderNginxInclude(ROUTE_TABLE, SERVICES)
-  const regexes = [...include.matchAll(/"~(\^pages:[^"]+)"/g)].map(
+  const regexes = [...include.matchAll(/"~(\^my:[^"]+)"/g)].map(
     ([, pattern]) => new RegExp(pattern)
   )
   const owned = (path: string) =>
-    include.includes(`"pages:${path}"`) ||
-    regexes.some((pattern) => pattern.test(`pages:${path}`))
+    include.includes(`"my:${path}"`) ||
+    regexes.some((pattern) => pattern.test(`my:${path}`))
 
-  it("serves the directory, a Page, its settings and its editor", () => {
+  it("serves directories, create, settings, profiles, pages, and template previews", () => {
     for (const path of [
       "/",
-      "/chess-club",
-      "/chess-club/",
-      "/2026",
-      "/chess-club/settings",
-      "/chess-club/edit",
+      "/people",
+      "/pages",
+      "/create",
+      "/settings",
+      "/u/aigerb",
+      "/p/chess-club",
+      "/p/chess-club/",
+      "/p/2026",
+      "/p/chess-club/settings",
+      "/p/chess-club/edit",
+      "/t/student-club",
     ]) {
       assert.ok(owned(path), path)
     }
   })
 
-  it("404s in nginx what can be no Page's address", () => {
+  it("404s in nginx what can be no Page's address and retired pages host", () => {
+    assert.doesNotMatch(include, /pages\.nuspace\.kz/)
     for (const path of [
-      "/Chess-Club",
-      "/chess_club",
-      "/chess--club",
-      "/chess-club/editor",
-      "/chess-club/settings/general",
-      "/p/chess-club",
+      "/p/Chess-Club",
+      "/p/chess_club",
+      "/p/chess--club",
+      "/p/chess-club/editor",
+      "/p/chess-club/settings/general",
+      "/chess-club",
+      "/account",
+      "/profile",
     ]) {
       assert.ok(!owned(path), path)
     }
   })
 
-  it("renders a Page's address at the host's root", () => {
+  it("maps /p/<slug> and /t/<slug> under the my host mount", () => {
     const rewrite = createHostRewrite()
-    const url = new URL("https://pages.nuspace.kz/chess-club?admin=s3cret")
+    const url = new URL("https://my.nuspace.kz/p/chess-club?admin=s3cret")
     assert.equal(
       rewrite.input({ url })?.href,
-      "https://pages.nuspace.kz/pages/chess-club?admin=s3cret"
+      "https://my.nuspace.kz/my/p/chess-club?admin=s3cret"
     )
-    const out = new URL("https://nuspace.kz/pages/chess-club/edit")
+    const out = new URL("https://nuspace.kz/my/p/chess-club/edit")
     assert.equal(
       rewrite.output({ url: out })?.href,
-      "https://pages.nuspace.kz/chess-club/edit"
+      "https://my.nuspace.kz/p/chess-club/edit"
+    )
+    const tpl = new URL("https://my.nuspace.kz/t/student-club")
+    assert.equal(
+      rewrite.input({ url: tpl })?.href,
+      "https://my.nuspace.kz/my/t/student-club"
     )
   })
 })
@@ -359,8 +377,8 @@ describe("destinationFor", () => {
     destinationFor(query, hostname)?.href
 
   it("takes a host's name, keyword or hostname to that host", () => {
-    assert.equal(hrefFor("pages"), "https://pages.nuspace.kz/")
-    assert.equal(hrefFor("  Clubs "), "https://pages.nuspace.kz/")
+    assert.equal(hrefFor("pages"), "https://my.nuspace.kz/")
+    assert.equal(hrefFor("  Clubs "), "https://my.nuspace.kz/")
     assert.equal(hrefFor("My   Nuspace"), "https://my.nuspace.kz/")
     assert.equal(hrefFor("calendar"), "https://events.nuspace.kz/")
     assert.equal(
@@ -373,7 +391,7 @@ describe("destinationFor", () => {
     assert.equal(hrefFor("events", "localhost"), "http://events.localhost/")
     assert.equal(
       hrefFor("pages", "stage.nuspace.kz"),
-      "https://pages_staging.nuspace.kz/"
+      "https://my_staging.nuspace.kz/"
     )
   })
 

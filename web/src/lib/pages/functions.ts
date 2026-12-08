@@ -35,17 +35,24 @@ import { hostOf, serviceByKey } from "@/lib/hosts"
  * right combination, and the My Pages "All" tab passed none at all.
  */
 export function fetchBrowsablePages(
-  { keyword }: { keyword?: string },
+  { keyword, hasContent }: { keyword?: string; hasContent?: boolean },
   { page, size }: { page: number; size: number }
 ) {
   return unwrap(
     api.GET("/pages", {
-      params: { query: { page, size, keyword } },
+      params: {
+        query: {
+          page,
+          size,
+          keyword,
+          ...(hasContent ? { has_content: true } : {}),
+        },
+      },
     })
   )
 }
 
-/** One page of the My Pages table: every page you own or administer. */
+/** One page of the My Pages list: every page you own or administer. */
 export function fetchMyPages(
   {
     keyword,
@@ -53,18 +60,31 @@ export function fetchMyPages(
     visibility,
     sort,
     order,
+    hasContent,
   }: {
     keyword?: string
     role?: PageOwnership
     visibility?: PageVisibilityValue[]
     sort?: PageSort
     order?: PageOrder
+    hasContent?: boolean
   },
   { page, size }: { page: number; size: number }
 ) {
   return unwrap(
     api.GET("/pages/mine", {
-      params: { query: { page, size, keyword, role, visibility, sort, order } },
+      params: {
+        query: {
+          page,
+          size,
+          keyword,
+          role,
+          visibility,
+          sort,
+          order,
+          ...(hasContent ? { has_content: true } : {}),
+        },
+      },
     })
   )
 }
@@ -81,34 +101,128 @@ export function fetchMyPages(
 export function myPagesQueryOptions({
   page,
   size,
+  keyword,
   role,
   visibility,
   sort,
   order,
+  hasContent,
 }: {
   page: number
   size: number
+  keyword?: string
   role?: PageOwnership
   visibility?: PageVisibilityValue[]
   sort?: PageSort
   order?: PageOrder
+  hasContent?: boolean
 }) {
   return queryOptions({
-    queryKey: qk.pages.mine({ page, size, role, visibility, sort, order }),
+    queryKey: qk.pages.mine({
+      page,
+      size,
+      keyword,
+      role,
+      visibility,
+      sort,
+      order,
+      hasContent,
+    }),
     queryFn: () =>
-      fetchMyPages({ role, visibility, sort, order }, { page, size }),
+      fetchMyPages(
+        { keyword, role, visibility, sort, order, hasContent },
+        { page, size }
+      ),
+  })
+}
+
+export function pageTemplatesQueryOptions() {
+  return queryOptions({
+    queryKey: qk.pageTemplates.list(),
+    queryFn: () => unwrap(api.GET("/page-templates")),
+  })
+}
+
+export function pageTemplateQueryOptions(slug: string) {
+  return queryOptions({
+    queryKey: qk.pageTemplates.detail(slug),
+    queryFn: () =>
+      unwrap(
+        api.GET("/page-templates/{slug}", {
+          params: { path: { slug } },
+        })
+      ),
   })
 }
 
 /**
- * A Page's address as a visitor reads it, `pages.nuspace.kz/chess-club`, on
- * the pages host of the environment `hostname` is in (production when it is in
- * none). For copy that names the address, not for links: a link is a router
- * path, and the host rewrite gives it its host.
+ * A Page's global address, `my.nuspace.kz/p/chess-club`, on the `my` host
+ * of the environment `hostname` is in (production when it is in none).
  */
 export function pageAddress(slug: string, hostname: string): string {
   const environment = hostOf(hostname)?.environment ?? "production"
-  return `${serviceByKey("pages").hosts[environment]}/${slug}`
+  return `${serviceByKey("my").hosts[environment]}/p/${slug}`
+}
+
+/**
+ * Candidate replacement slugs when a chosen Page slug collides (`<handle>-<slug>`
+ * and `<slug>-2`).
+ */
+export function suggestAvailableSlugs(
+  slug: string,
+  ownerHandle: string | undefined,
+  taken: ReadonlySet<string> = new Set(),
+  reserved: readonly string[] = []
+): string[] {
+  const cleanSlug = slug.trim().toLowerCase()
+  const cleanHandle = ownerHandle?.trim().toLowerCase()
+  const candidates: string[] = []
+  if (cleanSlug.length === 0) return candidates
+
+  if (cleanHandle) {
+    const prefix = `${cleanHandle}-`
+    const withHandle = cleanSlug.startsWith(prefix)
+      ? cleanSlug
+      : `${prefix}${cleanSlug}`.slice(0, 50).replace(/-+$/, "")
+    if (withHandle && withHandle !== cleanSlug) {
+      candidates.push(withHandle)
+    }
+  }
+
+  const suffix = `${cleanSlug.slice(0, 48).replace(/-+$/, "")}-2`
+  if (suffix && suffix !== cleanSlug && !candidates.includes(suffix)) {
+    candidates.push(suffix)
+  }
+
+  return candidates.filter(
+    (candidate) => !taken.has(candidate) && !reserved.includes(candidate)
+  )
+}
+
+/** Whether a Page's Puck document contains at least one block. */
+export function hasNonEmptyContent(
+  pageContent: Record<string, unknown> | null | undefined
+): boolean {
+  const content = pageContent?.content
+  return Array.isArray(content) && content.length > 0
+}
+
+/**
+ * Merge owned/administered and browsable Pages for `/create` Copy Existing,
+ * deduplicating by `id` and dropping empty-design Pages.
+ */
+export function mergeUniqueNonEmptyPages(
+  mine: readonly Page[],
+  browsable: readonly Page[]
+): Page[] {
+  const seen = new Set<number>()
+  const merged: Page[] = []
+  for (const page of [...mine, ...browsable]) {
+    if (seen.has(page.id) || !hasNonEmptyContent(page.page_content)) continue
+    seen.add(page.id)
+    merged.push(page)
+  }
+  return merged
 }
 
 function fetchPage(slug: string) {
@@ -206,6 +320,7 @@ export function useCreatePage() {
     },
     onSuccess: async (result) => {
       await queryClient.invalidateQueries({ queryKey: qk.pages.all() })
+      await queryClient.invalidateQueries({ queryKey: qk.profiles.details() })
       if (result.successfulUploadCount > 0) {
         refreshWhenMediaLands(
           queryClient,
@@ -260,6 +375,7 @@ export function useUpdatePage() {
     },
     onSuccess: async (result, { slug }) => {
       await queryClient.invalidateQueries({ queryKey: qk.pages.all() })
+      await queryClient.invalidateQueries({ queryKey: qk.profiles.details() })
       if (result.successfulUploadCount > 0) {
         // The slug may have been edited in the same request, so poll the
         // entity's current address from the PATCH response, not the stale one
@@ -366,6 +482,7 @@ export function useDeletePage() {
       ),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: qk.pages.all() })
+      await queryClient.invalidateQueries({ queryKey: qk.profiles.details() })
     },
   })
 }
@@ -476,6 +593,7 @@ export function useAcceptPageAdminLink() {
       ),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: qk.pages.all() })
+      await queryClient.invalidateQueries({ queryKey: qk.profiles.details() })
     },
   })
 }

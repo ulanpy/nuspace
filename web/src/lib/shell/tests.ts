@@ -4,14 +4,13 @@ import { describe, it } from "node:test"
 import { launcherItems, visibleSections } from "./functions.ts"
 
 describe("launcher", () => {
-  it("lists the five hosts by name, in launcher order", () => {
+  it("lists the four hosts by name, in launcher order", () => {
     assert.deepEqual(
       launcherItems("nuspace.kz").map((item) => [item.key, item.name]),
       [
         ["root", "Search"],
         ["courses", "Courses"],
         ["events", "Events"],
-        ["pages", "Pages"],
         ["my", "My Nuspace"],
       ]
     )
@@ -36,23 +35,26 @@ describe("launcher", () => {
 
 describe("rail visibility", () => {
   const sections = [
-    { label: "Account", requiresSession: true },
-    { label: "My Pages", requiresSession: true },
+    { label: "Profile", requiresSession: true },
     { label: "People" },
+    { label: "Pages" },
   ]
   const labels = (rows: readonly { label: string }[] | undefined) =>
     rows?.map((row) => row.label)
 
   it("gives a signed-in visitor every section", () => {
     assert.deepEqual(labels(visibleSections(sections, true)), [
-      "Account",
-      "My Pages",
+      "Profile",
       "People",
+      "Pages",
     ])
   })
 
   it("keeps only the open sections for a signed-out visitor", () => {
-    assert.deepEqual(labels(visibleSections(sections, false)), ["People"])
+    assert.deepEqual(labels(visibleSections(sections, false)), [
+      "People",
+      "Pages",
+    ])
   })
 
   it("passes a host with no sections through", () => {

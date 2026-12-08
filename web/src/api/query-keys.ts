@@ -83,6 +83,12 @@ export const qk = {
     detail: (slug: string) => ["admin-link", slug] as const,
   },
 
+  pageTemplates: {
+    all: () => ["page-templates"] as const,
+    list: () => ["page-templates", "list"] as const,
+    detail: (slug: string) => ["page-templates", "detail", slug] as const,
+  },
+
   courses: {
     all: () => ["courses"] as const,
     catalog: (filters: Record<string, unknown>) =>

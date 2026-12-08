@@ -1,20 +1,18 @@
 import { useEffect, useMemo, useState } from "react"
 import { Link } from "@tanstack/react-router"
-import { ChevronRightIcon } from "lucide-react"
 
-import type { PeopleSearch } from "@/routes/_app/_account/my/index"
+import type { PeopleSearch } from "@/routes/_app/_account/my/people"
 import { qk } from "@/api/query-keys"
-import { useDebounced } from "@/hooks/use-debounced"
-import { useInfiniteList } from "@/hooks/use-infinite-list"
-import { useSession } from "@/hooks/use-session"
-import { fetchProfiles } from "@/lib/profiles"
 import { SearchFilter } from "@/components/shared/list-filters"
+import { ResilientImage } from "@/components/shared/media/resilient-image"
 import { Page } from "@/components/shared/page"
-import { PageCard } from "@/components/shared/page/card"
 import { CardGrid, CardGridSkeleton } from "@/components/shared/page/card-grid"
 import { EmptyState } from "@/components/shared/query/boundary"
 import { InfiniteList } from "@/components/shared/query/infinite-list"
-import { Button } from "@/components/ui/button"
+import { Card } from "@/components/ui/card"
+import { useDebounced } from "@/hooks/use-debounced"
+import { useInfiniteList } from "@/hooks/use-infinite-list"
+import { fetchProfiles, type ProfileListItem } from "@/lib/profiles"
 
 interface PeopleProps {
   search: PeopleSearch
@@ -24,22 +22,60 @@ interface PeopleProps {
   ) => void
 }
 
+function PersonCard({ person }: { person: ProfileListItem }) {
+  const fullName = `${person.name} ${person.surname}`.trim()
+  const initials =
+    `${person.name.charAt(0)}${person.surname.charAt(0)}`.toUpperCase() ||
+    person.handle.charAt(0).toUpperCase()
+
+  return (
+    <Card className="h-30 p-0 transition-shadow duration-(--duration-fast) hover:shadow-md">
+      <Link
+        to="/my/u/$handle"
+        params={{ handle: person.handle }}
+        className="flex h-full items-start gap-3.5 p-4 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      >
+        <ResilientImage
+          src={person.picture}
+          alt={fullName}
+          containerClassName="size-12 shrink-0 rounded-full"
+          fallback={
+            <span
+              aria-hidden
+              className="grid size-full place-items-center bg-page/15 text-sm font-semibold text-page"
+            >
+              {initials}
+            </span>
+          }
+        />
+
+        <div className="min-w-0 flex-1 space-y-1">
+          <div>
+            <h3 className="truncate font-semibold">{fullName}</h3>
+            <p className="truncate text-xs text-muted-foreground">
+              @{person.handle}
+            </p>
+          </div>
+          {person.bio ? (
+            <p className="line-clamp-2 text-sm/5 text-muted-foreground">
+              {person.bio}
+            </p>
+          ) : null}
+        </div>
+      </Link>
+    </Card>
+  )
+}
+
 /**
- * The people directory, at `my.nuspace.kz/`: a grid of the profile pages the
- * viewer may open, the same card the Pages directory uses.
- *
- * Open to everyone. Who is in the grid, and the count behind it, is the
- * server's: anonymous visitors get `public` profiles, members `internal` too.
+ * The People directory (`my.nuspace.kz/people`).
  */
 export function PeopleDirectoryScreen({ search, onSearchChange }: PeopleProps) {
-  const session = useSession()
   const { q } = search
   const [searchInput, setSearchInput] = useState(q ?? "")
   const debouncedSearch = useDebounced(searchInput)
-  // Memoised: a fresh object is a new query key, which restarts the list.
   const filters = useMemo(() => ({ keyword: q }), [q])
 
-  // Back and forward change `q` under the field; follow them.
   const [previousQuery, setPreviousQuery] = useState(q)
   if (previousQuery !== q) {
     setPreviousQuery(q)
@@ -60,45 +96,23 @@ export function PeopleDirectoryScreen({ search, onSearchChange }: PeopleProps) {
   })
 
   return (
-    <Page
-      title="People"
-      actions={
-        session ? (
-          <Button
-            variant="secondary"
-            nativeButton={false}
-            render={
-              <Link to="/my/profile">
-                <ChevronRightIcon aria-hidden />
-                My Profile
-              </Link>
-            }
-          />
-        ) : null
-      }
-    >
-      <div className="flex flex-wrap items-center gap-2">
+    <Page title="People">
+      <div className="flex flex-wrap items-center gap-3">
         <SearchFilter
+          className="w-full max-w-xs sm:w-72 sm:flex-none"
           value={searchInput}
           onChange={setSearchInput}
-          placeholder="Search by name, handle or department"
-          label="Search these profiles"
+          placeholder="Search people..."
+          label="Search people"
         />
       </div>
 
       <InfiniteList
         items={list.items}
         getKey={(person) => person.handle}
-        renderItem={(person) => (
-          <PageCard
-            name={`${person.name} ${person.surname}`}
-            description={person.department}
-            avatar={person.picture}
-            link={{ to: "/my/u/$handle", params: { handle: person.handle } }}
-          />
-        )}
+        renderItem={(person) => <PersonCard person={person} />}
         isPending={list.isPending}
-        pending={<CardGridSkeleton columns={3} />}
+        pending={<CardGridSkeleton columns={2} />}
         isError={list.isError}
         error={list.error}
         refetch={() => {
@@ -111,16 +125,16 @@ export function PeopleDirectoryScreen({ search, onSearchChange }: PeopleProps) {
         }}
         empty={
           <EmptyState
-            title="No profiles"
+            title="No matching people"
             description={
               q
-                ? `Nothing here matches "${q}".`
-                : "No profile you can open is listed yet."
+                ? `No visible Profile matches "${q}".`
+                : "No visible Profiles yet."
             }
           />
         }
       >
-        {(rendered) => <CardGrid columns={3}>{rendered}</CardGrid>}
+        {(rendered) => <CardGrid columns={2}>{rendered}</CardGrid>}
       </InfiniteList>
     </Page>
   )

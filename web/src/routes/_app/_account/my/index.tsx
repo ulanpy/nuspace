@@ -1,36 +1,23 @@
-import { createFileRoute } from "@tanstack/react-router"
-import { useCallback } from "react"
-import { z } from "zod"
+import { createFileRoute, redirect } from "@tanstack/react-router"
 
-import { PeopleDirectoryScreen } from "@/components/routes/my/people"
+import { sessionQueryOptions } from "@/lib/user"
 
-const peopleSearchSchema = z.object({
-  q: z.string().optional(),
-})
-
-export type PeopleSearch = z.infer<typeof peopleSearchSchema>
-
-/** `my.nuspace.kz/`: the people directory. Open to everyone, signed in or not. */
+/**
+ * `my.nuspace.kz/`: signed-in Members land on their own Profile (`/u/<handle>`),
+ * while Guests go straight to the public People directory (`/people`).
+ */
 export const Route = createFileRoute("/_app/_account/my/")({
-  validateSearch: peopleSearchSchema,
-  component: PeopleDirectoryRoute,
+  beforeLoad: async ({ context }) => {
+    const session = await context.queryClient.ensureQueryData(
+      sessionQueryOptions
+    )
+    if (session) {
+      throw redirect({
+        to: "/my/u/$handle",
+        params: { handle: session.user.handle },
+        replace: true,
+      })
+    }
+    throw redirect({ to: "/my/people", replace: true })
+  },
 })
-
-function PeopleDirectoryRoute() {
-  const search = Route.useSearch()
-  const navigate = Route.useNavigate()
-
-  const onSearchChange = useCallback(
-    (
-      updater: (previous: PeopleSearch) => PeopleSearch,
-      replace = false
-    ) => {
-      void navigate({ search: updater, replace })
-    },
-    [navigate]
-  )
-
-  return (
-    <PeopleDirectoryScreen search={search} onSearchChange={onSearchChange} />
-  )
-}

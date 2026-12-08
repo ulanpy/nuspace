@@ -2,7 +2,11 @@ import type { ComponentType } from "react"
 import type { LinkProps } from "@tanstack/react-router"
 import type { LucideIcon } from "lucide-react"
 
+import type { CurrentUser } from "@/lib/user"
+
 interface RailSectionBase {
+  /** Stable identifier matched against `ShellOptions.activeSection`. */
+  id?: string
   label: string
   icon: LucideIcon
   /** Lit only on `to` itself, not below it: a host's front door. */
@@ -31,9 +35,16 @@ export type RailSection = RailSectionBase &
          * the build here rather than linking to a 404.
          */
         to: LinkProps["to"]
+        linkProps?: never
         href?: never
       }
-    | { href: string; to?: never }
+    | {
+        /** Dynamic route target resolved from the signed-in user (e.g. `/my/u/$handle`). */
+        linkProps: (user: CurrentUser | null) => LinkProps
+        to?: never
+        href?: never
+      }
+    | { href: string; to?: never; linkProps?: never }
   )
 
 /**
@@ -47,6 +58,16 @@ export interface ShellOptions {
    * sheet from the header's burger below it. No sections, no rail, no burger.
    */
   sections?: readonly RailSection[]
+  /** Override the highlighted rail section id (e.g. `profile` on `/settings`). */
+  activeSection?: string | null
+  /** Brand wordmark next to the mark; defaults to `"Nuspace"`. */
+  brand?: string
+  /** Where clicking the header brand navigates; defaults to `"/"`. */
+  brandTo?: LinkProps["to"]
+  /** Center header and rail+main within `max-w-5xl` (used by `My Nuspace`). */
+  centered?: boolean
+  /** Move About/Privacy/Terms links into the bottom of the rail instead of SiteFooter. */
+  footerInRail?: boolean
   /**
    * A field in the header, for the search screens. It is a component so it
    * can read its own route's search params.

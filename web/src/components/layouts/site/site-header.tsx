@@ -1,8 +1,10 @@
 import { Link } from "@tanstack/react-router"
+import type { LinkProps } from "@tanstack/react-router"
 import type { ComponentType } from "react"
 
 import logoUrl from "@/assets/nuspace_logo.svg"
 import { ThemeToggle } from "@/components/shared/theme/toggle"
+import type { CurrentUser } from "@/lib/user"
 import { AccountControl } from "./account-menu"
 import { Launcher } from "./launcher"
 import { RailSheet } from "./rail"
@@ -18,24 +20,60 @@ import type { RailSection } from "./types"
  */
 export function SiteHeader({
   sections,
+  user,
+  activeSection,
   search: Search,
+  brand = "Nuspace",
+  brandTo = "/",
+  centered = false,
+  footerInRail = false,
 }: {
   sections?: readonly RailSection[]
+  user: CurrentUser | null
+  activeSection?: string | null
   search?: ComponentType
+  brand?: string
+  brandTo?: LinkProps["to"]
+  centered?: boolean
+  footerInRail?: boolean
 }) {
   return (
     <header className="sticky top-0 z-30 bg-background">
-      <div className="flex h-14 items-center gap-1 pr-3 pl-2 sm:pl-3">
-        {sections ? <RailSheet sections={sections} /> : null}
+      <div
+        className={
+          centered
+            ? "mx-auto flex h-14 w-full max-w-5xl items-center gap-2 px-4 sm:px-6"
+            : "flex h-14 items-center gap-1 pr-3 pl-2 sm:pl-3"
+        }
+      >
+        {sections ? (
+          <RailSheet
+            sections={sections}
+            user={user}
+            activeSection={activeSection}
+            brand={brand}
+            footerInRail={footerInRail}
+          />
+        ) : null}
 
         <Link
-          to="/"
-          aria-label="Nuspace"
-          className="flex shrink-0 items-center gap-2 rounded-md px-2 py-1 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none xl:w-44"
+          to={brandTo}
+          aria-label={brand}
+          className={
+            centered
+              ? "flex shrink-0 items-center gap-2 rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:pl-3"
+              : "flex shrink-0 items-center gap-2 rounded-md px-2 py-1 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none xl:w-44"
+          }
         >
           <img src={logoUrl} alt="" aria-hidden className="size-6" />
-          <span className="hidden text-lg font-semibold tracking-tight sm:inline">
-            Nuspace
+          <span
+            className={
+              centered
+                ? "text-base font-semibold tracking-tight sm:text-lg"
+                : "hidden text-lg font-semibold tracking-tight sm:inline"
+            }
+          >
+            {brand}
           </span>
         </Link>
 

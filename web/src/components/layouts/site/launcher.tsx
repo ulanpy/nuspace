@@ -2,7 +2,6 @@ import { Link } from "@tanstack/react-router"
 import {
   BookOpenIcon,
   CalendarDaysIcon,
-  FileTextIcon,
   LayoutGridIcon,
   SearchIcon,
   UserIcon,
@@ -25,12 +24,7 @@ import { cn } from "@/lib/utils"
 
 /**
  * Where each tile goes, as a router path. The router's host rewrite turns it
- * into the host that serves it, in the visitor's environment, so a service
- * still on the root host (phase 2) is linked where it is today and moves
- * with its row in the route table.
- *
- * A service ticket that moves its front door changes its line here; the type
- * is the route tree's, so a stale one fails the build.
+ * into the host that serves it, in the visitor's environment.
  */
 const FRONT_DOORS: Record<
   ServiceKey,
@@ -39,15 +33,14 @@ const FRONT_DOORS: Record<
   root: { to: "/", icon: SearchIcon },
   courses: { to: "/courses", icon: BookOpenIcon },
   events: { to: "/events", icon: CalendarDaysIcon },
-  pages: { to: "/pages", icon: FileTextIcon },
-  my: { to: "/my/account", icon: UserIcon },
+  my: { to: "/my", icon: UserIcon },
 }
 
 /** Read once: the hostname only decides which tile is lit. */
 const ITEMS = launcherItems(window.location.hostname)
 
 /**
- * The launcher: a grid of the five hosts, the one place every host is listed
+ * The launcher: a grid of the four hosts, the one place every host is listed
  * at once. Name only; the bar already says which host you are on, and the
  * tile for it is lit.
  */
@@ -65,10 +58,10 @@ export function Launcher() {
           </Button>
         }
       />
-      <DropdownMenuContent align="end" className="w-80 p-2 sm:w-96">
+      <DropdownMenuContent align="end" className="w-72 p-2">
         <DropdownMenuGroup>
           <DropdownMenuLabel>All services</DropdownMenuLabel>
-          <div className="grid grid-cols-3 gap-1">
+          <div className="grid grid-cols-2 gap-1">
             {ITEMS.map(({ key, name, current }) => {
               const { to, icon: Icon } = FRONT_DOORS[key]
               return (

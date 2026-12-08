@@ -5,18 +5,14 @@ import { ProfileScreen } from "@/components/routes/my/u/$handle"
 import { NotFound } from "@/components/shared/not-found"
 import { profileQueryOptions } from "@/lib/profiles"
 
-/** `my.nuspace.kz/u/<handle>`: a profile page. */
+/** `my.nuspace.kz/u/<handle>`: a structured Member Profile. */
 export const Route = createFileRoute("/_app/_account/my/u/$handle/")({
-  // A rendered page, like a Page: its own compact bar, no site chrome.
-  staticData: { shell: { bare: true } },
   loader: async ({ context, params }) => {
     try {
       return await context.queryClient.ensureQueryData(
         profileQueryOptions(params.handle)
       )
     } catch (error) {
-      // No such handle, and a profile this viewer may not read, are the same
-      // 404, and never a sign-in redirect: that would confirm it exists.
       if (error instanceof ApiError && error.status === 404) {
         throw notFound()
       }
