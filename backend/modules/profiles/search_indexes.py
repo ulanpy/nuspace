@@ -16,13 +16,12 @@ def _profile_document(document: dict[str, Any]) -> dict[str, Any]:
     return document
 
 
-# The index is `users` (the table's name, as every index is). Only `name`,
-# `surname`, `handle` and the department's name are searchable. Free-form
-# `profile_content` is never indexed. `profile_visibility` and `sub` are filter
-# facets for the coarse tier and the viewer's own profile (`modules/search`).
+# The index is `users` (the table's name, as every index is). `name`, `surname`,
+# `handle`, and `bio` are searchable. `profile_visibility` and `sub` are
+# filter facets for the coarse tier and the viewer's own profile (`modules/search`).
 PROFILES_INDEX = MeilisearchIndexConfig(
     model=User,
-    searchable_columns=[User.name, User.surname, User.handle, User.department_name],
+    searchable_columns=[User.name, User.surname, User.handle, User.bio],
     filterable_attributes=[User.profile_visibility, User.sub],
     primary_key=User.sub,
     document_transformer=_profile_document,

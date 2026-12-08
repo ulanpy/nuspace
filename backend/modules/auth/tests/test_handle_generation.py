@@ -1,11 +1,6 @@
 """Tests for auto-generated handles and default internal Profile visibility."""
 
 import pytest
-from fastapi import FastAPI
-from sqlalchemy import text
-from sqlalchemy.exc import IntegrityError
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-
 from backend.modules.auth.models import User, UserRole, UserScope
 from backend.modules.auth.repository import UserRepository
 from backend.modules.auth.schemas import UserSchema
@@ -16,6 +11,10 @@ from backend.modules.shared.handle import (
     validate_handle,
 )
 from backend.tests.harness import Viewer
+from fastapi import FastAPI
+from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 
 @pytest.mark.parametrize(

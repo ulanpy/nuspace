@@ -2,7 +2,7 @@ from collections.abc import Collection
 from typing import List, Literal, Tuple
 
 from httpx import AsyncClient
-from sqlalchemy import case, exists, func, or_, select
+from sqlalchemy import and_, case, exists, func, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute, selectinload
@@ -13,6 +13,7 @@ from backend.modules.auth.models import User
 from backend.modules.media.models import EntityType, Media, MediaFormat
 from backend.modules.pages.constants import PageAdminSort, PageRole, PageSort
 from backend.modules.pages.models.page import Page, PageAdmin, PageAdminLink, PageVisibility
+from backend.modules.pages.models.page_template import PageTemplate
 from backend.modules.pages.search_indexes import PAGES_INDEX
 from backend.modules.shared.visibility import ALL_TIERS
 
@@ -126,6 +127,7 @@ class PageRepository:
         scope: Literal["browsable", "mine"],
         role: PageRole | None = None,
         visibility: list[PageVisibility] | None = None,
+        has_content: bool = False,
     ) -> list:
         """The whole WHERE of `list_pages`, as one method so the tests can call
         the real thing instead of restating it.
@@ -191,16 +193,31 @@ class PageRepository:
                 )
             if visibility:
                 conditions.append(Page.visibility.in_(visibility))
+            if has_content:
+                conditions.append(
+                    and_(
+                        func.jsonb_typeof(Page.page_content["content"]) == "array",
+                        func.jsonb_array_length(Page.page_content["content"]) > 0,
+                    )
+                )
             return conditions
         # `browsable` ignores `role` and `visibility`: it is chosen by
         # visibility alone, and the directory has no relationship filter to
         # narrow. Only `/pages/mine` exposes those params, so this is
         # unreachable rather than a silent ignore — see the docstring.
-        if ALL_TIERS <= set(tiers):
-            return []
-        # Sorted in declaration order only so the same tiers always compile to
-        # the same SQL.
-        return [Page.visibility.in_(sorted(tiers, key=list(PageVisibility).index))]
+        conditions = (
+            []
+            if ALL_TIERS <= set(tiers)
+            else [Page.visibility.in_(sorted(tiers, key=list(PageVisibility).index))]
+        )
+        if has_content:
+            conditions.append(
+                and_(
+                    func.jsonb_typeof(Page.page_content["content"]) == "array",
+                    func.jsonb_array_length(Page.page_content["content"]) > 0,
+                )
+            )
+        return conditions
 
     @classmethod
     def _page_order_clauses(
@@ -277,22 +294,18 @@ class PageRepository:
         visibility: list[PageVisibility] | None = None,
         sort: PageSort | None = None,
         order: Literal["asc", "desc"] = "desc",
+        has_content: bool = False,
     ) -> Tuple[List[Page], int, bool]:
         meili_result = None
         keyword_no_results = False
+        cleaned_keyword = keyword.strip() if keyword else None
+        use_meilisearch = bool(cleaned_keyword) and scope == "browsable" and not has_content
 
-        if keyword:
-            # The Meilisearch path silently ignores `sort` and `visibility`:
-            # it ranks by the `case()` below, and `MEILISEARCH_INDEXES` declares
-            # `filterable_attributes=None`, so there is no facet to filter on
-            # either. The caller cannot tell — no error, just wrong rows. `/pages/
-            # mine` sends no `keyword` today, so this is unreachable; adding a
-            # search box there means index facet config in `search_indexes.py`
-            # plus a reindex, not just a UI control. See `api.py::get_my_pages`.
+        if use_meilisearch:
             meili_result = await meilisearch.get(
                 client=meilisearch_client,
                 storage_name=EntityType.pages.value,
-                keyword=keyword,
+                keyword=cleaned_keyword,
                 page=page,
                 size=size,
                 filters=None,
@@ -308,13 +321,27 @@ class PageRepository:
             scope=scope,
             role=role,
             visibility=visibility,
+            has_content=has_content,
         )
-        if keyword:
+        if use_meilisearch:
             conditions.append(Page.id.in_(page_ids))
+        elif cleaned_keyword:
+            needle = (
+                "%"
+                + cleaned_keyword.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+                + "%"
+            )
+            conditions.append(
+                or_(
+                    Page.name.ilike(needle, escape="\\"),
+                    Page.slug.ilike(needle, escape="\\"),
+                    Page.description.ilike(needle, escape="\\"),
+                )
+            )
 
         base_stmt = select(Page).where(*conditions).options(selectinload(Page.owner_user))
 
-        if keyword:
+        if use_meilisearch:
             order_clause = case(
                 *[(Page.id == page_id, index) for index, page_id in enumerate(page_ids)],
                 else_=len(page_ids),
@@ -339,6 +366,23 @@ class PageRepository:
             count = count_result.scalar() or 0
 
         return pages, count, keyword_no_results
+
+    async def list_active_templates(self) -> List[PageTemplate]:
+        stmt = (
+            select(PageTemplate)
+            .where(PageTemplate.is_active.is_(True))
+            .order_by(PageTemplate.sort_order.asc(), PageTemplate.id.asc())
+        )
+        result = await self.db_session.execute(stmt)
+        return list(result.scalars().all())
+
+    async def get_active_template_by_slug(self, slug: str) -> PageTemplate | None:
+        stmt = select(PageTemplate).where(
+            PageTemplate.slug == slug,
+            PageTemplate.is_active.is_(True),
+        )
+        result = await self.db_session.execute(stmt)
+        return result.scalars().first()
 
     async def load_relations(self, page: Page, relations: list[str] | None = None) -> None:
         await self.db_session.refresh(page, relations or ["owner_user"])

@@ -7,7 +7,6 @@ from datetime import date
 from types import SimpleNamespace
 
 import pytest
-
 from backend.modules.search import overview
 from backend.modules.search.overview import ModelReply, OverviewService
 from backend.modules.search.schemas import SearchKind, SearchResult, Snippet, SourceDate
@@ -22,9 +21,9 @@ def _source(n: int, text: str = "Meets on Fridays.") -> SearchResult:
         id=f"page:{n}",
         kind=SearchKind.page,
         title=f"Club {n}",
-        url=f"https://pages.nuspace.kz/club-{n}",
-        host="pages.nuspace.kz",
-        path=f"club-{n}",
+        url=f"https://my.nuspace.kz/p/club-{n}",
+        host="my.nuspace.kz",
+        path=f"p/club-{n}",
         date=SourceDate(role="updated", value=date(2030, 1, 1)),
         snippet=Snippet(text=text),
     )
@@ -73,8 +72,8 @@ async def test_answer_binds_citations_and_drops_out_of_range():
     response = await _run(THREE, model)
     assert response.answer == "Two clubs meet [1][3]."
     assert [(s.n, s.id, s.url) for s in response.sources] == [
-        (1, "page:1", "https://pages.nuspace.kz/club-1"),
-        (3, "page:3", "https://pages.nuspace.kz/club-3"),
+        (1, "page:1", "https://my.nuspace.kz/p/club-1"),
+        (3, "page:3", "https://my.nuspace.kz/p/club-3"),
     ]
 
 
@@ -90,7 +89,7 @@ async def test_sources_are_labelled_data_lines_cropped_to_thirty_words():
     long_text = " ".join(f"w{i}" for i in range(100))
     await _run([_source(1, long_text), _source(2), _source(3)], model)
     line = next(each for each in model.prompts[0].splitlines() if each.startswith("[1]"))
-    assert line.startswith("[1] page · pages.nuspace.kz/club-1 · 2030-01-01 · Club 1 — w0 ")
+    assert line.startswith("[1] page · my.nuspace.kz/p/club-1 · 2030-01-01 · Club 1 — w0 ")
     assert "w29" in line and "w30" not in line
 
 

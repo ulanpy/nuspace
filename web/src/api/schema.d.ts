@@ -188,15 +188,6 @@ export interface paths {
         /**
          * Get Pages
          * @description The public directory: pages anyone may browse.
-         *
-         *     `public`, plus `internal` for a signed-in viewer. Never a `private` page,
-         *     not even the caller's own — a private page is not a directory entry, and
-         *     one that appeared here only because its owner happened to be signed in
-         *     would be the one page in the app that was never meant to be listed.
-         *
-         *     The pages you own or administer, at any visibility, are a different
-         *     question with a different answer, so they are a different endpoint:
-         *     `GET /pages/mine`.
          */
         get: operations["get_pages_pages_get"];
         put?: never;
@@ -209,6 +200,46 @@ export interface paths {
          *     - Users can only create pages for themselves (owner must be "me" or their own sub)
          */
         post: operations["add_page_pages_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/page-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Page Templates
+         * @description List active curated Page templates ordered by `sort_order`.
+         */
+        get: operations["list_page_templates_page_templates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/page-templates/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Page Template
+         * @description Fetch a curated Page template by slug for `/t/<slug>` preview or `/create`.
+         */
+        get: operations["get_page_template_page_templates__slug__get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -459,7 +490,7 @@ export interface paths {
         };
         /**
          * Get My Profile
-         * @description The viewer's handle, profile visibility and design (null until first saved).
+         * @description The viewer's handle, profile visibility, bio, links, and media.
          */
         get: operations["get_my_profile_me_profile_get"];
         put?: never;
@@ -469,31 +500,9 @@ export interface paths {
         head?: never;
         /**
          * Update My Profile
-         * @description Set or change the handle, or the profile's visibility.
-         *
-         *     422 for a malformed or reserved handle, 409 for one someone else holds.
+         * @description Update handle, visibility, bio, or links. 422 if invalid/reserved, 409 if handle taken.
          */
         patch: operations["update_my_profile_me_profile_patch"];
-        trace?: never;
-    };
-    "/me/profile/content": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Save My Profile Content
-         * @description Save the design the profile editor publishes.
-         */
-        put: operations["save_my_profile_content_me_profile_content_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
         trace?: never;
     };
     "/profiles": {
@@ -505,10 +514,7 @@ export interface paths {
         };
         /**
          * List Profiles
-         * @description The people directory at `my.nuspace.kz/`.
-         *
-         *     Anonymous viewers get `public` profiles, members also `internal`. `total`
-         *     counts only what the viewer may open.
+         * @description The People directory at `my.nuspace.kz/people`.
          */
         get: operations["list_profiles_profiles_get"];
         put?: never;
@@ -530,12 +536,14 @@ export interface paths {
         /**
          * Confirm My Profile Media
          * @description Step three of the presigned flow for the picture or banner.
-         *
-         *     Writes the object to `users`. 422 for a name the caller was not issued.
          */
         put: operations["confirm_my_profile_media_me_profile__slot__put"];
         post?: never;
-        delete?: never;
+        /**
+         * Delete My Profile Media
+         * @description Remove the viewer's custom picture or banner.
+         */
+        delete: operations["delete_my_profile_media_me_profile__slot__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -550,7 +558,7 @@ export interface paths {
         };
         /**
          * Read Profile
-         * @description A profile page: the identity header, read live from `users`, and the design.
+         * @description A structured Profile at `my.nuspace.kz/u/<handle>`.
          */
         get: operations["read_profile_profiles__handle__get"];
         put?: never;
@@ -2923,6 +2931,11 @@ export interface components {
             /** Has Next */
             has_next: boolean;
         };
+        /** ListPageTemplates */
+        ListPageTemplates: {
+            /** Items */
+            items?: components["schemas"]["PageTemplateListItem"][];
+        };
         /** ListTemplateDTO */
         ListTemplateDTO: {
             /** Templates */
@@ -3203,6 +3216,56 @@ export interface components {
          * @enum {string}
          */
         PageSort: "name" | "created_at" | "visibility";
+        /** PageTemplateListItem */
+        PageTemplateListItem: {
+            /** Id */
+            id: number;
+            /** Slug */
+            slug: string;
+            /** Name */
+            name: string;
+            /** Description */
+            description?: string | null;
+            /** Thumbnail */
+            thumbnail?: string | null;
+            /**
+             * Sort Order
+             * @default 0
+             */
+            sort_order: number;
+        };
+        /** PageTemplateResponse */
+        PageTemplateResponse: {
+            /** Id */
+            id: number;
+            /** Slug */
+            slug: string;
+            /** Name */
+            name: string;
+            /** Description */
+            description?: string | null;
+            /** Thumbnail */
+            thumbnail?: string | null;
+            /**
+             * Sort Order
+             * @default 0
+             */
+            sort_order: number;
+            /** Page Content */
+            page_content: {
+                [key: string]: unknown;
+            };
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
         /** PageUpdateRequest */
         PageUpdateRequest: {
             /**
@@ -3416,19 +3479,19 @@ export interface components {
             /** Section Ids */
             section_ids?: number[];
         };
-        /** ProfileContentUpdate */
-        ProfileContentUpdate: {
-            /**
-             * Content
-             * @description The Puck document the person wrote
-             */
-            content: {
-                [key: string]: unknown;
-            };
+        /**
+         * ProfileLink
+         * @description A validated external link on a structured Profile.
+         */
+        ProfileLink: {
+            /** Label */
+            label: string;
+            /** Url */
+            url: string;
         };
         /**
          * ProfileList
-         * @description The people directory: one page of the profiles the viewer may open.
+         * @description The People directory: one page of the profiles the viewer may open.
          */
         ProfileList: {
             /** Items */
@@ -3449,7 +3512,7 @@ export interface components {
         };
         /**
          * ProfileListItem
-         * @description One card of the people directory: what the Pages card shows, and the address.
+         * @description One card of the People directory.
          */
         ProfileListItem: {
             /** Handle */
@@ -3458,10 +3521,10 @@ export interface components {
             name: string;
             /** Surname */
             surname: string;
+            /** Bio */
+            bio?: string | null;
             /** Picture */
-            picture: string | null;
-            /** Department */
-            department: string | null;
+            picture?: string | null;
         };
         /** ProfileMediaConfirm */
         ProfileMediaConfirm: {
@@ -3472,11 +3535,25 @@ export interface components {
             filename: string;
         };
         /**
+         * ProfilePageItem
+         * @description Summary of an owned Page rendered on a Profile.
+         */
+        ProfilePageItem: {
+            /** Id */
+            id: number;
+            /** Slug */
+            slug: string;
+            /** Name */
+            name: string;
+            /** Description */
+            description?: string | null;
+            visibility: components["schemas"]["PageVisibility"];
+            /** Banner */
+            banner?: string | null;
+        };
+        /**
          * ProfileResponse
-         * @description A profile page as a reader sees it.
-         *
-         *     Everything but `content` is the identity header, read from `users` on every
-         *     request, so it is never stale and the person cannot delete it by editing.
+         * @description A structured Profile as a reader sees it.
          */
         ProfileResponse: {
             /** Handle */
@@ -3485,6 +3562,10 @@ export interface components {
             name: string;
             /** Surname */
             surname: string;
+            /** Bio */
+            bio?: string | null;
+            /** Links */
+            links?: components["schemas"]["ProfileLink"][];
             /**
              * Picture
              * @description The custom picture if set, else the sign-in avatar
@@ -3495,35 +3576,23 @@ export interface components {
              * @description The banner's URL; null when none is set
              */
             banner: string | null;
-            /** Department */
-            department: string | null;
-            /**
-             * Sg Role
-             * @description The Student Government role; null outside SG
-             */
-            sg_role: ("boss" | "capo" | "soldier") | null;
-            /** Content */
-            content: {
-                [key: string]: unknown;
-            } | null;
+            /** Pages */
+            pages?: components["schemas"]["ProfilePageItem"][];
             /** Can Edit */
             can_edit: boolean;
         };
         /**
          * ProfileSettingsResponse
-         * @description The viewer's own profile: its address, its tier, and what they wrote.
-         *
-         *     `content` is null until the first save, which is how the editor knows to
-         *     open on the About and Links template rather than on a blank canvas.
+         * @description The viewer's own structured Profile: address, visibility, bio, links, and media.
          */
         ProfileSettingsResponse: {
             /** Handle */
-            handle: string | null;
+            handle: string;
             visibility: components["schemas"]["PageVisibility"];
-            /** Content */
-            content: {
-                [key: string]: unknown;
-            } | null;
+            /** Bio */
+            bio?: string | null;
+            /** Links */
+            links?: components["schemas"]["ProfileLink"][];
             /**
              * Picture
              * @description The custom picture's URL; null until one is uploaded
@@ -3537,7 +3606,7 @@ export interface components {
         };
         /**
          * ProfileSettingsUpdate
-         * @description Either field may be left out. `handle: null` takes the profile page down.
+         * @description Partial update for the viewer's own Profile. `handle` and `links` cannot be null.
          */
         ProfileSettingsUpdate: {
             /**
@@ -3548,6 +3617,10 @@ export interface components {
             handle?: string | null;
             /** @description Who may read the profile */
             visibility?: components["schemas"]["PageVisibility"] | null;
+            /** Bio */
+            bio?: string | null;
+            /** Links */
+            links?: components["schemas"]["ProfileLink"][] | null;
         };
         /**
          * PubSubMessage
@@ -3797,7 +3870,7 @@ export interface components {
             url: string;
             /**
              * Host
-             * @description The breadcrumb's host, e.g. `pages.nuspace.kz`.
+             * @description The breadcrumb's host, e.g. `my.nuspace.kz`.
              */
             host: string;
             /**
@@ -4463,6 +4536,8 @@ export interface operations {
                 page?: number;
                 /** @description Search keyword for page name */
                 keyword?: string | null;
+                /** @description Only Pages with non-empty blocks */
+                has_content?: boolean;
             };
             header?: never;
             path?: never;
@@ -4531,6 +4606,57 @@ export interface operations {
             };
         };
     };
+    list_page_templates_page_templates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListPageTemplates"];
+                };
+            };
+        };
+    };
+    get_page_template_page_templates__slug__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageTemplateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_my_pages_pages_mine_get: {
         parameters: {
             query?: {
@@ -4543,6 +4669,8 @@ export interface operations {
                 visibility?: components["schemas"]["PageVisibility"][] | null;
                 sort?: components["schemas"]["PageSort"] | null;
                 order?: "asc" | "desc";
+                /** @description Only Pages with non-empty blocks */
+                has_content?: boolean;
             };
             header?: never;
             path?: never;
@@ -5009,47 +5137,10 @@ export interface operations {
             };
         };
     };
-    save_my_profile_content_me_profile_content_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                access_token?: string | null;
-                refresh_token?: string | null;
-                app_token?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ProfileContentUpdate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ProfileSettingsResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     list_profiles_profiles_get: {
         parameters: {
             query?: {
-                /** @description Name, handle or department */
+                /** @description Name, handle, or bio */
                 keyword?: string | null;
                 page?: number;
                 size?: number;
@@ -5102,6 +5193,41 @@ export interface operations {
                 "application/json": components["schemas"]["ProfileMediaConfirm"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileSettingsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_my_profile_media_me_profile__slot__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slot: "picture" | "banner";
+            };
+            cookie?: {
+                access_token?: string | null;
+                refresh_token?: string | null;
+                app_token?: string | null;
+            };
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

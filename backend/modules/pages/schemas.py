@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import List, Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from backend.common.schemas import ResourcePermissions, ShortUserResponse
 from backend.modules.media.schemas import MediaResponse
@@ -186,3 +186,24 @@ class ListPageAdmins(BaseModel):
     page: int
     size: int
     has_next: bool
+
+
+class PageTemplateListItem(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    slug: str
+    name: str
+    description: str | None = None
+    thumbnail: str | None = None
+    sort_order: int = 0
+
+
+class PageTemplateResponse(PageTemplateListItem):
+    page_content: dict
+    created_at: datetime
+    updated_at: datetime
+
+
+class ListPageTemplates(BaseModel):
+    items: List[PageTemplateListItem] = Field(default_factory=list)

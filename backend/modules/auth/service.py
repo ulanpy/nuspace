@@ -23,9 +23,9 @@ from backend.modules.auth.keycloak_manager import KeyCloakManager
 from backend.modules.auth.mock import build_mock_creds, get_mock_user_by_sub
 from backend.modules.auth.models import User, UserRole, UserScope
 from backend.modules.auth.oauth import exchange_code_for_credentials
-from backend.modules.media.interfaces import ObjectStorage
 from backend.modules.auth.repository import UserRepository
 from backend.modules.auth.schemas import CurrentUserResponse, UserSchema
+from backend.modules.media.interfaces import ObjectStorage
 
 logger = logging.getLogger(__name__)
 

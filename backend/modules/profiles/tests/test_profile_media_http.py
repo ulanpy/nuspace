@@ -173,3 +173,22 @@ async def test_a_guest_cannot_confirm_a_picture(guest: Viewer) -> None:
     response = await guest.client.put("/api/me/profile/picture", json={"filename": "x"})
 
     assert response.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_deleting_a_picture_and_banner_clears_the_columns(db, member: Viewer) -> None:
+    picture = await _upload(member, "profile")
+    banner = await _upload(member, "banner")
+    await member.client.put("/api/me/profile/picture", json={"filename": picture})
+    await member.client.put("/api/me/profile/banner", json={"filename": banner})
+
+    del_pic = await member.client.delete("/api/me/profile/picture")
+    assert del_pic.status_code == 200
+    assert del_pic.json()["picture"] is None
+    assert await _column(db, member.sub, "profile_picture") is None
+
+    del_ban = await member.client.delete("/api/me/profile/banner")
+    assert del_ban.status_code == 200
+    assert del_ban.json()["banner"] is None
+    assert await _column(db, member.sub, "profile_banner") is None
+

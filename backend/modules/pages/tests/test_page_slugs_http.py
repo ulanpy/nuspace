@@ -73,7 +73,7 @@ async def test_a_rename_breaks_the_admin_invite_link(
     """The invite link names the slug, so after a rename it points at nothing."""
     await make_page(owner=owner, slug="chess-club")
     link = (await owner.client.get("/api/pages/chess-club/admin-link")).json()["url"]
-    assert link.startswith("https://pages.nuspace.kz/chess-club?admin=")
+    assert link.startswith("https://my.nuspace.kz/p/chess-club?admin=")
 
     await owner.client.patch("/api/pages/chess-club", json={"slug": "chess-society"})
 

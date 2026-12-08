@@ -52,8 +52,8 @@ class GeminiEmbedder:
     async def embed(self, texts: Sequence[str], *, task: EmbedTask) -> list[list[float]]:
         from google.genai import types
 
-        from backend.core.configs.config import config
         from backend.common.gemini import build_gemini_client
+        from backend.core.configs.config import config
 
         if self._client is None:
             self._client = build_gemini_client()

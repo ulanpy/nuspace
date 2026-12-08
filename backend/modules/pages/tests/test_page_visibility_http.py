@@ -63,13 +63,13 @@ async def test_reading_a_page_by_slug(
 async def test_reading_a_page_preview_at_its_address(
     viewers: dict[str, Viewer], club, tier: PageVisibility, kind: str, reads: bool
 ) -> None:
-    """A link-preview bot on `pages.nuspace.kz/chess-club`. One the viewer may not
+    """A link-preview bot on `my.nuspace.kz/p/chess-club`. One the viewer may not
     read gets the generic card, built from the path alone, so it neither errors
     nor confirms the Page exists."""
     await club(tier)
 
     response = await viewers[kind].client.get(
-        "/api/og/chess-club", headers={"host": "pages.nuspace.kz"}
+        "/api/og/p/chess-club", headers={"host": "my.nuspace.kz"}
     )
 
     assert response.status_code == 200

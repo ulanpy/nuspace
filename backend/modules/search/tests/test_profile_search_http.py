@@ -1,91 +1,73 @@
-"""People are findable in search when their profile allows it (#440).
+"""People are findable in search when their Profile allows it (#440, #454).
 
-A profile is a Source of kind `profile`, found by name, handle and department,
-and read through the one visibility predicate: `public` for anyone, `internal`
-for members, `private` for its person (and site admins). Its free-form content
-is never indexed. Profiles are written over HTTP, as production writes them, and
-read back over HTTP.
+A Profile is a Source of kind `profile`, found by name, handle, and bio,
+returning `bio` as its search snippet, and gated by `visible_to`.
+Curated `page_templates` are never indexed or returned in search.
 """
 
 from collections.abc import Awaitable, Callable
 
 import pytest
-from backend.modules.auth.models import User
-from backend.modules.sgotinish.models import Department
+from backend.modules.pages.models import PageTemplate
 from backend.tests.harness import Viewer
-from fastapi import FastAPI
-from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 Settled = Callable[[], Awaitable[None]]
 
-DEPARTMENT = "Zoology Institute Test"
 
-
-async def _search_people(viewer: Viewer, q: str) -> set[str]:
+async def _search_people(viewer: Viewer, q: str) -> list[dict]:
     response = await viewer.client.get(
         "/api/search/results", params={"q": q, "kind": "profile"}
     )
     assert response.status_code == 200, response.text
-    return {result["id"] for result in response.json()["results"]}
+    return response.json()["results"]
 
 
-@pytest.fixture
-def owner_in_department(db: async_sessionmaker[AsyncSession], owner: Viewer):
-    """The owner belongs to a department. Set before the profile is written:
-    the index is written with the profile, and nothing re-indexes a department change."""
-
-    async def _assign() -> None:
-        async with db.begin() as session:
-            department = Department(name=DEPARTMENT)
-            session.add(department)
-            await session.flush()
-            await session.execute(
-                update(User).where(User.sub == owner.sub).values(department_id=department.id)
-            )
-
-    return _assign
-
-
-async def _write_profile(viewer: Viewer, handle: str, visibility: str) -> None:
-    response = await viewer.client.patch(
-        "/api/me/profile", json={"handle": handle, "visibility": visibility}
-    )
+async def _write_profile(
+    viewer: Viewer, handle: str, visibility: str, bio: str | None = None
+) -> None:
+    payload: dict[str, object] = {"handle": handle, "visibility": visibility}
+    if bio is not None:
+        payload["bio"] = bio
+    response = await viewer.client.patch("/api/me/profile", json=payload)
     assert response.status_code == 200, response.text
 
 
 @pytest.mark.asyncio
-async def test_a_public_profile_is_found_by_name_handle_and_department(
+async def test_a_public_profile_is_found_by_name_handle_and_bio_with_snippet(
     guest: Viewer,
     owner: Viewer,
-    owner_in_department,
     search_settled: Settled,
 ) -> None:
-    await owner_in_department()
-    await _write_profile(owner, "quokka-owner", "public")
+    await _write_profile(
+        owner,
+        "quokka-owner",
+        "public",
+        bio="Optics researcher building campus utilities.",
+    )
     await search_settled()
 
     expected = {f"profile:{owner.sub}"}
-    assert await _search_people(guest, "Owner") == expected
-    assert await _search_people(guest, "quokka-owner") == expected
-    assert await _search_people(guest, "Zoology") == expected
+    assert {r["id"] for r in await _search_people(guest, "Owner")} == expected
+    assert {r["id"] for r in await _search_people(guest, "quokka-owner")} == expected
+    bio_hits = await _search_people(guest, "Optics")
+    assert {r["id"] for r in bio_hits} == expected
+    assert bio_hits[0]["snippet"]["text"] == "Optics researcher building campus utilities."
 
 
 @pytest.mark.asyncio
 async def test_a_public_profile_result_links_to_its_profile_page(
     guest: Viewer, owner: Viewer, search_settled: Settled
 ) -> None:
-    await _write_profile(owner, "quokka-owner", "public")
+    await _write_profile(owner, "quokka-owner", "public", bio="Robotics builder")
     await search_settled()
 
-    response = await guest.client.get(
-        "/api/search/results", params={"q": "quokka", "kind": "profile"}
-    )
-    [result] = response.json()["results"]
+    [result] = await _search_people(guest, "quokka")
 
     assert result["kind"] == "profile"
     assert result["url"] == "https://my.nuspace.kz/u/quokka-owner"
     assert result["visibility"] is None
+    assert result["snippet"]["text"] == "Robotics builder"
 
 
 @pytest.mark.asyncio
@@ -101,12 +83,11 @@ async def test_an_internal_profile_is_found_only_by_members(
     await search_settled()
 
     expected = {f"profile:{owner.sub}"}
-    assert await _search_people(member, "Owner") == expected
-    assert await _search_people(site_admin, "Owner") == expected
-    assert await _search_people(owner, "Owner") == expected
-    assert await _search_people(guest, "Owner") == set()
-    # A ban removes member access, as it does for every `internal` read.
-    assert await _search_people(banned_member, "Owner") == set()
+    assert {r["id"] for r in await _search_people(member, "Owner")} == expected
+    assert {r["id"] for r in await _search_people(site_admin, "Owner")} == expected
+    assert {r["id"] for r in await _search_people(owner, "Owner")} == expected
+    assert await _search_people(guest, "Owner") == []
+    assert await _search_people(banned_member, "Owner") == []
 
 
 @pytest.mark.asyncio
@@ -121,32 +102,33 @@ async def test_a_private_profile_is_found_by_its_person_and_no_one_else(
     await search_settled()
 
     expected = {f"profile:{owner.sub}"}
-    assert await _search_people(owner, "Owner") == expected
-    assert await _search_people(guest, "Owner") == set()
-    assert await _search_people(member, "Owner") == set()
-    assert await _search_people(banned_member, "Owner") == set()
+    assert {r["id"] for r in await _search_people(owner, "Owner")} == expected
+    assert await _search_people(guest, "Owner") == []
+    assert await _search_people(member, "Owner") == []
+    assert await _search_people(banned_member, "Owner") == []
 
 
 @pytest.mark.asyncio
-async def test_a_profile_without_a_handle_is_not_a_source(
-    guest: Viewer, owner: Viewer, search_settled: Settled
+async def test_curated_page_templates_never_appear_in_search(
+    db: async_sessionmaker[AsyncSession],
+    member: Viewer,
+    search_settled: Settled,
 ) -> None:
-    # Public, but no handle: there is no profile page to open, so no result.
-    response = await owner.client.patch("/api/me/profile", json={"visibility": "public"})
-    assert response.status_code == 200, response.text
+    async with db.begin() as session:
+        session.add(
+            PageTemplate(
+                slug="zephyr-starter",
+                name="Zephyr Starter",
+                description="Unique zephyrus template copy",
+                page_content={
+                    "content": [{"type": "Heading", "props": {"id": "h", "text": "Zephyrus"}}],
+                    "root": {},
+                },
+                is_active=True,
+            )
+        )
     await search_settled()
 
-    assert await _search_people(guest, "Owner") == set()
-
-
-@pytest.mark.asyncio
-async def test_profile_content_is_not_searchable(
-    guest: Viewer, owner: Viewer, search_settled: Settled
-) -> None:
-    await _write_profile(owner, "quokka-owner", "public")
-    design = {"content": [{"type": "Heading", "props": {"id": "h", "text": "axolotl"}}]}
-    await owner.client.put("/api/me/profile/content", json={"content": design})
-    await search_settled()
-
-    assert await _search_people(guest, "axolotl") == set()
-    assert await _search_people(guest, "Owner") == {f"profile:{owner.sub}"}
+    resp = await member.client.get("/api/search/results", params={"q": "zephyrus"})
+    assert resp.status_code == 200
+    assert resp.json()["results"] == []

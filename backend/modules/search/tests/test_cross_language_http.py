@@ -10,10 +10,6 @@ from collections.abc import Awaitable, Callable, Sequence
 from datetime import datetime, timezone
 
 import pytest
-from fastapi import FastAPI
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-
 from backend.modules.events.models import (
     Event,
     EventStatus,
@@ -24,6 +20,9 @@ from backend.modules.events.models import (
 from backend.modules.events.search_indexes import EVENTS_INDEX
 from backend.modules.search.embeddings import DIMENSIONS, EmbedTask
 from backend.tests.harness import Viewer
+from fastapi import FastAPI
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 Settled = Callable[[], Awaitable[None]]
 

@@ -21,12 +21,13 @@ import time
 from dataclasses import dataclass
 from typing import Protocol
 
+from google.genai import types
+from pydantic import BaseModel, Field
+
 from backend.common.gemini import build_gemini_client
 from backend.core.configs.config import Config, config
 from backend.modules.search.schemas import SearchResult
 from backend.modules.search.service import SearchService
-from google.genai import types
-from pydantic import BaseModel, Field
 
 logger = logging.getLogger(__name__)
 

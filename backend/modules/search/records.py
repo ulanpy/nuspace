@@ -227,11 +227,7 @@ def message_record(source: SourceIndex, document: dict[str, Any]) -> Record:
 
 
 def profile_record(user: User) -> Record | None:
-    """A profile is a Source only with a handle; its address is `my.nuspace.kz/u/<handle>`.
-
-    Only the name, handle and department are shown. The profile's free-form
-    content is never indexed or shown in a result.
-    """
+    """A Profile is a Source with its handle; its address is `my.nuspace.kz/u/<handle>`."""
     if not user.handle:
         return None
     name = _clean(" ".join(part for part in (user.name, user.surname) if part))
@@ -242,7 +238,8 @@ def profile_record(user: User) -> Record | None:
         title=name or user.handle,
         location=canonical.profile(user.handle),
         gate=Tiered(RecordVisibility(tier=tier, managers={user.sub})),
-        facts=_facts(user.department.name if user.department else None),
+        text=user.bio,
+        facts=_facts(f"@{user.handle}"),
         visibility=None if tier == PageVisibility.public else tier,
     )
 

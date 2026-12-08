@@ -81,13 +81,13 @@ def test_admin_invite_link_shape():
     infra = SimpleNamespace(config=_config("production"))
     page = SimpleNamespace(slug="my-club")
     url = PageService._build_admin_link_url(infra, page, "tok")
-    assert url == "https://pages.nuspace.kz/my-club?admin=tok"
+    assert url == "https://my.nuspace.kz/p/my-club?admin=tok"
 
 
 def test_admin_invite_link_staging():
     infra = SimpleNamespace(config=_config("staging"))
     url = PageService._build_admin_link_url(infra, SimpleNamespace(slug="x"), "t")
-    assert url == "https://pages_staging.nuspace.kz/x?admin=t"
+    assert url == "https://my_staging.nuspace.kz/p/x?admin=t"
 
 
 def test_bot_event_link_shape():

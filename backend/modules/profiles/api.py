@@ -1,10 +1,4 @@
-"""Profile pages: the viewer's own settings and design, and a profile read by handle.
-
-`/me/profile*` are the viewer's own and need a session. `/profiles/{handle}` is
-what `my.nuspace.kz/u/<handle>` reads, and answers 404 both when no one holds
-the handle and when the viewer may not read it, so a hidden profile's existence
-is never confirmed.
-"""
+"""Structured Profiles: `/me/profile*`, `/profiles`, and `/profiles/{handle}`."""
 
 from typing import Annotated
 
@@ -25,7 +19,7 @@ Service = Annotated[ProfileService, Depends(get_profile_service)]
 
 @router.get("/me/profile", response_model=schemas.ProfileSettingsResponse)
 async def get_my_profile(user: SignedIn, service: Service) -> schemas.ProfileSettingsResponse:
-    """The viewer's handle, profile visibility and design (null until first saved)."""
+    """The viewer's handle, profile visibility, bio, links, and media."""
     return await service.get_settings(user[0]["sub"])
 
 
@@ -33,37 +27,22 @@ async def get_my_profile(user: SignedIn, service: Service) -> schemas.ProfileSet
 async def update_my_profile(
     body: schemas.ProfileSettingsUpdate, user: SignedIn, service: Service
 ) -> schemas.ProfileSettingsResponse:
-    """Set or change the handle, or the profile's visibility.
-
-    422 for a malformed or reserved handle, 409 for one someone else holds.
-    """
+    """Update handle, visibility, bio, or links. 422 if invalid/reserved, 409 if handle taken."""
     try:
         return await service.update_settings(user[0]["sub"], body)
     except IntegrityError:
         raise_handle_taken()
 
 
-@router.put("/me/profile/content", response_model=schemas.ProfileSettingsResponse)
-async def save_my_profile_content(
-    body: schemas.ProfileContentUpdate, user: SignedIn, service: Service
-) -> schemas.ProfileSettingsResponse:
-    """Save the design the profile editor publishes."""
-    return await service.save_content(user[0]["sub"], body.content)
-
-
 @router.get("/profiles", response_model=schemas.ProfileList)
 async def list_profiles(
     viewer: Annotated[tuple[dict, dict], Depends(get_creds_or_guest)],
     service: Service,
-    keyword: str | None = Query(default=None, description="Name, handle or department"),
+    keyword: str | None = Query(default=None, description="Name, handle, or bio"),
     page: int = Query(1, ge=1),
     size: int = Query(20, ge=1, le=100),
 ) -> schemas.ProfileList:
-    """The people directory at `my.nuspace.kz/`.
-
-    Anonymous viewers get `public` profiles, members also `internal`. `total`
-    counts only what the viewer may open.
-    """
+    """The People directory at `my.nuspace.kz/people`."""
     return await service.list_directory(viewer, keyword=keyword, page=page, size=size)
 
 
@@ -71,11 +50,16 @@ async def list_profiles(
 async def confirm_my_profile_media(
     slot: ProfileMediaSlot, body: schemas.ProfileMediaConfirm, user: SignedIn, service: Service
 ) -> schemas.ProfileSettingsResponse:
-    """Step three of the presigned flow for the picture or banner.
-
-    Writes the object to `users`. 422 for a name the caller was not issued.
-    """
+    """Step three of the presigned flow for the picture or banner."""
     return await service.confirm_media(user[0]["sub"], slot, body.filename)
+
+
+@router.delete("/me/profile/{slot}", response_model=schemas.ProfileSettingsResponse)
+async def delete_my_profile_media(
+    slot: ProfileMediaSlot, user: SignedIn, service: Service
+) -> schemas.ProfileSettingsResponse:
+    """Remove the viewer's custom picture or banner."""
+    return await service.delete_media(user[0]["sub"], slot)
 
 
 @router.get("/profiles/{handle}", response_model=schemas.ProfileResponse)
@@ -84,5 +68,5 @@ async def read_profile(
     viewer: Annotated[tuple[dict, dict], Depends(get_creds_or_guest)],
     service: Service,
 ) -> schemas.ProfileResponse:
-    """A profile page: the identity header, read live from `users`, and the design."""
+    """A structured Profile at `my.nuspace.kz/u/<handle>`."""
     return await service.read(handle, viewer)

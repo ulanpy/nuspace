@@ -22,6 +22,7 @@ from pathlib import Path
 import pytest
 from sqlalchemy import text
 
+from backend.modules.shared.handle import ACCOUNT_RESERVED_WORDS
 from backend.modules.shared.slug import BUILD_ROOT_FILES, RESERVED_SLUGS
 
 REPO = Path(__file__).resolve().parents[2]
@@ -86,3 +87,27 @@ async def test_the_database_refuses_every_reserved_slug(db) -> None:
         ).scalars()
         assert list(accepted) == []
         assert (await session.execute(text("SELECT validate_slug('chess-club')"))).scalar()
+
+
+def test_the_frontend_reserves_the_same_account_words() -> None:
+    source = (WEB / "src" / "lib" / "profiles" / "constants.ts").read_text()
+    block = re.search(r"ACCOUNT_RESERVED_WORDS[^=]*=\s*\[(.*?)\]", source, re.DOTALL)
+
+    assert block, "ACCOUNT_RESERVED_WORDS not found in web/src/lib/profiles/constants.ts"
+    assert set(re.findall(r'"([^"]+)"', block.group(1))) == ACCOUNT_RESERVED_WORDS
+
+
+@pytest.mark.asyncio
+async def test_the_database_refuses_every_reserved_handle(db) -> None:
+    async with db.begin() as session:
+        accepted = (
+            await session.execute(
+                text(
+                    "SELECT h FROM unnest(CAST(:handles AS text[])) AS h "
+                    "WHERE validate_handle(h)"
+                ),
+                {"handles": sorted(RESERVED_SLUGS | ACCOUNT_RESERVED_WORDS)},
+            )
+        ).scalars()
+        assert list(accepted) == []
+        assert (await session.execute(text("SELECT validate_handle('aigerb')"))).scalar()

@@ -41,7 +41,7 @@ COURSES = SourceIndex("course", SearchKind.course, "courses")
 GRADE_REPORTS = SourceIndex("grade_report", SearchKind.course, "grade_reports")
 CATALOGUE = SourceIndex("catalogue", SearchKind.course, "course_schedule_catalog")
 COURSE_INFO = SourceIndex("course_info", SearchKind.course, "course_info", "description")
-PROFILES = SourceIndex("profile", SearchKind.profile, "users")
+PROFILES = SourceIndex("profile", SearchKind.profile, "users", crop_attribute="bio")
 
 
 CHANNEL_PREFIX = "telegram_"

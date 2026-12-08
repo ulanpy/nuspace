@@ -8,16 +8,20 @@ import type { ProfileDesign } from "./types"
  */
 export const ACCOUNT_RESERVED_WORDS: readonly string[] = [
   "account",
-  "pages",
-  "profile",
-  "u",
+  "admin",
+  "create",
+  "discover",
+  "edit",
   "me",
   "my",
-  "people",
-  "settings",
-  "edit",
-  "admin",
   "nuspace",
+  "p",
+  "pages",
+  "people",
+  "profile",
+  "settings",
+  "t",
+  "u",
 ]
 
 /**

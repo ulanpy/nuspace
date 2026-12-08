@@ -65,10 +65,6 @@ class SearchRepository:
         return list((await self.db_session.execute(stmt)).scalars().all())
 
     async def profiles(self, subs: Sequence[str]) -> list[User]:
-        """The profiles with a handle among `subs`: a profile without one is no Source."""
-        stmt = (
-            select(User)
-            .where(User.sub.in_(subs), User.handle.is_not(None))
-            .options(selectinload(User.department))
-        )
+        """The Profiles among `subs`."""
+        stmt = select(User).where(User.sub.in_(subs), User.handle.is_not(None))
         return list((await self.db_session.execute(stmt)).scalars().all())

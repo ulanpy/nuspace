@@ -55,8 +55,8 @@ class PageService:
 
     @staticmethod
     def _build_admin_link_url(infra: Infra, page: Page, raw_token: str) -> str:
-        origin = infra.config.service_origin("pages")
-        return f"{origin}/{page.slug}?admin={raw_token}"
+        origin = infra.config.service_origin("my")
+        return f"{origin}/p/{page.slug}?admin={raw_token}"
 
     async def create_page(
         self, infra: Infra, page_data: schemas.PageCreateRequest, user: tuple[dict, dict]
@@ -193,16 +193,17 @@ class PageService:
         page: int,
         size: int,
         keyword: str | None,
+        has_content: bool = False,
     ) -> schemas.ListPage:
-        """The public directory behind `/mynuspace`.
-
-        Pages anyone may browse, and never a `private` one — not the caller's
-        own either. `repo.list_browsable_pages` puts that in the WHERE, so
-        there is no parameter here that could ask for more: this list has one
-        answer and it is the same for every caller.
-        """
+        """The public directory behind `/pages`."""
         return await self._list_pages(
-            infra=infra, user=user, page=page, size=size, keyword=keyword, scope="browsable"
+            infra=infra,
+            user=user,
+            page=page,
+            size=size,
+            keyword=keyword,
+            scope="browsable",
+            has_content=has_content,
         )
 
     async def list_my_pages(
@@ -217,38 +218,9 @@ class PageService:
         visibility: list[PageVisibility] | None = None,
         sort: PageSort | None = None,
         order: Literal["asc", "desc"] = "desc",
+        has_content: bool = False,
     ) -> schemas.ListPage:
-        """The pages behind the My Pages table on `/account`.
-
-        Every page you run — you own it, or you are an admin of it — in one
-        list, at whatever visibility. `private` is in here and only here,
-        because this is where you manage your pages and a private page you made
-        is the reason to be here.
-
-        ### Why the `role` filter is back
-
-        It was removed in `b176a18`, and the reasoning behind that is still
-        right about the bug and wrong about the cure. The Owned and Admin tabs
-        did render identical rows that both just link to the page, and the
-        `Owner`/`Admin` badge on each row already says which relationship it
-        is — so the split "bought a way to hide rows, and every version of the
-        visibility rules underneath it leaked across the two tabs."
-
-        The leak was real, and it was one specific clause's fault. `mine` used
-        to carry a visibility OR containing `owner = me`, so `role=admin`
-        compiled to `(visible OR administered-by-me)` where `visible` already
-        meant "or owned by me" — every owned page came back under both tabs.
-        That is a *disjointness* bug, and it is fixed by making `role=admin`
-        mean "administered by me AND NOT owned by me", not by removing the
-        ability to ask.
-
-        The user asked for Owned/Admin filtering, so the filter is back. The
-        constraint it has to keep is in `PageRepository._list_conditions`:
-        **do not let these two values overlap.** A page you own *and* administer
-        belongs under `owner` only. The alternative is not "the tab is ugly",
-        it is "the same row appears twice", which is the bug that got the
-        parameter deleted in the first place.
-        """
+        """The pages the caller runs (owned or co-administered)."""
         return await self._list_pages(
             infra=infra,
             user=user,
@@ -260,6 +232,7 @@ class PageService:
             visibility=visibility,
             sort=sort,
             order=order,
+            has_content=has_content,
         )
 
     async def _list_pages(
@@ -275,6 +248,7 @@ class PageService:
         visibility: list[PageVisibility] | None = None,
         sort: PageSort | None = None,
         order: Literal["asc", "desc"] = "desc",
+        has_content: bool = False,
     ) -> schemas.ListPage:
         """Shared plumbing for the two lists: they page, resolve media and
         build permissions identically, and differ only in the WHERE.
@@ -318,6 +292,7 @@ class PageService:
                 visibility=visibility,
                 sort=sort,
                 order=order,
+                has_content=has_content,
             )
             pages = [
                 page
@@ -367,6 +342,20 @@ class PageService:
             size=size,
             has_next=page < total_pages,
         )
+
+    async def list_page_templates(self) -> schemas.ListPageTemplates:
+        async with self.uow:
+            templates = await self.uow.get_repo(PageRepository).list_active_templates()
+        return schemas.ListPageTemplates(
+            items=[schemas.PageTemplateListItem.model_validate(tpl) for tpl in templates]
+        )
+
+    async def get_page_template(self, slug: str) -> schemas.PageTemplateResponse:
+        async with self.uow:
+            template = await self.uow.get_repo(PageRepository).get_active_template_by_slug(slug)
+        if template is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Template not found")
+        return schemas.PageTemplateResponse.model_validate(template)
 
     async def get_page_response(
         self, infra: Infra, slug: str, user: tuple[dict, dict]

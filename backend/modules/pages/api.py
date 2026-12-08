@@ -37,6 +37,23 @@ async def add_page(
         raise_slug_taken()
 
 
+@router.get("/page-templates", response_model=schemas.ListPageTemplates)
+async def list_page_templates(
+    page_service: PageService = Depends(get_page_service),
+) -> schemas.ListPageTemplates:
+    """List active curated Page templates ordered by `sort_order`."""
+    return await page_service.list_page_templates()
+
+
+@router.get("/page-templates/{slug}", response_model=schemas.PageTemplateResponse)
+async def get_page_template(
+    slug: str,
+    page_service: PageService = Depends(get_page_service),
+) -> schemas.PageTemplateResponse:
+    """Fetch a curated Page template by slug for `/t/<slug>` preview or `/create`."""
+    return await page_service.get_page_template(slug)
+
+
 @router.get("/pages", response_model=schemas.ListPage)
 async def get_pages(
     request: Request,
@@ -46,24 +63,16 @@ async def get_pages(
     infra: Infra = Depends(get_infra),
     page_service: PageService = Depends(get_page_service),
     keyword: str | None = Query(default=None, description="Search keyword for page name"),
+    has_content: bool = Query(default=False, description="Only Pages with non-empty blocks"),
 ) -> schemas.ListPage:
-    """The public directory: pages anyone may browse.
-
-    `public`, plus `internal` for a signed-in viewer. Never a `private` page,
-    not even the caller's own — a private page is not a directory entry, and
-    one that appeared here only because its owner happened to be signed in
-    would be the one page in the app that was never meant to be listed.
-
-    The pages you own or administer, at any visibility, are a different
-    question with a different answer, so they are a different endpoint:
-    `GET /pages/mine`.
-    """
+    """The public directory: pages anyone may browse."""
     return await page_service.list_browsable_pages(
         infra=infra,
         user=user,
         page=page,
         size=size,
         keyword=keyword,
+        has_content=has_content,
     )
 
 
@@ -80,6 +89,7 @@ async def get_my_pages(
     visibility: list[PageVisibility] | None = Query(default=None),
     sort: PageSort | None = None,
     order: Literal["asc", "desc"] = "desc",
+    has_content: bool = Query(default=False, description="Only Pages with non-empty blocks"),
 ) -> schemas.ListPage:
     """The pages the caller runs: the ones they own and the ones they administer,
     at whatever visibility, owned first.
@@ -132,6 +142,7 @@ async def get_my_pages(
         visibility=visibility,
         sort=sort,
         order=order,
+        has_content=has_content,
     )
 
 

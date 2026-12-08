@@ -2,9 +2,10 @@ from fastapi import HTTPException, status
 from httpx import AsyncClient
 
 from backend.core.database.uow import UnitOfWork
-from backend.modules.auth.models import User, UserRole
+from backend.modules.auth.models import User
 from backend.modules.media.interfaces import ObjectStorage
 from backend.modules.profiles import schemas
+from backend.modules.profiles.interfaces import ProfilePagesReader
 from backend.modules.profiles.media import ProfileMediaSlot, is_own_upload
 from backend.modules.profiles.repository import ProfileRepository
 from backend.modules.profiles.search_indexes import PROFILES_INDEX
@@ -13,22 +14,31 @@ from backend.modules.shared.visibility import RecordVisibility, tiers_open_to, v
 HANDLE_TAKEN_DETAIL = "That handle is already taken. Choose a different one."
 PROFILE_NOT_FOUND_DETAIL = "Profile not found"
 
-# The Student Government hierarchy, which the identity header names.
-SG_ROLES = frozenset({UserRole.boss, UserRole.capo, UserRole.soldier})
-
 
 class ProfileService:
-    def __init__(self, uow: UnitOfWork, storage: ObjectStorage, meilisearch_client: AsyncClient):
+    def __init__(
+        self,
+        uow: UnitOfWork,
+        storage: ObjectStorage,
+        meilisearch_client: AsyncClient,
+        pages_reader: ProfilePagesReader | None = None,
+    ):
         self.uow = uow
         self.storage = storage
         self.meilisearch_client = meilisearch_client
+        self.pages_reader = pages_reader
+
+    @staticmethod
+    def _links(user: User) -> list[schemas.ProfileLink]:
+        return [schemas.ProfileLink.model_validate(item) for item in (user.links or [])]
 
     async def _settings(self, user: User) -> schemas.ProfileSettingsResponse:
         picture, banner = await self._urls(user)
         return schemas.ProfileSettingsResponse(
             handle=user.handle,
             visibility=user.profile_visibility,
-            content=user.profile_content,
+            bio=user.bio,
+            links=self._links(user),
             picture=picture,
             banner=banner,
         )
@@ -60,45 +70,30 @@ class ProfileService:
     async def update_settings(
         self, sub: str, update: schemas.ProfileSettingsUpdate
     ) -> schemas.ProfileSettingsResponse:
-        """Rename, take down (`handle: null`) or retier the viewer's profile.
-
-        No redirect is kept for an old handle: the settings screen says so.
-        """
+        """Update handle, visibility, bio, or links for the viewer's Profile."""
         async with self.uow:
             repo = self.uow.get_repo(ProfileRepository)
             user = await self._own(repo, sub)
-            if "handle" in update.model_fields_set:
-                if update.handle is not None and await repo.handle_taken(
-                    update.handle, by_other_than=sub
-                ):
+            if "handle" in update.model_fields_set and update.handle is not None:
+                if await repo.handle_taken(update.handle, by_other_than=sub):
                     raise_handle_taken()
                 user.handle = update.handle
             if update.visibility is not None:
                 user.profile_visibility = update.visibility
-            # Inside the transaction, so a race on the unique index surfaces as
-            # an IntegrityError the route turns into the same 409.
+            if "bio" in update.model_fields_set:
+                user.bio = update.bio
+            if "links" in update.model_fields_set and update.links is not None:
+                user.links = [link.model_dump() for link in update.links]
             await repo.flush()
             response = await self._settings(user)
         # After the commit, so the index never gets ahead of the row it indexes.
         await PROFILES_INDEX.upsert(self.meilisearch_client, user)
         return response
 
-    async def save_content(self, sub: str, content: dict) -> schemas.ProfileSettingsResponse:
-        async with self.uow:
-            repo = self.uow.get_repo(ProfileRepository)
-            user = await self._own(repo, sub)
-            user.profile_content = content
-            await repo.flush()
-            return await self._settings(user)
-
     async def confirm_media(
         self, sub: str, slot: ProfileMediaSlot, filename: str
     ) -> schemas.ProfileSettingsResponse:
-        """Point the picture or banner at an object the viewer just uploaded.
-
-        Only a name `/bucket/upload-url` could have issued to this person is
-        accepted. The replaced object is deleted once the new one is stored.
-        """
+        """Point the picture or banner at an object the viewer just uploaded."""
         if not is_own_upload(slot, sub, filename):
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -116,14 +111,26 @@ class ProfileService:
             await self.storage.delete_object(replaced)
         return response
 
+    async def delete_media(
+        self, sub: str, slot: ProfileMediaSlot
+    ) -> schemas.ProfileSettingsResponse:
+        """Clear the viewer's custom picture or banner and delete the old object."""
+        column = "profile_picture" if slot == "picture" else "profile_banner"
+        async with self.uow:
+            repo = self.uow.get_repo(ProfileRepository)
+            user = await self._own(repo, sub)
+            replaced = getattr(user, column)
+            setattr(user, column, None)
+            await repo.flush()
+            response = await self._settings(user)
+        if replaced:
+            await self.storage.delete_object(replaced)
+        return response
+
     async def list_directory(
         self, viewer: tuple[dict, dict], *, keyword: str | None, page: int, size: int
     ) -> schemas.ProfileList:
-        """The people directory: the profile pages this viewer may open, and only those.
-
-        Rows and `total` ask the one predicate through `tiers_open_to`, so the
-        count never includes a profile a read by handle would 404.
-        """
+        """The People directory: Profiles this viewer may open, and only those."""
         async with self.uow:
             users, total = await self.uow.get_repo(ProfileRepository).list_listed(
                 tiers=tiers_open_to(viewer), keyword=keyword, page=page, size=size
@@ -136,8 +143,8 @@ class ProfileService:
                         handle=user.handle,
                         name=user.name,
                         surname=user.surname,
+                        bio=user.bio,
                         picture=urls.get(user.profile_picture) or user.picture or None,
-                        department=user.department.name if user.department else None,
                     )
                     for user in users
                 ],
@@ -149,11 +156,7 @@ class ProfileService:
             )
 
     async def read(self, handle: str, viewer: tuple[dict, dict]) -> schemas.ProfileResponse:
-        """A profile page by handle, or 404 for anyone `visible_to` turns away.
-
-        For a profile, `private` means the person and site admins: the person
-        is the record's only manager.
-        """
+        """A structured Profile by handle, or 404 for anyone `visible_to` turns away."""
         async with self.uow:
             user = await self.uow.get_repo(ProfileRepository).get_by_handle(handle)
             if user is None or not visible_to(
@@ -163,17 +166,27 @@ class ProfileService:
                     status_code=status.HTTP_404_NOT_FOUND, detail=PROFILE_NOT_FOUND_DETAIL
                 )
             picture, banner = await self._urls(user)
-            return schemas.ProfileResponse(
-                handle=handle,
-                name=user.name,
-                surname=user.surname,
-                picture=picture,
-                banner=banner,
-                department=user.department.name if user.department else None,
-                sg_role=user.role.value if user.role in SG_ROLES else None,
-                content=user.profile_content,
-                can_edit=viewer[0].get("sub") == user.sub,
-            )
+            links = self._links(user)
+            user_sub = user.sub
+            user_name = user.name
+            user_surname = user.surname
+            user_bio = user.bio
+        pages = (
+            await self.pages_reader.list_visible_owned_pages(user_sub, viewer)
+            if self.pages_reader is not None
+            else []
+        )
+        return schemas.ProfileResponse(
+            handle=handle,
+            name=user_name,
+            surname=user_surname,
+            bio=user_bio,
+            links=links,
+            picture=picture,
+            banner=banner,
+            pages=pages,
+            can_edit=viewer[0].get("sub") == user_sub,
+        )
 
 
 def raise_handle_taken() -> None:

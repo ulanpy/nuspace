@@ -89,9 +89,9 @@ async def test_a_guest_finds_a_public_page_at_its_canonical_address(
     assert result["id"] == f"page:{created.json()['id']}"
     assert result["kind"] == "page"
     assert result["title"] == "Quantum Chess Club"
-    assert result["url"] == "https://pages.nuspace.kz/quantum-chess"
-    assert result["host"] == "pages.nuspace.kz"
-    assert result["path"] == "quantum-chess"
+    assert result["url"] == "https://my.nuspace.kz/p/quantum-chess"
+    assert result["host"] == "my.nuspace.kz"
+    assert result["path"] == "p/quantum-chess"
     assert result["visibility"] is None
     assert result["date"]["role"] == "updated"
     assert result["snippet"]["text"] == "We play."

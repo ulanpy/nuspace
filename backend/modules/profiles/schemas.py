@@ -1,27 +1,66 @@
-from typing import Literal
+from urllib.parse import urlparse
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from backend.modules.pages.models.page import PageVisibility
 from backend.modules.profiles.handle import validate_handle
 
+MAX_BIO_LENGTH = 500
+MAX_LINKS = 10
+
+
+class ProfileLink(BaseModel):
+    """A validated external link on a structured Profile."""
+
+    label: str = Field(..., min_length=1, max_length=60)
+    url: str = Field(..., min_length=1, max_length=500)
+
+    @field_validator("label", mode="before")
+    @classmethod
+    def _clean_label(cls, value: object) -> str:
+        if not isinstance(value, str):
+            raise ValueError("Label must be a string")
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Label cannot be empty")
+        return cleaned
+
+    @field_validator("url", mode="before")
+    @classmethod
+    def _clean_url(cls, value: object) -> str:
+        if not isinstance(value, str):
+            raise ValueError("URL must be a string")
+        cleaned = value.strip()
+        parsed = urlparse(cleaned)
+        if parsed.scheme not in ("http", "https") or not parsed.netloc:
+            raise ValueError("URL must start with http:// or https:// and include a host")
+        return cleaned
+
+
+class ProfilePageItem(BaseModel):
+    """Summary of an owned Page rendered on a Profile."""
+
+    id: int
+    slug: str
+    name: str
+    description: str | None = None
+    visibility: PageVisibility
+    banner: str | None = None
+
 
 class ProfileSettingsResponse(BaseModel):
-    """The viewer's own profile: its address, its tier, and what they wrote.
+    """The viewer's own structured Profile: address, visibility, bio, links, and media."""
 
-    `content` is null until the first save, which is how the editor knows to
-    open on the About and Links template rather than on a blank canvas.
-    """
-
-    handle: str | None
+    handle: str
     visibility: PageVisibility
-    content: dict | None
+    bio: str | None = None
+    links: list[ProfileLink] = Field(default_factory=list)
     picture: str | None = Field(description="The custom picture's URL; null until one is uploaded")
     banner: str | None = Field(description="The banner's URL; null until one is uploaded")
 
 
 class ProfileSettingsUpdate(BaseModel):
-    """Either field may be left out. `handle: null` takes the profile page down."""
+    """Partial update for the viewer's own Profile. `handle` and `links` cannot be null."""
 
     handle: str | None = Field(
         default=None,
@@ -29,15 +68,33 @@ class ProfileSettingsUpdate(BaseModel):
         examples=["aigerim-b"],
     )
     visibility: PageVisibility | None = Field(default=None, description="Who may read the profile")
+    bio: str | None = Field(default=None, max_length=MAX_BIO_LENGTH)
+    links: list[ProfileLink] | None = Field(default=None, max_length=MAX_LINKS)
 
     @field_validator("handle")
     @classmethod
     def _valid_handle(cls, value: str | None) -> str | None:
         return None if value is None else validate_handle(value)
 
+    @field_validator("bio", mode="before")
+    @classmethod
+    def _clean_bio(cls, value: object) -> str | None:
+        if value is None:
+            return None
+        if not isinstance(value, str):
+            raise ValueError("Bio must be a string")
+        cleaned = value.strip()
+        return cleaned or None
 
-class ProfileContentUpdate(BaseModel):
-    content: dict = Field(..., description="The Puck document the person wrote")
+    @model_validator(mode="after")
+    def _reject_null_required_fields(self) -> "ProfileSettingsUpdate":
+        if "handle" in self.model_fields_set and self.handle is None:
+            raise ValueError("Handle cannot be null")
+        if "visibility" in self.model_fields_set and self.visibility is None:
+            raise ValueError("Visibility cannot be null")
+        if "links" in self.model_fields_set and self.links is None:
+            raise ValueError("Links cannot be null")
+        return self
 
 
 class ProfileMediaConfirm(BaseModel):
@@ -48,37 +105,31 @@ class ProfileMediaConfirm(BaseModel):
 
 
 class ProfileResponse(BaseModel):
-    """A profile page as a reader sees it.
-
-    Everything but `content` is the identity header, read from `users` on every
-    request, so it is never stale and the person cannot delete it by editing.
-    """
+    """A structured Profile as a reader sees it."""
 
     handle: str
     name: str
     surname: str
+    bio: str | None = None
+    links: list[ProfileLink] = Field(default_factory=list)
     picture: str | None = Field(description="The custom picture if set, else the sign-in avatar")
     banner: str | None = Field(description="The banner's URL; null when none is set")
-    department: str | None
-    sg_role: Literal["boss", "capo", "soldier"] | None = Field(
-        description="The Student Government role; null outside SG"
-    )
-    content: dict | None
+    pages: list[ProfilePageItem] = Field(default_factory=list)
     can_edit: bool
 
 
 class ProfileListItem(BaseModel):
-    """One card of the people directory: what the Pages card shows, and the address."""
+    """One card of the People directory."""
 
     handle: str
     name: str
     surname: str
-    picture: str | None
-    department: str | None
+    bio: str | None = None
+    picture: str | None = None
 
 
 class ProfileList(BaseModel):
-    """The people directory: one page of the profiles the viewer may open."""
+    """The People directory: one page of the profiles the viewer may open."""
 
     items: list[ProfileListItem] = Field(default_factory=list)
     total_pages: int = Field(default=1, ge=1)

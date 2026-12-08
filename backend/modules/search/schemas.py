@@ -46,7 +46,7 @@ class SearchResult(BaseModel):
     kind: SearchKind
     title: str
     url: str = Field(description="The Source's canonical address, bare.")
-    host: str = Field(description="The breadcrumb's host, e.g. `pages.nuspace.kz`.")
+    host: str = Field(description="The breadcrumb's host, e.g. `my.nuspace.kz`.")
     path: str = Field(description="The breadcrumb's path, without a leading slash; may be empty.")
     date: SourceDate | None = None
     snippet: Snippet | None = None

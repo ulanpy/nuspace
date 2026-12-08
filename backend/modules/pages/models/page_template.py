@@ -1,4 +1,14 @@
-from sqlalchemy import BigInteger, Boolean, CheckConstraint, Column, DateTime, Integer, Text, text, true
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    CheckConstraint,
+    Column,
+    DateTime,
+    Integer,
+    Text,
+    text,
+    true,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 

@@ -11,10 +11,10 @@ from urllib.parse import urlsplit
 
 import httpx
 import pytest
-from redis.asyncio import Redis
 from backend.core.configs.config import config
 from backend.tests.harness import Viewer
 from fastapi import FastAPI
+from redis.asyncio import Redis
 
 AUTH_COOKIES = (config.COOKIE_ACCESS_NAME, config.COOKIE_REFRESH_NAME, config.COOKIE_APP_NAME)
 
