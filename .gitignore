@@ -75,3 +75,10 @@ frontend/android
 
 # Grade pipeline: local PDF inputs (pdfs/ stays in repo via pdfs/.gitkeep)
 backend/modules/courses/csv_parsers/pdfs/*.pdf
+
+# Local agent/tool scratch and package store
+.gemini/
+.impeccable/
+.pnpm-store/
+DESIGN.md
+PRODUCT.md
