@@ -54,6 +54,7 @@ export const Route = createFileRoute("/_app/_account/my/p/$slug/settings/")({
 })
 
 function PageSettingsRoute() {
+  const { slug } = Route.useParams()
   const loaderData = Route.useLoaderData()
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
@@ -69,7 +70,7 @@ function PageSettingsRoute() {
     <SignInGate>
       {loaderData ? (
         <PageSettingsScreen
-          page={loaderData.page}
+          slug={slug}
           search={search}
           onSearchChange={onSearchChange}
         />

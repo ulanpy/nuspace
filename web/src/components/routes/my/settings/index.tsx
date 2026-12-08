@@ -197,6 +197,7 @@ function ProfileSettingsBody({ settings }: { settings: ProfileSettings }) {
                 <VisibilityPicker
                   value={visibility}
                   onValueChange={saveVisibility}
+                  disabled={updateProfile.isPending}
                   idPrefix="profile-visibility-label"
                 />
               </ItemActions>

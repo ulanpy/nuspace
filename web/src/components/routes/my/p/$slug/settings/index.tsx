@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router"
-import { EyeIcon, PaletteIcon } from "lucide-react"
+import { useSuspenseQuery } from "@tanstack/react-query"
+import { ArrowLeftIcon, PaletteIcon } from "lucide-react"
 
 import type { PageSettingsSearch } from "@/routes/_app/_account/my/p/$slug/settings"
 import { AdminControls } from "@/components/routes/my/p/$slug/settings/admin-controls"
@@ -16,10 +17,10 @@ import {
 } from "@/components/ui/breadcrumb"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useCurrentUser } from "@/hooks/use-session"
-import type { Page as PageEntity } from "@/lib/pages"
+import { pageDetailQueryOptions } from "@/lib/pages"
 
 interface PageSettingsProps {
-  page: PageEntity
+  slug: string
   search: PageSettingsSearch
   onSearchChange: (
     updater: (previous: PageSettingsSearch) => PageSettingsSearch
@@ -27,12 +28,12 @@ interface PageSettingsProps {
 }
 
 export function PageSettingsScreen({
-  page,
+  slug,
   search,
   onSearchChange,
 }: PageSettingsProps) {
+  const { data: page } = useSuspenseQuery(pageDetailQueryOptions(slug))
   const me = useCurrentUser()
-  const { slug } = page
 
   return (
     <>
@@ -56,23 +57,23 @@ export function PageSettingsScreen({
 
       <Page
         title="Page Settings"
-        description={`${page.name} · /p/${slug}`}
+        description={`${page.name} · /p/${page.slug}`}
         actions={
           <>
             <PageAction
-              icon={EyeIcon}
+              icon={ArrowLeftIcon}
               variant="secondary"
-              to="/my/p/$slug"
-              params={{ slug }}
+              to="/my/u/$handle"
+              params={{ handle: me.handle }}
             >
-              View page
+              Back to Profile
             </PageAction>
             <PageAction
               icon={PaletteIcon}
               to="/my/p/$slug/edit"
-              params={{ slug }}
+              params={{ slug: page.slug }}
             >
-              Edit page
+              Design page
             </PageAction>
           </>
         }

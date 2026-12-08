@@ -7,6 +7,7 @@ be claimed as handles.
 """
 
 import re
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -59,16 +60,14 @@ def base_handle_from_email(email: str) -> str:
     return slug
 
 
-async def generate_unique_handle(email: str, session: AsyncSession) -> str:
-    """Generate a handle unique in `users.handle` from an email address."""
-    from backend.modules.auth.models import User
-
+async def generate_unique_handle(email: str, session: AsyncSession, model: Any) -> str:
+    """Generate a handle unique in `model.handle` from an email address."""
     base = base_handle_from_email(email)
     candidate = base
     suffix = 2
     while True:
         if candidate not in _ALL_RESERVED:
-            result = await session.execute(select(User.sub).where(User.handle == candidate))
+            result = await session.execute(select(model.sub).where(model.handle == candidate))
             if result.first() is None:
                 return candidate
         max_base = 50 - 1 - len(str(suffix))

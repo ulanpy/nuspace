@@ -323,6 +323,7 @@ export function GeneralSettings({ page }: { page: PageEntity }) {
                 <VisibilityPicker
                   value={visibility}
                   onValueChange={saveVisibility}
+                  disabled={updatePage.isPending}
                   idPrefix="page-visibility-label"
                 />
               </ItemActions>

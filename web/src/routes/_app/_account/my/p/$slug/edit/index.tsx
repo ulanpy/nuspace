@@ -32,11 +32,10 @@ export const Route = createFileRoute("/_app/_account/my/p/$slug/edit/")({
 
 function PageEditorRoute() {
   const { slug } = Route.useParams()
-  const { queryClient } = Route.useRouteContext()
 
   return (
     <SignInGate>
-      <PageEditorScreen slug={slug} queryClient={queryClient} />
+      <PageEditorScreen slug={slug} />
     </SignInGate>
   )
 }

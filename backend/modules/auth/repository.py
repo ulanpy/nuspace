@@ -22,7 +22,7 @@ class UserRepository:
                 if key not in ("role", "scope") and value is not None:
                     setattr(user_db, key, value)
         else:
-            handle = await generate_unique_handle(str(user_schema.email), self.db_session)
+            handle = await generate_unique_handle(str(user_schema.email), self.db_session, User)
             user_db = User(**user_schema.model_dump(), handle=handle)
             self.db_session.add(user_db)
             created = True

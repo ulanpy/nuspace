@@ -10,6 +10,7 @@ import { qk } from "@/api/query-keys"
 import { useMediaUpload } from "@/hooks/use-media-upload"
 import { hostOf, serviceByKey } from "@/lib/hosts"
 import { slugSchema } from "@/lib/slug"
+import type { Session } from "@/lib/user"
 import {
   ACCOUNT_RESERVED_WORDS,
   MAX_BIO,
@@ -119,6 +120,14 @@ function useSettleProfile() {
   const queryClient = useQueryClient()
   return (settings: ProfileSettings) => {
     queryClient.setQueryData(qk.profiles.mine(), settings)
+    queryClient.setQueryData<Session | null>(qk.session(), (session) =>
+      session
+        ? {
+            ...session,
+            user: { ...session.user, handle: settings.handle },
+          }
+        : session
+    )
     void queryClient.invalidateQueries({ queryKey: qk.profiles.details() })
     void queryClient.invalidateQueries({ queryKey: qk.profiles.all() })
     void queryClient.invalidateQueries({ queryKey: qk.session() })

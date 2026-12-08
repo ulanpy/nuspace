@@ -581,14 +581,44 @@ export function useLeavePage() {
 }
 
 /** Redeems a shareable admin-access link. Idempotent. */
+export function acceptPageAdminLink(token: string): Promise<AdminLinkAcceptResult> {
+  return unwrap(
+    api.POST("/pages/admin-links/accept", {
+      body: { token },
+    })
+  )
+}
+
 export function useAcceptPageAdminLink() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: (token: string): Promise<AdminLinkAcceptResult> =>
+    mutationFn: acceptPageAdminLink,
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: qk.pages.all() })
+      await queryClient.invalidateQueries({ queryKey: qk.profiles.details() })
+    },
+  })
+}
+
+/** Publishes Puck editor design changes (`page_content` + `content_text`). */
+export function usePublishPage() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({
+      slug,
+      pageContent,
+      contentText,
+    }: {
+      slug: string
+      pageContent: Record<string, unknown>
+      contentText: string
+    }) =>
       unwrap(
-        api.POST("/pages/admin-links/accept", {
-          body: { token },
+        api.PATCH("/pages/{slug}", {
+          params: { path: { slug } },
+          body: { page_content: pageContent, content_text: contentText },
         })
       ),
     onSuccess: async () => {
@@ -620,33 +650,6 @@ export function adminPageActions(
   }
 }
 
-/**
- * Whether the server will accept an edit to this field, for this user.
- *
- * Read `editable_fields` and not a role check — see the equivalent on events.
- *
- * Note the server's editable_fields list also names `page_content` and
- * `owner`. `owner` has no matching field on `PageUpdateRequest` and is changed
- * through a dedicated endpoint, so it is not editable here. The rest (`name`,
- * `description`, `slug`, `visibility`) map directly onto the PATCH body.
- */
-/**
- * Which of the two relationships a page has with the signed-in user.
- *
- * The FK `page.owner`, never `page.owner_user?.sub`. `backend/modules/pages/
- * policy.py:26-28` carries the same rule and the same reason: the relationship
- * is `None` on an ownerless page, and the check runs on every read. The two
- * disagree in the one case that matters — `owner_user` is a `ShortUserResponse
- * | None` that can name someone other than the FK's holder, so reading the
- * nested attribute answers a different question than the one being asked.
- *
- * "Not the owner" is read as `"admin"`, which is only correct for a list the
- * server already filtered to the pages you own or administer — `/pages/mine`,
- * which is where this is called. `ResourcePermissions` has no "I am an admin"
- * flag, and `can_manage_admins` is not one: a site admin gets it too. So this
- * cannot be used to ask "does this viewer administer the page", and pretending
- * otherwise is the `pinnedSelf` inference this replaced.
- */
 export function pageOwnership(page: Page, meSub: string): PageOwnership {
   return page.owner === meSub ? "owner" : "admin"
 }
@@ -685,6 +688,11 @@ export function sortingToSearch<T extends PageSort | PageAdminSort>(
   }
 }
 
+/**
+ * Whether the server will accept an edit to this field, for this user.
+ *
+ * Read `editable_fields` and not a role check — see the equivalent on events.
+ */
 export function canEditField(page: Page, field: string): boolean {
   return page.permissions.editable_fields.includes(field)
 }

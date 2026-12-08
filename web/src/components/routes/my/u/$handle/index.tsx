@@ -254,16 +254,9 @@ export function ProfileScreen({ handle }: { handle: string }) {
               <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
                 {fullName}
               </h1>
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="text-sm text-muted-foreground">
-                  @{profile.handle}
-                </p>
-                {isOwner && mySettings.data ? (
-                  <Badge variant="outline">
-                    {visibilityLabel(mySettings.data.visibility)}
-                  </Badge>
-                ) : null}
-              </div>
+              <p className="text-sm text-muted-foreground">
+                @{profile.handle}
+              </p>
             </div>
           </div>
 
@@ -529,9 +522,9 @@ export function ProfileScreen({ handle }: { handle: string }) {
               items={filteredOwnedPages}
               getKey={(page) => page.id}
               renderItem={(page) => {
-                const isPageOwner =
-                  (session && pageOwnership(page, session.user.sub) === "owner") ||
-                  page.permissions.can_manage_admins
+                const isPageOwner = Boolean(
+                  session && pageOwnership(page, session.user.sub) === "owner"
+                )
                 return (
                   <ExternalPageCard
                     page={page}
@@ -643,7 +636,7 @@ export function ProfileScreen({ handle }: { handle: string }) {
       <EditAvatarDialog
         open={avatarDialogOpen}
         onOpenChange={setAvatarDialogOpen}
-        current={mySettings.data?.picture ?? profile.picture}
+        current={mySettings.data?.picture ?? null}
         initials={initials}
         isPending={avatarActions.isPending}
         onSave={(choice) =>

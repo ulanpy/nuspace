@@ -4,10 +4,10 @@ import { useSuspenseQuery } from "@tanstack/react-query"
 import { PencilIcon, SettingsIcon } from "lucide-react"
 import { toast } from "sonner"
 
-import { apiErrorMessage } from "@/api/errors"
+import type { AdminRedemptionOutcome } from "@/routes/_app/_account/my/p/$slug"
 import { PageRenderer } from "@/components/shared/page-editor/components/page-renderer"
 import { Button } from "@/components/ui/button"
-import { pageDetailQueryOptions, useAcceptPageAdminLink } from "@/lib/pages"
+import { pageDetailQueryOptions } from "@/lib/pages"
 
 const REDEMPTION_MESSAGES = {
   granted: (name: string) => `You're now an admin of ${name}.`,
@@ -17,51 +17,38 @@ const REDEMPTION_MESSAGES = {
 
 export function PageViewScreen({
   slug,
-  adminToken,
+  hasAdminToken,
+  redemption,
 }: {
   slug: string
-  adminToken?: string
+  hasAdminToken: boolean
+  redemption?: AdminRedemptionOutcome
 }) {
   const { data: page } = useSuspenseQuery(pageDetailQueryOptions(slug))
   const navigate = useNavigate()
-  const acceptAdminLink = useAcceptPageAdminLink()
   const { can_edit: canEdit } = page.permissions
 
   useEffect(() => {
-    const token = adminToken
-    if (!token) return
-    acceptAdminLink.mutate(token, {
-      onSuccess: (result) => {
-        toast.success(REDEMPTION_MESSAGES[result.status](page.name))
-        void navigate({
-          to: "/my/p/$slug",
-          params: { slug },
-          search: {},
-          replace: true,
-        })
-      },
-      onError: (error) => {
-        toast.error(
-          apiErrorMessage(error, "This admin link is no longer valid.")
-        )
-        void navigate({
-          to: "/my/p/$slug",
-          params: { slug },
-          search: {},
-          replace: true,
-        })
-      },
+    if (!hasAdminToken) return
+    if (redemption?.kind === "accepted") {
+      toast.success(REDEMPTION_MESSAGES[redemption.status](page.name))
+    } else if (redemption?.kind === "error") {
+      toast.error(redemption.message)
+    }
+    void navigate({
+      to: "/my/p/$slug",
+      params: { slug },
+      search: {},
+      replace: true,
     })
-    // Run once per page load when an admin-invite token is present.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [hasAdminToken, navigate, page.name, redemption, slug])
 
   return (
     <article className="relative min-h-svh bg-background">
       {canEdit ? (
         <div
           aria-label="Page author controls"
-          className="fixed right-4 bottom-4 z-40 flex items-center gap-1 rounded-full border bg-card/95 p-1 shadow-sm backdrop-blur-sm"
+          className="fixed top-4 right-4 z-40 flex items-center gap-1 rounded-full border bg-card/95 p-1 shadow-sm backdrop-blur-sm"
         >
           <Button
             size="sm"

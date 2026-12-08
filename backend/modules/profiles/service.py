@@ -135,6 +135,14 @@ class ProfileService:
             users, total = await self.uow.get_repo(ProfileRepository).list_listed(
                 tiers=tiers_open_to(viewer), keyword=keyword, page=page, size=size
             )
+            users = [
+                user
+                for user in users
+                if visible_to(
+                    viewer,
+                    RecordVisibility(tier=user.profile_visibility, managers={user.sub}),
+                )
+            ]
             custom = [user.profile_picture for user in users if user.profile_picture]
             urls = dict(zip(custom, await self.storage.generate_download_urls(custom)))
             return schemas.ProfileList(
