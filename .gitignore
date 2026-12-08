@@ -67,7 +67,8 @@ frontend/android
 # Promt files
 .github/prompts
 .kiro/
-.agents
+.agents/
+.claude/
 
 # Next.js
 ./frontend/next-env.d.ts
