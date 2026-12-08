@@ -21,8 +21,8 @@ def _config(environment: str, dev_app_url: str = "http://localhost"):
     return SimpleNamespace(service_origin=lambda s: Config.service_origin(fake, s))
 
 
-def test_six_services():
-    assert set(SERVICES) == {"root", "courses", "events", "pages", "my"}
+def test_four_services():
+    assert set(SERVICES) == {"root", "courses", "events", "my"}
 
 
 @pytest.mark.parametrize("service", [s for s in SERVICES if s != "root"])
@@ -39,7 +39,12 @@ def test_apex_hosts():
 def test_dev_uses_localhost_hosts_with_optional_port():
     assert service_origin("root", "dev") == "http://localhost"
     assert service_origin("events", "dev") == "http://events.localhost"
-    assert service_origin("pages", "dev", 8080) == "http://pages.localhost:8080"
+    assert service_origin("my", "dev", 8080) == "http://my.localhost:8080"
+
+
+def test_retired_pages_service_rejected():
+    with pytest.raises(ValueError):
+        service_origin("pages", "production")  # type: ignore[arg-type]
 
 
 def test_unknown_service_rejected():

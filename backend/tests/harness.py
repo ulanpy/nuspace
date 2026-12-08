@@ -34,6 +34,7 @@ from backend.core.configs.config import config
 from backend.modules.auth import mock as mock_keycloak
 from backend.modules.auth.models import User, UserRole, UserScope
 from backend.modules.pages.models import Page, PageAdmin, PageVisibility
+from backend.modules.shared.handle import base_handle_from_email
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 
@@ -260,6 +261,8 @@ async def _signed_in(
             User(
                 sub=persona.sub,
                 email=persona.userinfo["email"],
+                handle=base_handle_from_email(persona.userinfo["email"]),
+                profile_visibility=PageVisibility.internal,
                 name=persona.userinfo["given_name"],
                 surname=persona.userinfo["family_name"],
                 picture=persona.userinfo["picture"],

@@ -41,7 +41,7 @@ def telegram_message(channel: str, message_id: int) -> ExternalLocation:
 
 
 def page(slug: str) -> Location:
-    return Location("pages", f"/{quote(slug)}")
+    return Location("my", f"/p/{quote(slug)}")
 
 
 def event(event_id: int) -> Location:

@@ -4,10 +4,12 @@ from backend.modules.pages.models.page import (
     PageAdminLink,
     PageVisibility,
 )
+from backend.modules.pages.models.page_template import PageTemplate
 
 __all__ = [
     "Page",
     "PageAdmin",
     "PageAdminLink",
+    "PageTemplate",
     "PageVisibility",
 ]

@@ -1,6 +1,17 @@
 from enum import Enum as PyEnum
 
-from sqlalchemy import BigInteger, Boolean, Column, DateTime, ForeignKey, Text, select, true
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    CheckConstraint,
+    Column,
+    DateTime,
+    ForeignKey,
+    Text,
+    select,
+    text,
+    true,
+)
 from sqlalchemy import Enum as SQLEnum
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.hybrid import hybrid_property
@@ -26,6 +37,7 @@ class UserScope(PyEnum):
 
 class User(Base):
     __tablename__ = "users"
+    __table_args__ = (CheckConstraint("validate_handle(handle)", name="chk_users_handle"),)
 
     sub: Mapped[str] = mapped_column(primary_key=True, nullable=False, unique=True)
     email: Mapped[str] = mapped_column(nullable=False, unique=True, index=True)
@@ -53,16 +65,19 @@ class User(Base):
         index=True,
     )
 
-    # The profile page (#434). It has no table of its own, so deleting the
-    # account deletes it. It exists only once `handle` is set.
-    handle: Mapped[str | None] = mapped_column(Text, nullable=True, unique=True, index=True)
+    # Structured Profile (#434, #454). Every account gets an auto-generated
+    # mandatory handle and defaults to `internal` ("Members only").
+    handle: Mapped[str] = mapped_column(Text, nullable=False, unique=True, index=True)
     profile_visibility: Mapped[PageVisibility] = mapped_column(
         SQLEnum(PageVisibility, name="page_visibility"),
         nullable=False,
-        default=PageVisibility.private,
-        server_default=PageVisibility.private.value,
+        default=PageVisibility.internal,
+        server_default=PageVisibility.internal.value,
     )
-    profile_content: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    bio: Mapped[str | None] = mapped_column(Text, nullable=True)
+    links: Mapped[list[dict]] = mapped_column(
+        JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
+    )
     # Bucket object names (#435). No `media` row represents them: its entity_id
     # is a bigint and cannot hold `sub`. A custom picture overrides `picture`.
     profile_picture: Mapped[str | None] = mapped_column(Text, nullable=True)

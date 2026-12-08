@@ -18,6 +18,7 @@ from backend.modules.auth.cookies import (
     unset_app_token_cookie,
     unset_kc_auth_cookies,
 )
+from backend.modules.auth.interfaces import ProfileSearchIndexer
 from backend.modules.auth.keycloak_manager import KeyCloakManager
 from backend.modules.auth.mock import build_mock_creds, get_mock_user_by_sub
 from backend.modules.auth.models import User, UserRole, UserScope
@@ -37,10 +38,12 @@ class AuthService:
         uow: UnitOfWork,
         kc_manager: KeyCloakManager,
         app_token_manager: AppTokenManager,
+        profile_indexer: ProfileSearchIndexer | None = None,
     ):
         self.uow = uow
         self.kc_manager = kc_manager
         self.app_token_manager = app_token_manager
+        self.profile_indexer = profile_indexer
 
     async def ensure_login_state(
         self,
@@ -190,12 +193,17 @@ class AuthService:
         return {**kc_principal, **userinfo}
 
     async def ensure_user_from_kc_principal(self, kc_principal: dict):
+        created = False
         async with self.uow:
             user_repo = self.uow.get_repo(UserRepository)  # Ensure repository is initialized
             user = await user_repo.get_by_sub(kc_principal["sub"])
-            if user:
-                return user
-            return await user_repo.upsert(self.user_schema_from_kc_principal(kc_principal))
+            if user is None:
+                user, created = await user_repo.upsert_with_created(
+                    self.user_schema_from_kc_principal(kc_principal)
+                )
+        if created and self.profile_indexer is not None:
+            await self.profile_indexer.index_user(user)
+        return user
 
     async def ensure_user_from_access_token(self, access_token: str, kc_principal: dict):
         profile = (
@@ -328,7 +336,9 @@ class AuthService:
         user_schema = self.user_schema_from_creds(creds)
         async with self.uow:
             user_repo = self.uow.get_repo(UserRepository)  # Ensure repository is initialized
-            user = await user_repo.upsert(user_schema)
+            user, created = await user_repo.upsert_with_created(user_schema)
+        if created and self.profile_indexer is not None:
+            await self.profile_indexer.index_user(user)
         app_token_str, _claims = await self.app_token_manager.create_app_token(user.sub, self.uow)
 
         redirect_response = RedirectResponse(url=redirect_url, status_code=303)
@@ -393,6 +403,7 @@ class AuthService:
 
         user_data_for_response = {
             **kc_principal,
+            "handle": user.handle,
             "role": app_principal.get("role"),
             "department_id": user.department_id,
         }

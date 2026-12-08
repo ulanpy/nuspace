@@ -2,6 +2,7 @@ from collections.abc import Callable, Coroutine
 from typing import Annotated, Any
 
 from fastapi import Cookie, Depends, HTTPException, Request, Response, status
+from httpx import AsyncClient
 from jose import JWTError, jwt
 from jwt import ExpiredSignatureError as PyJWTExpiredSignatureError
 from redis.asyncio import Redis
@@ -11,10 +12,26 @@ from backend.core.configs.config import config
 from backend.core.database.uow import UnitOfWork
 from backend.modules.auth.app_token import AppTokenManager
 from backend.modules.auth.cookies import set_app_token_cookie, set_kc_auth_cookies
+from backend.modules.auth.interfaces import ProfileSearchIndexer
 from backend.modules.auth.keycloak_manager import KeyCloakManager
 from backend.modules.auth.mock import get_mock_user_by_sub
-from backend.modules.auth.models import UserRole, UserScope
+from backend.modules.auth.models import User, UserRole, UserScope
 from backend.modules.auth.service import AuthService
+
+
+class _MeilisearchProfileIndexer:
+    def __init__(self, client: AsyncClient) -> None:
+        self._client = client
+
+    async def index_user(self, user: User) -> None:
+        from backend.modules.profiles.search_indexes import PROFILES_INDEX
+
+        await PROFILES_INDEX.upsert(self._client, user)
+
+
+def _profile_indexer(request: Request) -> ProfileSearchIndexer | None:
+    client = getattr(request.app.state, "meilisearch_client", None)
+    return _MeilisearchProfileIndexer(client) if client is not None else None
 
 
 def set_request_access_actor(
@@ -64,6 +81,7 @@ async def get_redis(request: Request) -> Redis:
 
 
 async def get_auth_service(
+    request: Request,
     uow: UnitOfWork = Depends(get_uow),
     kc_manager: KeyCloakManager = Depends(get_keycloak_manager),
     app_token_manager: AppTokenManager = Depends(get_app_token_manager),
@@ -72,6 +90,7 @@ async def get_auth_service(
         uow=uow,
         kc_manager=kc_manager,
         app_token_manager=app_token_manager,
+        profile_indexer=_profile_indexer(request),
     )
 
 
@@ -175,7 +194,12 @@ async def get_creds_or_401(
             # database. Allocate a UoW only for the rare refresh/issuance path
             # that actually needs a transaction.
             uow = UnitOfWork(session_factory=request.app.state.db_manager.get_session_maker())
-            auth_service = AuthService(uow, kc_manager, app_token_manager)
+            auth_service = AuthService(
+                uow,
+                kc_manager,
+                app_token_manager,
+                profile_indexer=_profile_indexer(request),
+            )
             await auth_service.ensure_user_from_access_token(access_token, kc_principal)
             new_app_token_str, new_app_claims = await app_token_manager.create_app_token(
                 kc_principal["sub"], uow

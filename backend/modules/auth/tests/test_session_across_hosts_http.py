@@ -89,7 +89,7 @@ async def test_signing_in_on_one_host_signs_you_in_on_another(
 ) -> None:
     await _sign_in(guest.client, "https://events.nuspace.kz/api/login")
 
-    response = await guest.client.get("https://pages.nuspace.kz/api/me")
+    response = await guest.client.get("https://my.nuspace.kz/api/me")
 
     assert response.status_code == 200
 
@@ -158,9 +158,9 @@ async def test_sign_out_deletes_every_cookie_from_the_parent_domain(member: View
 @pytest.mark.asyncio
 async def test_after_sign_out_no_host_is_signed_in(guest: Viewer, redis: FakeRedis) -> None:
     await _sign_in(guest.client, "https://events.nuspace.kz/api/login")
-    assert (await guest.client.get("https://pages.nuspace.kz/api/me")).status_code == 200
+    assert (await guest.client.get("https://my.nuspace.kz/api/me")).status_code == 200
 
     await guest.client.get("https://courses.nuspace.kz/api/logout")
 
-    for host in ("nuspace.kz", "events.nuspace.kz", "pages.nuspace.kz"):
+    for host in ("nuspace.kz", "events.nuspace.kz", "my.nuspace.kz"):
         assert (await guest.client.get(f"https://{host}/api/me")).status_code == 401
