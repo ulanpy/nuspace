@@ -1,12 +1,14 @@
 import { Link } from "@tanstack/react-router"
 import { useQuery } from "@tanstack/react-query"
-import { ArrowLeftIcon, ExternalLinkIcon } from "lucide-react"
-import { useEffect, useRef, useState } from "react"
+import { ArrowLeftIcon, ChevronDownIcon, ExternalLinkIcon } from "lucide-react"
+import { useState } from "react"
 
 import { api, unwrap } from "@/api/client"
 import { qk } from "@/api/query-keys"
-import { Card, CardContent, CardHeader } from "@/components/ui/card"
+import { GradeReportCard } from "@/components/routes/courses/components/grade-report-card"
+import { EmptyState } from "@/components/shared/query/boundary"
 import { Button, buttonVariants } from "@/components/ui/button"
+import { Card } from "@/components/ui/card"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,15 +16,12 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { EmptyState } from "@/components/shared/query/boundary"
-import { GradeReportCard } from "@/components/routes/courses/components/grade-report-card"
+import { Skeleton } from "@/components/ui/skeleton"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+
+import { CourseOverview } from "./course-overview"
 import { GradeReportGrid } from "./grade-report-grid"
 
-const languages: Record<string, string> = {
-  en: "English",
-  kk: "Қазақша",
-  ru: "Русский",
-}
 const ALL = "__all__"
 
 function Filter({
@@ -42,6 +41,7 @@ function Filter({
         render={
           <Button variant="outline" size="sm" aria-label={label}>
             {value || label}
+            <ChevronDownIcon data-icon="inline-end" aria-hidden />
           </Button>
         }
       />
@@ -70,12 +70,14 @@ const reportFilters = [
 
 export function CourseInfoScreen({
   code,
+  keyword,
   term = "",
   faculty = "",
   section = "",
   syllabusSection,
 }: {
   code: string
+  keyword?: string
   term?: string
   faculty?: string
   section?: string
@@ -86,22 +88,10 @@ export function CourseInfoScreen({
     queryFn: () =>
       unwrap(api.GET("/course-info", { params: { query: { code } } })),
   })
-  const [language, setLanguage] = useState("en")
   const [filters, setFilters] = useState({ term, faculty, section })
   const course = query.data
-  const matchedSection = useRef<HTMLDetailsElement>(null)
-  const statistics = useRef<HTMLElement>(null)
-  useEffect(() => {
-    if (!course) return
-    if (syllabusSection)
-      matchedSection.current?.scrollIntoView({ block: "start" })
-    else if (term || faculty || section)
-      statistics.current?.scrollIntoView({ block: "start" })
-  }, [course, syllabusSection, term, faculty, section])
-  const descriptions = course?.syllabus?.descriptions ?? {}
-  const descriptionLanguage = descriptions[language]
-    ? language
-    : Object.keys(descriptions)[0]
+  const initialTab =
+    !syllabusSection && (term || faculty || section) ? "grades" : "overview"
   const reports = course?.grade_reports ?? []
   const visible = reports.filter((report) =>
     reportFilters.every(
@@ -110,163 +100,126 @@ export function CourseInfoScreen({
   )
 
   return (
-    <div className="space-y-4">
+    <div className="mx-auto max-w-6xl space-y-3">
       <Button
         variant="ghost"
         size="sm"
         nativeButton={false}
-        render={<Link to="/courses/stats" search={{ keyword: code }} />}
+        render={<Link to="/courses/stats" search={{ keyword }} />}
       >
         <ArrowLeftIcon data-icon="inline-start" aria-hidden />
-        Statistics
+        Back to Course Catalog
       </Button>
       {query.isPending ? (
-        <output className="text-sm text-muted-foreground">
-          Loading course info…
-        </output>
+        <Card
+          aria-busy
+          aria-label="Loading course information"
+          className="gap-0 p-0"
+        >
+          <div className="space-y-3 p-5 sm:p-6">
+            <Skeleton className="h-3 w-24 motion-reduce:animate-none" />
+            <Skeleton className="h-7 w-2/5 motion-reduce:animate-none" />
+            <Skeleton className="h-4 w-4/5 motion-reduce:animate-none" />
+          </div>
+        </Card>
       ) : query.isError ? (
         <EmptyState
           title="Course info unavailable"
           action={<Button onClick={() => void query.refetch()}>Retry</Button>}
         />
       ) : course ? (
-        <>
-          <Card>
-            <CardHeader>
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  {course.code !== course.title && (
-                    <p className="text-sm font-medium text-muted-foreground">
-                      {course.code}
-                    </p>
-                  )}
-                  <h1 className="text-2xl font-semibold">{course.title}</h1>
-                  {course.aliases.length > 0 && (
-                    <p className="text-sm text-muted-foreground">
-                      {course.aliases.join(" · ")}
-                    </p>
+        <article aria-labelledby="course-title">
+          <Card className="gap-0 p-0">
+            <header className="flex flex-wrap items-start justify-between gap-3 px-5 pt-5 pb-4 sm:px-6 sm:pt-6">
+              <div className="min-w-0 space-y-1.5">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+                  <span className="font-medium">{course.code}</span>
+                  {Number.isFinite(course.credits) && (
+                    <span>· {course.credits} ECTS</span>
                   )}
                 </div>
-                {course.source_url && (
-                  <a
-                    className={buttonVariants({
-                      variant: "outline",
-                      size: "sm",
-                    })}
-                    href={course.source_url}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    Original syllabus
-                    <ExternalLinkIcon data-icon="inline-end" aria-hidden />
-                  </a>
-                )}
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {descriptionLanguage ? (
-                <>
-                  {Object.keys(descriptions).length > 1 && (
-                    <div
-                      className="flex flex-wrap gap-1.5"
-                      aria-label="Description language"
-                    >
-                      {Object.keys(descriptions).map((locale) => (
-                        <Button
-                          key={locale}
-                          size="sm"
-                          variant={
-                            locale === descriptionLanguage
-                              ? "secondary"
-                              : "ghost"
-                          }
-                          aria-pressed={locale === descriptionLanguage}
-                          onClick={() => setLanguage(locale)}
-                        >
-                          {languages[locale] ?? locale}
-                        </Button>
-                      ))}
-                    </div>
-                  )}
-                  <p className="max-w-prose text-sm/relaxed">
-                    {descriptions[descriptionLanguage]}
-                  </p>
-                </>
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  No syllabus on file.
-                </p>
-              )}
-              {course.syllabus?.sections?.map((section, index) => (
-                <details
-                  key={index}
-                  ref={
-                    section.title === syllabusSection
-                      ? matchedSection
-                      : undefined
-                  }
-                  open={section.title === syllabusSection || undefined}
-                  className="scroll-mt-24 border-t pt-3 text-sm"
+                <h2
+                  id="course-title"
+                  className="text-2xl font-semibold text-wrap wrap-break-word sm:text-3xl"
                 >
-                  <summary className="cursor-pointer font-medium">
-                    {section.title}
-                  </summary>
-                  <ul className="mt-2 space-y-1.5 text-muted-foreground">
-                    {section.entries.map((entry, entryIndex) => (
-                      <li key={entryIndex}>{entry}</li>
-                    ))}
-                  </ul>
-                </details>
-              ))}
-            </CardContent>
-          </Card>
-          <section ref={statistics} className="scroll-mt-24 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-lg font-semibold">Grade statistics</h2>
-              <div className="flex flex-wrap gap-2">
-                {reportFilters.map(({ key, label }) => {
-                  const options = [
-                    ...new Set(
-                      reports.flatMap((report) =>
-                        report[key] ? [report[key]] : []
-                      )
-                    ),
-                  ].sort()
-                  return options.length > 1 || filters[key] ? (
-                    <Filter
-                      key={key}
-                      label={label}
-                      value={filters[key]}
-                      options={options}
-                      onChange={(value) =>
-                        setFilters((current) => ({ ...current, [key]: value }))
-                      }
-                    />
-                  ) : null
-                })}
+                  {course.title}
+                </h2>
               </div>
-            </div>
-            {visible.length > 0 ? (
-              <GradeReportGrid
-                cards={visible.map((report) => (
-                  <GradeReportCard
-                    key={report.id}
-                    report={report}
-                    jointCourseCodes={report.joint_course_codes}
+              {course.source_url && (
+                <a
+                  className={buttonVariants({ variant: "outline", size: "sm" })}
+                  href={course.source_url}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Original syllabus
+                  <ExternalLinkIcon data-icon="inline-end" aria-hidden />
+                </a>
+              )}
+            </header>
+
+            <Tabs defaultValue={initialTab} className="gap-0">
+              <div className="border-b px-5 sm:px-6">
+                <TabsList variant="line" aria-label="Course details">
+                  <TabsTrigger value="overview">Overview</TabsTrigger>
+                  <TabsTrigger value="grades">Grade statistics</TabsTrigger>
+                </TabsList>
+              </div>
+
+              <TabsContent value="overview" className="p-5 sm:p-6">
+                <CourseOverview
+                  syllabus={course.syllabus}
+                  syllabusSection={syllabusSection}
+                />
+              </TabsContent>
+
+              <TabsContent value="grades" className="space-y-4 p-5 sm:p-6">
+                <div className="flex flex-wrap gap-2">
+                  {reportFilters.map(({ key, label }) => {
+                    const options = [
+                      ...new Set(
+                        reports.flatMap((report) =>
+                          report[key] ? [report[key]] : []
+                        )
+                      ),
+                    ].sort()
+                    return options.length > 1 || filters[key] ? (
+                      <Filter
+                        key={key}
+                        label={label}
+                        value={filters[key]}
+                        options={options}
+                        onChange={(value) =>
+                          setFilters((current) => ({
+                            ...current,
+                            [key]: value,
+                          }))
+                        }
+                      />
+                    ) : null
+                  })}
+                </div>
+                {visible.length > 0 ? (
+                  <GradeReportGrid
+                    cards={visible.map((report) => (
+                      <GradeReportCard
+                        key={report.id}
+                        report={report}
+                        jointCourseCodes={report.joint_course_codes}
+                      />
+                    ))}
                   />
-                ))}
-              />
-            ) : (
-              <EmptyState
-                title={
-                  reports.length
-                    ? "No matching grade reports"
-                    : "No grade reports yet"
-                }
-              />
-            )}
-          </section>
-        </>
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    {reports.length
+                      ? "No statistics match these filters."
+                      : "No grade statistics available."}
+                  </p>
+                )}
+              </TabsContent>
+            </Tabs>
+          </Card>
+        </article>
       ) : null}
     </div>
   )

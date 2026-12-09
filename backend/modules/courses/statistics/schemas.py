@@ -50,10 +50,29 @@ class CourseInfoGradeReportSchema(BaseGradeReportSchema):
     joint_course_codes: list[str]
 
 
+class CourseInfoSummary(BaseModel):
+    id: int
+    code: str
+    title: str
+    description: str | None
+    credits: float | None
+    prerequisites: str | None
+
+
+class ListCourseInfoResponse(BaseModel):
+    items: list[CourseInfoSummary]
+    total: int
+    page: int
+    size: int
+    total_pages: int
+    has_next: bool
+
+
 class CourseInfoResponse(BaseModel):
     code: str
     title: str
     aliases: list[str]
+    credits: float | None
     syllabus: Syllabus | None
     source_url: str | None
     grade_reports: list[CourseInfoGradeReportSchema]

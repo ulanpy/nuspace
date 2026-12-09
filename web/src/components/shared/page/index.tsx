@@ -19,6 +19,7 @@ interface PageProps {
   width?: "wide" | "prose"
   /** For the centred header on the public pages; nothing else needs it. */
   headerClassName?: string
+  headerGap?: "compact" | "default"
   className?: string
   children: ReactNode
 }
@@ -38,7 +39,7 @@ interface PageProps {
  * box that centring is a no-op; it only moves the reading column off the left
  * edge of a very wide screen.
  *
- * The gap below the header lives here too, so it is the same on every screen.
+ * The gap below the header lives here too.
  *
  * A page never sets padding: the site shell (`layouts/site`) owns that, which
  * is why a page cannot accidentally end up padded twice.
@@ -51,6 +52,7 @@ export function Page({
   media,
   width = "wide",
   headerClassName,
+  headerGap = "default",
   className,
   children,
 }: PageProps) {
@@ -70,7 +72,13 @@ export function Page({
           className={cn(headerClassName, column)}
         />
       )}
-      <div className={cn("space-y-6", hasHeader && "mt-6", column)}>
+      <div
+        className={cn(
+          "space-y-6",
+          hasHeader && (headerGap === "compact" ? "mt-2" : "mt-6"),
+          column
+        )}
+      >
         {children}
       </div>
     </div>

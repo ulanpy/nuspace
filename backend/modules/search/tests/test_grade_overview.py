@@ -122,7 +122,12 @@ async def test_natural_grade_comparison_gets_grade_tool_evidence(app, db, member
 
     class GradeModel:
         async def turn(self, history, *, allow_search):
-            single = "статистика по MATH 251" in history[0].parts[0].text
+            question = history[0].parts[0].text.splitlines()[0]
+            single = "статистика по MATH 251" in question
+            latest = "последний раз" in question
+            args = {"codes": ["MATH 251"] if single else codes}
+            if latest:
+                args["term_mode"] = "latest_per_course"
             if len(history) == 1:
                 assert allow_search
                 return ModelReply(
@@ -132,13 +137,14 @@ async def test_natural_grade_comparison_gets_grade_tool_evidence(app, db, member
                             types.Part(
                                 function_call=types.FunctionCall(
                                     name=GRADE_STATS_TOOL_NAME,
-                                    args={"codes": ["MATH 251"] if single else codes},
+                                    args=args,
                                 )
                             )
                         ],
                     )
                 )
             evidence = history[-1].parts[0].function_response.response
+            assert evidence["data_scope"] == "historical_grade_reports_only"
             if single:
                 (math,) = evidence["courses"]
                 assert math["term"] == "SP2026"
@@ -146,13 +152,23 @@ async def test_natural_grade_comparison_gets_grade_tool_evidence(app, db, member
                 return ModelReply(
                     '{"answer":"Средний GPA — 2.58.","sources":[' + str(math["source"]) + "]}"
                 )
-            assert evidence["shared_term"] == "FA2025"
             engineering, math = evidence["courses"]
+            assert engineering["latest_grade_report_term"] == "FA2025"
+            assert math["latest_grade_report_term"] == "SP2026"
+            numbers = [engineering["source"], math["source"]]
+            if latest:
+                assert evidence["shared_term"] is None
+                assert [engineering["term"], math["term"]] == ["FA2025", "SP2026"]
+                return ModelReply(
+                    '{"answer":"Последнее проведение не подтверждено. '
+                    'Доступные отчёты различаются.",'
+                    f'"sources":[{numbers[0]}, {numbers[1]}]}}'
+                )
+            assert evidence["shared_term"] == "FA2025"
             assert engineering["letter_grades"]["a_or_b"] == 70
             assert engineering["letter_grades"]["total"] == 74
             assert math["letter_grades"]["a_or_b"] == 203
             assert math["letter_grades"]["total"] == 271
-            numbers = [engineering["source"], math["source"]]
             return ModelReply(
                 '{"answer":"Compare both past grade distributions.","sources":'
                 f"[{numbers[0]}, {numbers[1]}]" + "}"
@@ -175,3 +191,15 @@ async def test_natural_grade_comparison_gets_grade_tool_evidence(app, db, member
     assert direct.status_code == 200, direct.text
     assert direct.json()["answer"] == "Средний GPA — 2.58."
     assert "term=SP2026" in direct.json()["sources"][0]["url"]
+
+    latest = await member.client.get(
+        "/api/search/overview", params={"q": "дискретка последний раз когда преподавалась"}
+    )
+    assert latest.status_code == 200, latest.text
+    assert "Последнее проведение не подтверждено" in latest.json()["answer"]
+    assert [
+        parse_qs(urlsplit(source["url"]).query)["term"] for source in latest.json()["sources"]
+    ] == [
+        ["FA2025"],
+        ["SP2026"],
+    ]

@@ -200,30 +200,15 @@ export function GradeReportCard({
   const withdrew = report.pct_W_AW
 
   return (
-    <Card className="h-full gap-2 pb-1.5 transition-shadow duration-300 hover:shadow-lg">
+    <Card size="sm" className="h-full gap-2">
       <CardHeader>
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h3
-              className={cn(
-                "text-lg font-bold",
-                !jointCourseCodes?.length && "truncate"
-              )}
-            >
-              {jointCourseCodes?.length
-                ? jointCourseCodes.join(" / ")
-                : report.course_code}
-            </h3>
-            {!!jointCourseCodes?.length && (
-              <Badge variant="outline" className="shrink-0 text-[11px]">
-                Joint section
-              </Badge>
-            )}
-            {report.section && (
-              <Badge variant="outline" className="shrink-0 text-[11px]">
-                {report.section}
-              </Badge>
-            )}
+            <h4 className="font-semibold">
+              {report.section
+                ? `Section ${report.section}`
+                : "Section statistics"}
+            </h4>
             {report.term && (
               <Badge variant="secondary" className="shrink-0 text-[11px]">
                 {report.term}
@@ -239,9 +224,9 @@ export function GradeReportCard({
               {level}
             </Badge>
           </div>
-          {report.course_title && (
-            <p className="mt-0.5 line-clamp-1 text-sm font-medium">
-              {report.course_title}
+          {!!jointCourseCodes?.length && (
+            <p className="mt-1 text-xs text-muted-foreground">
+              Joint section · {jointCourseCodes.join(" / ")}
             </p>
           )}
           <p className="mt-1.5 text-sm text-muted-foreground">

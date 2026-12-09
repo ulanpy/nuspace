@@ -46,7 +46,9 @@ OVERVIEW_TOOLS = types.Tool(
             description=(
                 "Read historical course grades by exact course code. Use this for grade "
                 "likelihood, difficulty, average GPA, and A–F comparisons. Pass all course "
-                "codes together to compare them over the latest shared available term."
+                "codes together to compare them over the latest shared reporting term. "
+                "For each course's latest available grade reports, use latest_per_course. "
+                "This tool cannot establish when a course was last offered."
             ),
             parameters_json_schema=GradeStatsQuery.model_json_schema(),
         ),
@@ -158,6 +160,7 @@ class OverviewSearchAgent:
                                     ],
                                     "missing_codes": grades.missing_codes,
                                     "shared_term": grades.shared_term,
+                                    "data_scope": "historical_grade_reports_only",
                                 }
                         except ValidationError:
                             pass

@@ -49,32 +49,36 @@ export function searchResultsQueryOptions({
 }
 
 /**
- * The AI Overview for a signed-in viewer. A failure is not an error state: the
- * block just does not appear, so the query swallows it into `null`. Never ask
- * for a guest (the endpoint is 401 for one).
+ * All result tabs share one Overview for the search text and viewer. The All
+ * tab's evidence token can save the server a lookup without changing the answer
+ * cache key. A failure resolves to null so the block can stay hidden.
  */
 export function overviewQueryOptions({
   q,
-  kind,
-  seed,
+  viewerSub,
+  seed: overviewSeed,
 }: {
   q: string
-  kind?: SearchKind
+  viewerSub: string | undefined
   seed?: string
 }) {
   return queryOptions({
-    queryKey: qk.search.overview({ q, kind, seed }),
-    queryFn: async (): Promise<SearchOverview | null> => {
+    queryKey: qk.search.overview(q, viewerSub),
+    enabled: viewerSub !== undefined,
+    meta: { overviewSeed },
+    queryFn: async ({ meta }): Promise<SearchOverview | null> => {
       try {
+        const seed =
+          typeof meta?.overviewSeed === "string" ? meta.overviewSeed : undefined
         const overview = await unwrap(
-          api.GET("/search/overview", { params: { query: { q, kind, seed } } })
+          api.GET("/search/overview", { params: { query: { q, seed } } })
         )
         return overview.answer ? overview : null
       } catch {
         return null
       }
     },
-    staleTime: 60_000,
+    staleTime: Infinity,
     retry: false,
   })
 }

@@ -3,15 +3,31 @@ from typing import Annotated, List
 from backend.common.dependencies import get_uow
 from backend.core.database.uow import UnitOfWork
 from backend.modules.auth.dependencies import get_creds_or_guest
-from backend.modules.courses.course_info.catalog import normalize_code
+from backend.modules.courses.course_info.catalog import Syllabus, normalize_code
 from backend.modules.courses.models import CourseInfo, CourseInfoCode, GradeReport
 from backend.modules.courses.statistics import schemas
 from backend.modules.courses.statistics.course_reports import course_grade_reports
-from backend.modules.courses.statistics.service import list_grade_reports
+from backend.modules.courses.statistics.service import (
+    course_catalog_metadata,
+    list_course_info,
+    list_grade_reports,
+)
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import select
 
 router = APIRouter(tags=["Course Statistics"])
+
+
+@router.get("/course-info/catalog", response_model=schemas.ListCourseInfoResponse)
+async def get_course_info_catalog(
+    _user: Annotated[tuple[dict, dict], Depends(get_creds_or_guest)],
+    keyword: Annotated[str | None, Query(max_length=256)] = None,
+    page: Annotated[int, Query(ge=1)] = 1,
+    size: Annotated[int, Query(ge=1, le=100)] = 20,
+    uow: UnitOfWork = Depends(get_uow),
+) -> schemas.ListCourseInfoResponse:
+    """Browse canonical course identities by title, code, or verified alias."""
+    return await list_course_info(uow=uow, page=page, size=size, keyword=keyword)
 
 
 @router.get("/course-info", response_model=schemas.CourseInfoResponse)
@@ -29,12 +45,15 @@ async def get_course_info(
         )
         if course is None:
             raise HTTPException(status_code=404, detail="Course not found")
+        syllabus = Syllabus.model_validate(course.syllabus) if course.syllabus else None
+        credits, _ = course_catalog_metadata(syllabus.sections if syllabus else [])
         reports = await course_grade_reports(session, course.id, include_joint_courses=True)
         return schemas.CourseInfoResponse(
             code=course.code,
             title=course.title,
             aliases=course.aliases,
-            syllabus=course.syllabus,
+            credits=credits,
+            syllabus=syllabus,
             source_url=course.source_url,
             grade_reports=[
                 schemas.CourseInfoGradeReportSchema.model_validate(row) for row in reports

@@ -1,16 +1,16 @@
 import {
   BookOpenIcon,
   CalendarDaysIcon,
-  ChartNoAxesColumnIcon,
   GraduationCapIcon,
+  LibraryIcon,
 } from "lucide-react"
 
 export const COURSES_SECTIONS = [
   { to: "/courses", label: "My Courses", icon: BookOpenIcon, exact: true },
   {
     to: "/courses/stats",
-    label: "Statistics",
-    icon: ChartNoAxesColumnIcon,
+    label: "Course Catalog",
+    icon: LibraryIcon,
     exact: false,
   },
   {

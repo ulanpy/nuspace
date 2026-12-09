@@ -101,10 +101,9 @@ export const qk = {
       ["courses", "degree-requirements", year, name, type] as const,
     semesters: () => ["courses", "semesters"] as const,
     syncTerms: () => ["courses", "sync-terms"] as const,
-    gradeTerms: () => ["courses", "grade-terms"] as const,
     info: (code: string) => ["courses", "info", code] as const,
-    grades: (filters: Record<string, unknown>) =>
-      ["courses", "grades", filters] as const,
+    infoCatalog: (filters: { keyword?: string }) =>
+      ["courses", "info-catalog", filters] as const,
     degreeAudit: () => ["courses", "degree-audit"] as const,
     /**
      * One key per plan. A student can keep several schedule variants, and
@@ -123,8 +122,7 @@ export const qk = {
     /** `q` and `kind` are the whole request; the offset is the page param. */
     results: (filters: Record<string, unknown>) =>
       ["search", "results", filters] as const,
-    /** The Overview is tied to the page of evidence shown to a signed-in viewer. */
-    overview: (filters: Record<string, unknown>) =>
-      ["search", "overview", filters] as const,
+    overview: (q: string, viewerSub: string | undefined) =>
+      ["search", "overview", q, viewerSub] as const,
   },
 } as const

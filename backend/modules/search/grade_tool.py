@@ -2,7 +2,7 @@
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
 
 from pydantic import BaseModel, Field, StringConstraints
@@ -34,6 +34,13 @@ class GradeStatsQuery(BaseModel, str_strip_whitespace=True, extra="forbid"):
         default=None,
         pattern=r"^(FA|SP|SU)20[0-9]{2}$",
         description="Optional semester such as FA2025. Omit for the latest common term.",
+    )
+    term_mode: Literal["latest_common", "latest_per_course"] = Field(
+        default="latest_common",
+        description=(
+            "Compare grades in the latest common reporting term, or use each course's latest "
+            "available grade report independently. An explicit term overrides this mode."
+        ),
     )
     faculty: str | None = Field(
         default=None, min_length=2, max_length=128, description="Instructor name or unique surname."
@@ -117,7 +124,7 @@ async def load_grade_stats(
         shared = set.intersection(*(set(course_terms) for course_terms in terms.values()))
         if request.term:
             shared_term = request.term if request.term in shared else None
-        else:
+        elif request.term_mode == "latest_common":
             shared_term = next(
                 (term for term in next(iter(terms.values())) if term in shared), None
             )
@@ -145,6 +152,7 @@ async def load_grade_stats(
         data: dict[str, Any] = {
             "course_code": course.code,
             "term": term,
+            "latest_grade_report_term": next(iter(terms[course_id]), None),
             "usable_sections": len(rows),
             "excluded_conflicting_sections": excluded,
         }

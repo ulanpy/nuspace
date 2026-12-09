@@ -172,6 +172,7 @@ function NothingFound({ q, kind }: { q: string; kind?: SearchKind }) {
 export function Results({ q, kind }: { q: string; kind?: SearchKind }) {
   const query = useInfiniteQuery(searchResultsQueryOptions({ q, kind }))
   const first = query.data?.pages[0]
+  const overviewSeed = kind ? undefined : (first?.overview_seed ?? undefined)
   const results = useMemo(
     () => dedupeResults(query.data?.pages.map((page) => page.results) ?? []),
     [query.data]
@@ -198,8 +199,7 @@ export function Results({ q, kind }: { q: string; kind?: SearchKind }) {
     body = destination ? null : (
       <Overview
         q={q}
-        kind={kind}
-        seed={first?.overview_seed ?? undefined}
+        seed={overviewSeed}
         results={results}
         fallback={<NothingFound q={q} kind={kind} />}
       />
@@ -207,12 +207,7 @@ export function Results({ q, kind }: { q: string; kind?: SearchKind }) {
   } else {
     body = (
       <>
-        <Overview
-          q={q}
-          kind={kind}
-          seed={first?.overview_seed ?? undefined}
-          results={results}
-        />
+        <Overview q={q} seed={overviewSeed} results={results} />
         <ol>
           {results.map((source) => (
             <li
