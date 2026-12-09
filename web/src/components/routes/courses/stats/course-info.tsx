@@ -23,6 +23,8 @@ import { CourseOverview } from "./course-overview"
 import { GradeReportGrid } from "./grade-report-grid"
 
 const ALL = "__all__"
+const courseTabClass =
+  "text-foreground/80 after:bg-primary dark:text-foreground/80"
 
 function Filter({
   label,
@@ -161,8 +163,12 @@ export function CourseInfoScreen({
             <Tabs defaultValue={initialTab} className="gap-0">
               <div className="border-b px-5 sm:px-6">
                 <TabsList variant="line" aria-label="Course details">
-                  <TabsTrigger value="overview">Overview</TabsTrigger>
-                  <TabsTrigger value="grades">Grade statistics</TabsTrigger>
+                  <TabsTrigger value="overview" className={courseTabClass}>
+                    Overview
+                  </TabsTrigger>
+                  <TabsTrigger value="grades" className={courseTabClass}>
+                    Grade statistics
+                  </TabsTrigger>
                 </TabsList>
               </div>
 

@@ -35,9 +35,11 @@ export function CourseOverview({
     ({ title, entries }) => title === WEIGHTING && entries.length
   )
   const weights = assessment ? assessmentWeights(assessment.entries) : null
-  const hasAssessment = assessment?.entries.some((entry) =>
-    /\d\s*%/.test(entry.replace(/Total weighting\s+[\d.,]+\s*%/gi, ""))
-  )
+  const hasAssessment =
+    weights !== null ||
+    assessment?.entries.some((entry) =>
+      /\d\s*%/.test(entry.replace(/Total weighting\s+[\d.,]+\s*%/gi, ""))
+    )
   const sideBySide = hasAssessment && topics.length > 0
 
   useEffect(() => {
@@ -50,13 +52,13 @@ export function CourseOverview({
       {description ? (
         <p
           lang="en"
-          className="max-w-3xl text-sm/relaxed whitespace-pre-line text-muted-foreground"
+          className="max-w-[75ch] text-sm/relaxed whitespace-pre-line text-foreground"
         >
           {description}
         </p>
       ) : (
         <p className="text-sm text-muted-foreground">
-          English description unavailable.
+          No course description available.
         </p>
       )}
 
@@ -96,14 +98,14 @@ export function CourseOverview({
               </h3>
               {weights ? (
                 <dl className="divide-y rounded-lg border">
-                  {weights.map(({ label, percentage }, index) => (
+                  {weights.map(({ label, weight }, index) => (
                     <div
                       key={index}
                       className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3 px-3 py-1.5"
                     >
                       <dt className="wrap-break-word">{label}</dt>
                       <dd className="text-right font-medium tabular-nums">
-                        {percentage}%
+                        {weight}
                       </dd>
                     </div>
                   ))}
@@ -131,11 +133,11 @@ export function CourseOverview({
                 Course outline
               </h3>
               {topics.length === 1 ? (
-                <p className="text-sm/relaxed wrap-break-word whitespace-pre-line text-muted-foreground">
+                <p className="text-sm/relaxed wrap-break-word whitespace-pre-line text-foreground">
                   {topics[0]}
                 </p>
               ) : (
-                <ol className="list-decimal space-y-1 pl-5 text-sm/normal wrap-break-word text-muted-foreground">
+                <ol className="list-decimal space-y-1 pl-5 text-sm/normal wrap-break-word text-foreground">
                   {topics.map((topic, index) => (
                     <li key={index}>{topic}</li>
                   ))}

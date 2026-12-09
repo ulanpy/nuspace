@@ -109,6 +109,11 @@ interface Weighted {
   items: readonly ScoredItem[]
 }
 
+function gradedCourseCredits({ course, items }: Weighted): number {
+  const credits = course.credits ?? 0
+  return credits > 0 && items.some(isGraded) ? credits : 0
+}
+
 /**
  * Credit-weighted mean of per-course GPAs.
  *
@@ -125,10 +130,8 @@ function weightedGpa(
   let credits = 0
 
   for (const registered of courses) {
-    if (gradedOnly(registered.items).length === 0) continue
-
-    const courseCredits = registered.course.credits ?? 0
-    if (courseCredits <= 0) continue
+    const courseCredits = gradedCourseCredits(registered)
+    if (!courseCredits) continue
 
     points += scoreToGpa(toScore(registered.items)) * courseCredits
     credits += courseCredits
@@ -184,11 +187,11 @@ interface Excludable extends Weighted {
 
 export interface GpaSummary {
   /** Where the semester stands if nothing else were submitted. */
-  current: number
+  current: number | null
   /** Where it lands if current performance holds. */
-  projected: number
+  projected: number | null
   /** The best still reachable. */
-  ceiling: number
+  ceiling: number | null
   /** Courses actually left out, so a stale id does not inflate the count. */
   excludedCount: number
 }
@@ -197,18 +200,18 @@ export interface GpaSummary {
  * The dashboard's GPA summary with some courses left out.
  *
  * Exclusion is a what-if: the caller holds the ids for the session and nothing
- * here is stored. With every course excluded the figures are 0, as for an
- * empty term, never NaN.
+ * here is stored. Without a graded course carrying credit, the figures are null.
  */
 export function summarizeGpa(
   courses: readonly Excludable[],
   excludedIds: ReadonlySet<number>
 ): GpaSummary {
   const counted = courses.filter((course) => !excludedIds.has(course.id))
+  const hasGrades = counted.some((course) => gradedCourseCredits(course) > 0)
   return {
-    current: semesterGpa(counted),
-    projected: projectedGpa(counted),
-    ceiling: ceilingGpa(counted),
+    current: hasGrades ? semesterGpa(counted) : null,
+    projected: hasGrades ? projectedGpa(counted) : null,
+    ceiling: hasGrades ? ceilingGpa(counted) : null,
     excludedCount: courses.length - counted.length,
   }
 }

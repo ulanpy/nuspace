@@ -56,12 +56,19 @@ describe("summarizeGpa", () => {
     assert.equal(summary.excludedCount, 1)
   })
 
-  it("is zero, not NaN, when everything is excluded", () => {
+  it("has no GPA when everything is excluded", () => {
     const summary = summarizeGpa([strong], new Set([1]))
-    assert.equal(summary.current, 0)
-    assert.equal(summary.projected, 0)
-    assert.equal(summary.ceiling, 0)
+    assert.equal(summary.current, null)
+    assert.equal(summary.projected, null)
+    assert.equal(summary.ceiling, null)
     assert.equal(summary.excludedCount, 1)
+  })
+
+  it("distinguishes pending grades from a recorded zero", () => {
+    const ungraded = course(3, 6, [pending(100)])
+    const zero = course(4, 6, [graded(100, 0)])
+    assert.equal(summarizeGpa([ungraded], new Set()).current, null)
+    assert.equal(summarizeGpa([ungraded, zero], new Set()).current, 0)
   })
 })
 

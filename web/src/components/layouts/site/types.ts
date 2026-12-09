@@ -66,6 +66,8 @@ export interface ShellOptions {
   brandTo?: LinkProps["to"]
   /** Center header and rail+main within `max-w-5xl` (used by `My Nuspace`). */
   centered?: boolean
+  /** Reduce the gap below the header for routes that start with tabs. */
+  compactTop?: boolean
   /** Move About/Privacy/Terms links into the bottom of the rail instead of SiteFooter. */
   footerInRail?: boolean
   /**

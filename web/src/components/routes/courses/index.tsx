@@ -52,6 +52,7 @@ export function MyCoursesScreen({
     () => new Set()
   )
   const editor = useAssignmentEditor()
+  const addAssignment = () => editor.setEditing("new")
 
   if (!session) return <CourseSignIn section="courses" />
 
@@ -128,6 +129,7 @@ export function MyCoursesScreen({
                   <CourseDetail
                     key={activeCourse.id}
                     registered={activeCourse}
+                    onAdd={addAssignment}
                     onEdit={editor.setEditing}
                     onDelete={editor.setDeleting}
                   />
@@ -144,9 +146,7 @@ export function MyCoursesScreen({
                         toggleExcluded(previous, activeCourse.id)
                       )
                     }}
-                    onAdd={() => {
-                      editor.setEditing("new")
-                    }}
+                    onAdd={addAssignment}
                   />
                 ) : null}
 

@@ -129,18 +129,18 @@ export function assessmentWeights(entries: readonly string[]) {
   if (!declaredTotal) return null
 
   const body = source.slice(0, declaredTotal.index)
-  const rows: { label: string; percentage: string }[] = []
+  const rows: { label: string; weight: string }[] = []
   let position = 0
   let total = 0
   for (const match of body.matchAll(
-    /\([^()]*\)|(?<=\s)(\d+(?:[.,]\d+)?)\s*%(?=\s|$)/g
+    /\([^()]*\)|(?<=\s)(?:(\d+(?:[.,]\d+)?)\s*%|(Pass\s*\/\s*Fail))(?=\s|$)/gi
   )) {
-    const percentage = match[1]
-    if (!percentage) continue
+    const [, percentage, passFail] = match
+    if (!percentage && !passFail) continue
     const label = body.slice(position, match.index).trim()
     if (!/\p{L}/u.test(label)) return null
-    rows.push({ label, percentage })
-    total += Number(percentage.replace(",", "."))
+    rows.push({ label, weight: percentage ? `${percentage}%` : "Pass/Fail" })
+    if (percentage) total += Number(percentage.replace(",", "."))
     position = match.index + match[0].length
   }
 

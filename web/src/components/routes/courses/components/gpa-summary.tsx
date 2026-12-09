@@ -54,11 +54,11 @@ export function GpaSummaryCard({ summary }: { summary: GpaSummary }) {
         >
           <div
             className="absolute inset-y-0 left-0 rounded-full bg-primary/25 transition-[width]"
-            style={{ width: `${String(gpaBarFill(projected))}%` }}
+            style={{ width: `${String(gpaBarFill(projected ?? 0))}%` }}
           />
           <div
             className="absolute inset-y-0 left-0 rounded-full bg-primary transition-[width]"
-            style={{ width: `${String(gpaBarFill(current))}%` }}
+            style={{ width: `${String(gpaBarFill(current ?? 0))}%` }}
           />
         </div>
         <div className="mt-1.5 flex w-full justify-between gap-4 text-xs text-muted-foreground tabular-nums">

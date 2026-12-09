@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query"
 
 import { visibleSections } from "@/lib/shell"
 import { sessionQueryOptions } from "@/lib/user"
+import { cn } from "@/lib/utils"
 import { Rail } from "./rail"
 import { SiteFooter } from "./site-footer"
 import { SiteHeader } from "./site-header"
@@ -71,11 +72,12 @@ export function SiteLayout() {
         {/* The gutter lives here and nowhere else: screens never set their own
             padding, so they cannot end up padded twice. */}
         <main
-          className={
+          className={cn(
             shell.centered
               ? "min-w-0 flex-1 py-6"
-              : "min-w-0 flex-1 px-3 py-4 sm:px-4 sm:py-6 lg:px-6"
-          }
+              : "min-w-0 flex-1 px-3 py-4 sm:px-4 sm:py-6 lg:px-6",
+            shell.compactTop && "pt-1 sm:pt-2"
+          )}
         >
           <Outlet />
         </main>

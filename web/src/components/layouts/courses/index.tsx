@@ -18,8 +18,9 @@ export function CoursesPage({ children }: { children: ReactNode }) {
   }, [])
 
   return (
-    <Page title="Courses" headerGap="compact">
-      <div className="space-y-4">
+    <Page>
+      <div className="space-y-3">
+        <h1 className="sr-only">Courses</h1>
         <nav ref={navRef} aria-label="Courses" className="overflow-x-auto">
           <div className="flex min-w-max items-center gap-1 border-b border-border">
             {COURSES_SECTIONS.map(({ to, label, icon: Icon, exact }) => (

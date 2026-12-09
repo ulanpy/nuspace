@@ -83,9 +83,24 @@ describe("course syllabus", () => {
         "Assessment Methods Weighting Quizzes (7.5% each) 30% Homework/Assignments (5% each) 30% Final Exam 40% Total weighting 100%",
       ]),
       [
-        { label: "Quizzes (7.5% each)", percentage: "30" },
-        { label: "Homework/Assignments (5% each)", percentage: "30" },
-        { label: "Final Exam", percentage: "40" },
+        { label: "Quizzes (7.5% each)", weight: "30%" },
+        { label: "Homework/Assignments (5% each)", weight: "30%" },
+        { label: "Final Exam", weight: "40%" },
+      ]
+    )
+  })
+
+  it("keeps Pass/Fail rows without counting them toward the percentage total", () => {
+    assert.deepEqual(
+      assessmentWeights([
+        "Assessment Methods Weighting Assignments & Exercises 50% Final Exam (no Essay/Paper) 15% Midterm/Quiz/Engagement/F2F 15% Presentation 20% Supplemental Problem Sets Pass/Fail Total weighting 100%",
+      ]),
+      [
+        { label: "Assignments & Exercises", weight: "50%" },
+        { label: "Final Exam (no Essay/Paper)", weight: "15%" },
+        { label: "Midterm/Quiz/Engagement/F2F", weight: "15%" },
+        { label: "Presentation", weight: "20%" },
+        { label: "Supplemental Problem Sets", weight: "Pass/Fail" },
       ]
     )
   })
