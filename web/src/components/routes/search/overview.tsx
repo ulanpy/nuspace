@@ -6,9 +6,12 @@ import {
   SparklesIcon,
 } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
+import { useId, useState } from "react"
 
+import { Button } from "@/components/ui/button"
 import {
   overviewParts,
+  overviewPreview,
   overviewQueryOptions,
   type SearchKind,
   type SearchOverview,
@@ -73,19 +76,30 @@ function Answered({
   sources: SearchOverview["sources"]
   results: readonly SearchResult[]
 }) {
+  const [expanded, setExpanded] = useState(false)
+  const answerId = useId()
+  const preview = overviewPreview(answer)
+  const canExpand = preview !== answer
   const byId = new Map(results.map((source) => [source.id, source]))
   const byNumber = new Map(sources?.map((source) => [source.n, source]))
   return (
     <Frame>
-      <p className="px-4 py-3 text-sm leading-relaxed text-pretty text-foreground">
-        {overviewParts(answer).map((part, index) => {
+      <p
+        id={answerId}
+        className="px-4 py-3 text-sm leading-relaxed text-pretty whitespace-pre-line text-foreground"
+      >
+        {overviewParts(expanded ? answer : preview).map((part, index) => {
           if ("text" in part) return <span key={index}>{part.text}</span>
           const cited = byNumber.get(part.cite)
           if (!cited) return <span key={index}>[{part.cite}]</span>
           return (
             <a
               key={index}
-              href={byId.has(cited.id) ? `#source-${cited.id}` : cited.url}
+              href={
+                byId.has(cited.id) && !cited.id.startsWith("course_info:")
+                  ? `#source-${cited.id}`
+                  : cited.url
+              }
               className="text-primary hover:underline"
             >
               [{part.cite}]
@@ -93,6 +107,19 @@ function Answered({
           )
         })}
       </p>
+      {canExpand && (
+        <div className="px-4 pb-3">
+          <Button
+            variant="outline"
+            size="sm"
+            aria-controls={answerId}
+            aria-expanded={expanded}
+            onClick={() => setExpanded((current) => !current)}
+          >
+            {expanded ? "Show less" : "Show more"}
+          </Button>
+        </div>
+      )}
       {sources?.length ? (
         <div className="flex gap-3 overflow-x-auto px-4 pb-3">
           {sources.map((cited) => {
@@ -129,20 +156,30 @@ function Answered({
  */
 export function Overview({
   q,
+  kind,
+  seed,
   results,
+  fallback = null,
 }: {
   q: string
+  kind?: SearchKind
+  seed?: string
   results: readonly SearchResult[]
+  fallback?: React.ReactNode
 }) {
   const session = useQuery(sessionQueryOptions)
   const signedIn = Boolean(session.data)
-  const overview = useQuery({ ...overviewQueryOptions(q), enabled: signedIn })
+  const overview = useQuery({
+    ...overviewQueryOptions({ q, kind, seed }),
+    enabled: signedIn,
+  })
 
-  if (!signedIn || overview.isError) return null
+  if (!signedIn || overview.isError) return fallback
   if (overview.isPending) return <Pending />
-  if (!overview.data?.answer) return null
+  if (!overview.data?.answer) return fallback
   return (
     <Answered
+      key={overview.data.answer}
       answer={overview.data.answer}
       sources={overview.data.sources}
       results={results}

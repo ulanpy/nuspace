@@ -53,13 +53,21 @@ export function searchResultsQueryOptions({
  * block just does not appear, so the query swallows it into `null`. Never ask
  * for a guest (the endpoint is 401 for one).
  */
-export function overviewQueryOptions(q: string) {
+export function overviewQueryOptions({
+  q,
+  kind,
+  seed,
+}: {
+  q: string
+  kind?: SearchKind
+  seed?: string
+}) {
   return queryOptions({
-    queryKey: qk.search.overview(q),
+    queryKey: qk.search.overview({ q, kind, seed }),
     queryFn: async (): Promise<SearchOverview | null> => {
       try {
         const overview = await unwrap(
-          api.GET("/search/overview", { params: { query: { q } } })
+          api.GET("/search/overview", { params: { query: { q, kind, seed } } })
         )
         return overview.answer ? overview : null
       } catch {
@@ -69,6 +77,21 @@ export function overviewQueryOptions(q: string) {
     staleTime: 60_000,
     retry: false,
   })
+}
+
+const overviewSentences = new Intl.Segmenter(undefined, {
+  granularity: "sentence",
+})
+
+export function overviewPreview(answer: string): string {
+  const sentenceEnd = Array.from(overviewSentences.segment(answer))[6]?.index
+  const wordEnd = Array.from(answer.matchAll(/\S+/g))[85]?.index
+  const end = Math.min(sentenceEnd ?? answer.length, wordEnd ?? answer.length)
+  const citations = answer.slice(end).match(/^(?:\s*\[\d+\])+/)?.[0] ?? ""
+  const previewEnd = end + citations.length
+  return previewEnd < answer.length && answer.slice(previewEnd).trim()
+    ? `${answer.slice(0, previewEnd).trimEnd()}…`
+    : answer
 }
 
 /** An answer as runs of text and `[n]` citations. */

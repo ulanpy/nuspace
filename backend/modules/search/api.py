@@ -2,9 +2,14 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
-from backend.modules.auth.dependencies import get_creds_or_401, get_creds_or_guest
-from backend.modules.search.dependencies import get_overview_service, get_search_service
+from backend.modules.auth.dependencies import get_creds_or_401, get_creds_or_guest, is_guest
+from backend.modules.search.dependencies import (
+    get_overview_seed_store,
+    get_overview_service,
+    get_search_service,
+)
 from backend.modules.search.overview import OverviewResponse, OverviewService
+from backend.modules.search.overview_seed import OverviewSeedStore
 from backend.modules.search.retrieval import SearchUnavailable
 from backend.modules.search.schemas import SearchKind, SearchResponse
 from backend.modules.search.service import SearchService
@@ -16,6 +21,7 @@ router = APIRouter(prefix="/search", tags=["Search"])
 async def search_results(
     viewer: Annotated[tuple[dict, dict], Depends(get_creds_or_guest)],
     service: Annotated[SearchService, Depends(get_search_service)],
+    seeds: Annotated[OverviewSeedStore, Depends(get_overview_seed_store)],
     q: Annotated[str, Query(max_length=256, description="What to search for.")],
     kind: Annotated[SearchKind | None, Query(description="Only this kind of Source.")] = None,
     offset: Annotated[int, Query(ge=0)] = 0,
@@ -28,26 +34,39 @@ async def search_results(
     Meilisearch's `maxTotalHits` (1,000) the results are empty.
     """
     try:
-        return await service.search(viewer, query=q, kind=kind, offset=offset, limit=limit)
+        response = await service.search(viewer, query=q, kind=kind, offset=offset, limit=limit)
     except SearchUnavailable as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Search is unavailable"
         ) from exc
+    if offset == 0 and response.query and not is_guest(viewer):
+        response.overview_seed = await seeds.store(viewer[0]["sub"], response)
+    return response
 
 
 @router.get("/overview", response_model=OverviewResponse)
 async def search_overview(
     viewer: Annotated[tuple[dict, dict], Depends(get_creds_or_401)],
     service: Annotated[OverviewService, Depends(get_overview_service)],
+    seeds: Annotated[OverviewSeedStore, Depends(get_overview_seed_store)],
     q: Annotated[str, Query(max_length=256, description="What to search for.")],
+    kind: SearchKind | None = None,
+    seed: Annotated[str | None, Query(pattern="^[0-9a-f]{32}$")] = None,
 ) -> OverviewResponse:
     """A short cited answer over the top Sources this viewer may open (signed in only).
 
-    The query is searched again server-side for this viewer; Sources are never
-    accepted from the client. `answer` is null when there is no Overview (fewer
-    than three Sources, the model abstained, or it failed or timed out).
+    The server can reuse the first page of results as evidence. The model may
+    answer immediately or search again. `answer` is null on insufficient
+    evidence, abstention, or failure.
     """
     try:
-        return await service.overview(viewer, query=q)
+        initial = (
+            await seeds.read(seed, viewer_sub=viewer[0]["sub"], query=q.strip(), kind=kind)
+            if seed
+            else None
+        )
+        if initial is not None:
+            initial = await service.search.recheck_overview_sources(viewer, initial)
+        return await service.overview(viewer, query=q, kind=kind, initial=initial)
     except SearchUnavailable:
         return OverviewResponse(answer=None)

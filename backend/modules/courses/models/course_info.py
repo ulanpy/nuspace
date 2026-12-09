@@ -46,3 +46,18 @@ class CourseInfoCode(Base):
     course_info_id: Mapped[int] = mapped_column(
         ForeignKey("course_info.id", ondelete="CASCADE"), index=True
     )
+
+
+class CourseInfoChunk(Base):
+    """Searchable text from a section of the verified syllabus."""
+
+    __tablename__ = "course_info_chunks"
+
+    id: Mapped[str] = mapped_column(String(96), primary_key=True)
+    course_info_id: Mapped[int] = mapped_column(
+        ForeignKey("course_info.id", ondelete="CASCADE"), index=True
+    )
+    course_code: Mapped[str] = mapped_column(String(128))
+    course_title: Mapped[str] = mapped_column(String(512))
+    section_title: Mapped[str] = mapped_column(Text)
+    body: Mapped[str] = mapped_column(Text)

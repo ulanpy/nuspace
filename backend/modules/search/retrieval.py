@@ -39,6 +39,7 @@ class IndexQuery:
     source: SourceIndex
     limit: int  # 0 counts without returning hits
     filter: str | None = None
+    query: str | None = None
 
 
 @dataclass(frozen=True)
@@ -65,7 +66,7 @@ class LexicalResult:
 def _payload(query: str, index_query: IndexQuery) -> dict[str, Any]:
     payload: dict[str, Any] = {
         "indexUid": index_query.source.uid,
-        "q": query,
+        "q": query if index_query.query is None else index_query.query,
         "limit": index_query.limit,
         "offset": 0,
         "showRankingScore": True,

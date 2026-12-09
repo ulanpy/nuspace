@@ -17,7 +17,8 @@ lexically until the next rebuild or edit.
 import asyncio
 import hashlib
 import logging
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from typing import Any, Literal, Protocol
 
 from sqlalchemy import text
@@ -158,6 +159,25 @@ _index: EmbeddingIndex | None = None
 def configure(index: EmbeddingIndex | None) -> None:
     global _index
     _index = index
+
+
+@contextmanager
+def configure_for_import(
+    session_maker: async_sessionmaker[AsyncSession], *, enabled: bool = True
+) -> Iterator[None]:
+    """Enable document embeddings for a standalone import outside FastAPI's lifespan."""
+    from backend.core.configs.config import config
+
+    configured = config.gemini_use_enterprise or bool(config.GEMINI_API_KEY)
+    if enabled and not configured:
+        logger.warning("Skipping import embeddings because Gemini is not configured")
+
+    previous = _index
+    configure(EmbeddingIndex(GeminiEmbedder(), session_maker) if enabled and configured else None)
+    try:
+        yield
+    finally:
+        configure(previous)
 
 
 async def embed_documents(

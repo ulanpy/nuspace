@@ -195,11 +195,24 @@ export function Results({ q, kind }: { q: string; kind?: SearchKind }) {
     )
   } else if (results.length === 0) {
     // The destination card is the answer; "nothing found" under it would contradict it.
-    body = destination ? null : <NothingFound q={q} kind={kind} />
+    body = destination ? null : (
+      <Overview
+        q={q}
+        kind={kind}
+        seed={first?.overview_seed ?? undefined}
+        results={results}
+        fallback={<NothingFound q={q} kind={kind} />}
+      />
+    )
   } else {
     body = (
       <>
-        <Overview q={q} results={results} />
+        <Overview
+          q={q}
+          kind={kind}
+          seed={first?.overview_seed ?? undefined}
+          results={results}
+        />
         <ol>
           {results.map((source) => (
             <li

@@ -6,10 +6,10 @@ from backend.modules.auth.dependencies import get_creds_or_guest
 from backend.modules.courses.course_info.catalog import normalize_code
 from backend.modules.courses.models import CourseInfo, CourseInfoCode, GradeReport
 from backend.modules.courses.statistics import schemas
+from backend.modules.courses.statistics.course_reports import course_grade_reports
 from backend.modules.courses.statistics.service import list_grade_reports
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import select
-from sqlalchemy.orm import selectinload
 
 router = APIRouter(tags=["Course Statistics"])
 
@@ -29,15 +29,7 @@ async def get_course_info(
         )
         if course is None:
             raise HTTPException(status_code=404, detail="Course not found")
-        reports = await session.scalars(
-            select(GradeReport)
-            .options(selectinload(GradeReport.course_infos))
-            .where(GradeReport.course_infos.any(CourseInfo.id == course.id))
-            .order_by(GradeReport.created_at.desc(), GradeReport.id.desc())
-        )
-        unique_reports = {}
-        for report in reports:
-            unique_reports.setdefault(report.content_key(), report)
+        reports = await course_grade_reports(session, course.id, include_joint_courses=True)
         return schemas.CourseInfoResponse(
             code=course.code,
             title=course.title,
@@ -45,8 +37,7 @@ async def get_course_info(
             syllabus=course.syllabus,
             source_url=course.source_url,
             grade_reports=[
-                schemas.CourseInfoGradeReportSchema.model_validate(row)
-                for row in unique_reports.values()
+                schemas.CourseInfoGradeReportSchema.model_validate(row) for row in reports
             ],
         )
 

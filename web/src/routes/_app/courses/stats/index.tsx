@@ -20,6 +20,9 @@ const statisticsSearchSchema = z.object({
   /** A term code like `FA2025`; absent means every term. */
   term: z.string().optional(),
   course: z.string().trim().min(1).optional(),
+  faculty: z.string().optional(),
+  section: z.union([z.string(), z.number()]).transform(String).optional(),
+  syllabusSection: z.string().optional(),
 })
 
 export type StatisticsSearch = z.infer<typeof statisticsSearchSchema>
@@ -50,7 +53,19 @@ function StatisticsRoute() {
   return (
     <CoursesPage>
       {search.course ? (
-        <CourseInfoScreen key={search.course} code={search.course} />
+        <CourseInfoScreen
+          key={JSON.stringify([
+            search.course,
+            search.term,
+            search.faculty,
+            search.section,
+          ])}
+          code={search.course}
+          term={search.term}
+          faculty={search.faculty}
+          section={search.section}
+          syllabusSection={search.syllabusSection}
+        />
       ) : (
         <StatisticsScreen search={search} onSearchChange={onSearchChange} />
       )}

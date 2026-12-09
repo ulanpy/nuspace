@@ -11,7 +11,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from backend.modules.auth.models import User
-from backend.modules.courses.models import Course, CourseInfo, GradeReport
+from backend.modules.courses.models import (
+    Course,
+    CourseInfo,
+    CourseInfoChunk,
+    CourseInfoCode,
+    GradeReport,
+)
 from backend.modules.events.models import Event, EventStatus
 from backend.modules.pages.models import Page, PageAdmin, PageVisibility
 
@@ -63,6 +69,19 @@ class SearchRepository:
     async def course_infos(self, ids: Sequence[int]) -> list[CourseInfo]:
         stmt = select(CourseInfo).where(CourseInfo.id.in_(ids))
         return list((await self.db_session.execute(stmt)).scalars().all())
+
+    async def course_ids_by_code(self, codes: set[str]) -> set[int]:
+        return set(
+            await self.db_session.scalars(
+                select(CourseInfoCode.course_info_id).where(CourseInfoCode.code.in_(codes))
+            )
+        )
+
+    async def course_chunks(self, ids: set[str]) -> dict[str, CourseInfoChunk]:
+        rows = await self.db_session.scalars(
+            select(CourseInfoChunk).where(CourseInfoChunk.id.in_(ids))
+        )
+        return {row.id: row for row in rows}
 
     async def profiles(self, subs: Sequence[str]) -> list[User]:
         """The Profiles among `subs`."""

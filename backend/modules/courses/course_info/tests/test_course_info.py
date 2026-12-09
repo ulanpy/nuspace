@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pytest
+from backend.core.configs.config import config
 from backend.modules.courses.course_info.catalog import (
     CourseCatalog,
     CurriculumRecord,
@@ -8,10 +9,14 @@ from backend.modules.courses.course_info.catalog import (
     normalize_code,
 )
 from backend.modules.courses.course_info.curriqunet import parse_report
+from backend.modules.courses.course_info.import_catalog import Records, apply
+from backend.modules.courses.csv_parsers import grade_reports
 from backend.modules.courses.csv_parsers.grade_reports import dump_csv_to_database
 from backend.modules.courses.csv_parsers.run_pipeline import parse_grade_text
+from backend.modules.search import embeddings
 from backend.tests.harness import Viewer
 from fastapi import FastAPI
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 
@@ -77,6 +82,66 @@ def test_curriculum_codes_preserve_course_suffixes(source: str, code: str) -> No
         code,
     )
     assert syllabus.descriptions == {"en": "Description."}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("source", ["grades", "syllabus"])
+async def test_standalone_import_embeds_course_info(
+    source: str,
+    db: async_sessionmaker[AsyncSession],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The CLI runs in a separate process without FastAPI's lifespan setup.
+    monkeypatch.setattr(embeddings, "_index", None)
+    monkeypatch.setattr(config, "GEMINI_API_KEY", "test-key")
+    embedded_texts = []
+
+    async def embed(self, texts, *, task):
+        assert task == "RETRIEVAL_DOCUMENT"
+        embedded_texts.extend(texts)
+        return [[1.0] * embeddings.DIMENSIONS for _ in texts]
+
+    monkeypatch.setattr(embeddings.GeminiEmbedder, "embed", embed)
+
+    if source == "grades":
+        path = tmp_path / "grades.csv"
+        path.write_text(
+            "course_code,course_title,section,term,faculty\n"
+            "MATH 251,Discrete Mathematics,01,FA2026,Test Instructor\n"
+        )
+        monkeypatch.setattr(grade_reports, "resolve_grades_csv_path", lambda _: path)
+
+        async def run_import():
+            await grade_reports.dump_grades_csv(path.name)
+    else:
+        path = tmp_path / "syllabuses.json"
+        record = CurriculumRecord(
+            code="MATH 251",
+            title="Discrete Mathematics",
+            source_url=(
+                "https://nukz.curriqunet.com/DynamicReports/"
+                "AllFieldsReportByEntity/2536?entityType=Course&reportId=482"
+            ),
+            syllabus=Syllabus(descriptions={"en": "Logic, proofs, and graph theory."}),
+        )
+        path.write_bytes(Records.dump_json([record]))
+
+        async def run_import():
+            await apply(path, include_grade_only=True)
+
+    await run_import()
+    await run_import()
+    async with db() as session:
+        rows = await session.execute(text("SELECT source FROM search_embeddings ORDER BY source"))
+        assert rows.scalars().all() == (
+            ["course_info", "grade_report"] if source == "grades" else ["course_info"]
+        )
+    assert len(embedded_texts) == (2 if source == "grades" else 1)
+    assert all("Discrete Mathematics" in item for item in embedded_texts)
+    if source == "syllabus":
+        assert "Logic, proofs, and graph theory." in embedded_texts[0]
+    assert embeddings._index is None
 
 
 @pytest.mark.asyncio

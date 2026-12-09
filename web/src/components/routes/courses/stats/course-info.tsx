@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router"
 import { useQuery } from "@tanstack/react-query"
 import { ArrowLeftIcon, ExternalLinkIcon } from "lucide-react"
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 import { api, unwrap } from "@/api/client"
 import { qk } from "@/api/query-keys"
@@ -68,15 +68,36 @@ const reportFilters = [
   { key: "section", label: "All sections" },
 ] as const
 
-export function CourseInfoScreen({ code }: { code: string }) {
+export function CourseInfoScreen({
+  code,
+  term = "",
+  faculty = "",
+  section = "",
+  syllabusSection,
+}: {
+  code: string
+  term?: string
+  faculty?: string
+  section?: string
+  syllabusSection?: string
+}) {
   const query = useQuery({
     queryKey: qk.courses.info(code),
     queryFn: () =>
       unwrap(api.GET("/course-info", { params: { query: { code } } })),
   })
   const [language, setLanguage] = useState("en")
-  const [filters, setFilters] = useState({ term: "", faculty: "", section: "" })
+  const [filters, setFilters] = useState({ term, faculty, section })
   const course = query.data
+  const matchedSection = useRef<HTMLDetailsElement>(null)
+  const statistics = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (!course) return
+    if (syllabusSection)
+      matchedSection.current?.scrollIntoView({ block: "start" })
+    else if (term || faculty || section)
+      statistics.current?.scrollIntoView({ block: "start" })
+  }, [course, syllabusSection, term, faculty, section])
   const descriptions = course?.syllabus?.descriptions ?? {}
   const descriptionLanguage = descriptions[language]
     ? language
@@ -177,7 +198,16 @@ export function CourseInfoScreen({ code }: { code: string }) {
                 </p>
               )}
               {course.syllabus?.sections?.map((section, index) => (
-                <details key={index} className="border-t pt-3 text-sm">
+                <details
+                  key={index}
+                  ref={
+                    section.title === syllabusSection
+                      ? matchedSection
+                      : undefined
+                  }
+                  open={section.title === syllabusSection || undefined}
+                  className="scroll-mt-24 border-t pt-3 text-sm"
+                >
                   <summary className="cursor-pointer font-medium">
                     {section.title}
                   </summary>
@@ -190,7 +220,7 @@ export function CourseInfoScreen({ code }: { code: string }) {
               ))}
             </CardContent>
           </Card>
-          <section className="space-y-3">
+          <section ref={statistics} className="scroll-mt-24 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-lg font-semibold">Grade statistics</h2>
               <div className="flex flex-wrap gap-2">
@@ -202,7 +232,7 @@ export function CourseInfoScreen({ code }: { code: string }) {
                       )
                     ),
                   ].sort()
-                  return options.length > 1 ? (
+                  return options.length > 1 || filters[key] ? (
                     <Filter
                       key={key}
                       label={label}

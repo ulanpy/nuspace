@@ -6,6 +6,7 @@ import {
   dedupeResults,
   emptySuggestion,
   isSearchKind,
+  overviewPreview,
   snippetSegments,
   sourceDateLabel,
 } from "./functions"
@@ -66,6 +67,27 @@ describe("dedupeResults", () => {
 
   it("returns nothing for no pages", () => {
     assert.deepEqual(dedupeResults([]), [])
+  })
+})
+
+describe("overviewPreview", () => {
+  it("leaves a short answer and its citations intact", () => {
+    const answer = "Midterm 2 is worth 35%. [1]"
+    assert.equal(overviewPreview(answer), answer)
+  })
+
+  it("keeps six sentences and the final visible citation", () => {
+    const answer =
+      "One. Two. Three. Four. Five. Six. [1] Seven. Eight. Nine. Ten. Eleven. Twelve."
+    assert.equal(
+      overviewPreview(answer),
+      "One. Two. Three. Four. Five. Six. [1]…"
+    )
+  })
+
+  it("shortens a long passage even without sentence breaks", () => {
+    const answer = `${"слово ".repeat(85)}дальше`
+    assert.equal(overviewPreview(answer), `${"слово ".repeat(84)}слово…`)
   })
 })
 

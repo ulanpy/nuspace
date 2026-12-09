@@ -2,7 +2,7 @@ from datetime import date, datetime
 from enum import Enum
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, PrivateAttr
 
 from backend.modules.pages.models import PageVisibility
 
@@ -56,6 +56,8 @@ class SearchResult(BaseModel):
     facts: list[str] = Field(
         default_factory=list, description="Kind-specific facts, in display order."
     )
+    _course_section: tuple[str, str] | None = PrivateAttr(default=None)
+    _exact_course: bool = PrivateAttr(default=False)
 
 
 class SearchResponse(BaseModel):
@@ -64,6 +66,7 @@ class SearchResponse(BaseModel):
     offset: int
     limit: int
     results: list[SearchResult]
+    overview_seed: str | None = Field(default=None, description="Evidence token for AI Overview.")
     estimated_total: int = Field(
         description="Estimated matches for `kind` (or every kind), before the visibility "
         'predicate. Shown as "About N".'

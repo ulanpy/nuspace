@@ -59,5 +59,15 @@ def course_statistics(code: str, *, term: str | None = None) -> Location:
     return Location("courses", "/stats", urlencode(params, quote_via=quote))
 
 
-def course_info(code: str) -> Location:
-    return Location("courses", "/stats", urlencode({"course": code}, quote_via=quote))
+def course_info(
+    code: str, *, term: str | None = None, faculty: str | None = None, section: str | None = None
+) -> Location:
+    params = {"course": code}
+    params.update(
+        {
+            key: value
+            for key, value in {"term": term, "faculty": faculty, "section": section}.items()
+            if value
+        }
+    )
+    return Location("courses", "/stats", urlencode(params, quote_via=quote))

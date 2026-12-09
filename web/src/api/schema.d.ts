@@ -604,9 +604,9 @@ export interface paths {
          * Search Overview
          * @description A short cited answer over the top Sources this viewer may open (signed in only).
          *
-         *     The query is searched again server-side for this viewer; Sources are never
-         *     accepted from the client. `answer` is null when there is no Overview (fewer
-         *     than three Sources, the model abstained, or it failed or timed out).
+         *     The server can reuse the first page of results as evidence. The model may
+         *     answer immediately or search again. `answer` is null on insufficient
+         *     evidence, abstention, or failure.
          */
         get: operations["search_overview_search_overview_get"];
         put?: never;
@@ -3006,7 +3006,7 @@ export interface components {
         OverviewResponse: {
             /**
              * Answer
-             * @description Null when there is no Overview: too few Sources, abstention or failure.
+             * @description Null when there is no Overview: insufficient evidence, abstention or failure.
              */
             answer: string | null;
             /** Sources */
@@ -3835,6 +3835,11 @@ export interface components {
             limit: number;
             /** Results */
             results: components["schemas"]["SearchResult"][];
+            /**
+             * Overview Seed
+             * @description Evidence token for AI Overview.
+             */
+            overview_seed?: string | null;
             /**
              * Estimated Total
              * @description Estimated matches for `kind` (or every kind), before the visibility predicate. Shown as "About N".
@@ -5329,6 +5334,8 @@ export interface operations {
             query: {
                 /** @description What to search for. */
                 q: string;
+                kind?: components["schemas"]["SearchKind"] | null;
+                seed?: string | null;
             };
             header?: never;
             path?: never;
