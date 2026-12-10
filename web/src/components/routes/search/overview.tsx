@@ -12,7 +12,8 @@ import ReactMarkdown, {
   type Components,
 } from "react-markdown"
 
-import { Button } from "@/components/ui/button"
+import { useSignInHref } from "@/components/layouts/site/use-sign-in-href"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
   overviewParts,
@@ -22,7 +23,6 @@ import {
   type SearchOverview,
   type SearchResult,
 } from "@/lib/search"
-import { sessionQueryOptions } from "@/lib/user"
 
 const DISCLAIMER =
   "AI-generated from NU sources. It can be wrong — open the citations to check."
@@ -80,6 +80,28 @@ function Pending() {
         <Skeleton className="h-3.5 w-3/4 bg-foreground/12 motion-reduce:animate-none" />
       </div>
     </Frame>
+  )
+}
+
+export function OverviewSignIn() {
+  const signInHref = useSignInHref()
+
+  return (
+    <section
+      aria-label="AI Overview"
+      className="mt-2 mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-muted px-4 py-3"
+    >
+      <p className="flex items-center gap-2 text-sm font-medium">
+        <SparklesIcon aria-hidden className="size-4 shrink-0 text-primary" />
+        Sign in to see AI Overview
+      </p>
+      <a
+        href={signInHref}
+        className={buttonVariants({ variant: "outline", size: "sm" })}
+      >
+        Sign in
+      </a>
+    </section>
   )
 }
 
@@ -171,23 +193,21 @@ function Answered({
 }
 
 /**
- * The AI Overview above the results, for a signed-in viewer only. The results
- * render first and this fills in after: pending while the model answers, then
- * the answer, or nothing at all on an abstention, a failure or a guest.
+ * Signed-in viewers see the pending state and then the answer, when available.
  */
 export function Overview({
   q,
   seed,
+  viewerSub,
   results,
   fallback = null,
 }: {
   q: string
   seed?: string
+  viewerSub: string | undefined
   results: readonly SearchResult[]
   fallback?: React.ReactNode
 }) {
-  const session = useQuery(sessionQueryOptions)
-  const viewerSub = session.data?.user.sub
   const overview = useQuery(overviewQueryOptions({ q, viewerSub, seed }))
 
   if (viewerSub === undefined || overview.isError) return fallback

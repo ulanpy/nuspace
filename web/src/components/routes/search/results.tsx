@@ -1,5 +1,5 @@
 import { useMemo } from "react"
-import { useInfiniteQuery } from "@tanstack/react-query"
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
 import { Link, useNavigate } from "@tanstack/react-router"
 import { ArrowUpRightIcon, ChevronDownIcon } from "lucide-react"
 
@@ -23,7 +23,9 @@ import {
   type SearchResponse,
 } from "@/lib/search"
 
-import { Overview } from "./overview"
+import { sessionQueryOptions } from "@/lib/user"
+
+import { Overview, OverviewSignIn } from "./overview"
 import { SourceCard } from "./source-card"
 
 const ALL = "all"
@@ -170,6 +172,8 @@ function NothingFound({ q, kind }: { q: string; kind?: SearchKind }) {
  * earlier page already showed, in case the ranking shifted in between.
  */
 export function Results({ q, kind }: { q: string; kind?: SearchKind }) {
+  const { data: session } = useQuery(sessionQueryOptions)
+  const viewerSub = session?.user.sub
   const query = useInfiniteQuery(searchResultsQueryOptions({ q, kind }))
   const first = query.data?.pages[0]
   const overviewSeed = kind ? undefined : (first?.overview_seed ?? undefined)
@@ -200,6 +204,7 @@ export function Results({ q, kind }: { q: string; kind?: SearchKind }) {
       <Overview
         q={q}
         seed={overviewSeed}
+        viewerSub={viewerSub}
         results={results}
         fallback={<NothingFound q={q} kind={kind} />}
       />
@@ -207,7 +212,12 @@ export function Results({ q, kind }: { q: string; kind?: SearchKind }) {
   } else {
     body = (
       <>
-        <Overview q={q} seed={overviewSeed} results={results} />
+        <Overview
+          q={q}
+          seed={overviewSeed}
+          viewerSub={viewerSub}
+          results={results}
+        />
         <ol>
           {results.map((source) => (
             <li
@@ -249,6 +259,7 @@ export function Results({ q, kind }: { q: string; kind?: SearchKind }) {
             : " "}
       </p>
       {destination ? <DestinationCard destination={destination} /> : null}
+      {query.isSuccess && session === null && <OverviewSignIn />}
       {body}
     </div>
   )
