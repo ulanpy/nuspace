@@ -4,6 +4,7 @@ export { spacingOptions } from "./options"
 export {
   FONTS,
   fontOptions,
+  rootContentWidthOptions,
   rootFontOptions,
   rootRadiusOptions,
   getComponentStyle,

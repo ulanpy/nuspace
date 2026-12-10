@@ -100,4 +100,46 @@ describe("pageContentText", () => {
     }
     assert.equal(pageContentText(data), "Robotics Club Team at the finals")
   })
+
+  it("extracts text from Card, Callout, Accordion and blank page starter", () => {
+    const data = {
+      content: [
+        {
+          type: "Card",
+          props: {
+            id: "Card-1",
+            badge: "Featured",
+            title: "NU Merch Hoodie",
+            subtitle: "12,000 KZT",
+            description: "Heavyweight cotton",
+            buttons: [{ label: "Order now", href: "https://t.me/merch" }],
+          },
+        },
+        {
+          type: "Callout",
+          props: {
+            id: "Callout-1",
+            title: "Pickup",
+            text: "Block 3 atrium",
+            tone: "warning",
+          },
+        },
+        {
+          type: "Accordion",
+          props: {
+            id: "Accordion-1",
+            items: [{ question: "Delivery?", answer: "On campus only" }],
+          },
+        },
+        {
+          type: "Divider",
+          props: { id: "Divider-1", thickness: "1px", width: "full" },
+        },
+      ],
+    }
+    assert.equal(
+      pageContentText(data),
+      "Featured NU Merch Hoodie 12,000 KZT Heavyweight cotton Order now Pickup Block 3 atrium Delivery? On campus only"
+    )
+  })
 })

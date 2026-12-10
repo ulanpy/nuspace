@@ -15,7 +15,15 @@ export type SectionProps = {
  * wrapper does not add any itself.
  */
 export const Section = forwardRef<HTMLDivElement, SectionProps>(
-  ({ children, className, maxWidth = "1280px", style }, ref) => (
+  (
+    {
+      children,
+      className,
+      maxWidth = "var(--nuspace-max-width, 1280px)",
+      style,
+    },
+    ref
+  ) => (
     <div
       ref={ref}
       className={["w-full", className].filter(Boolean).join(" ")}

@@ -23,13 +23,15 @@ export type PageButton = ComponentStyleProps & {
 }
 
 export function buttonArrayField(options?: {
+  /** Minimum number of buttons; defaults to 1. */
+  min?: number
   /** Upper bound on buttons, e.g. a hero caps at 4. */
   max?: number
 }): ArrayField<PageButton[]> {
   return {
     type: "array",
     label: "Buttons",
-    min: 1,
+    min: options?.min ?? 1,
     ...(options?.max ? { max: options.max } : {}),
     getItemSummary: (item: { label?: string }) =>
       item.label ? item.label : "Button",

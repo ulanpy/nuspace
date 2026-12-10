@@ -6,6 +6,7 @@ import { toast } from "sonner"
 import { ApiError } from "@/api/client"
 import { apiErrorMessage } from "@/api/errors"
 import { pageEditorConfig } from "@/components/shared/page-editor/config"
+import { createBlankPageContent } from "@/components/shared/page-editor/components/_lib/blank"
 import { applyTemplate } from "@/components/shared/page-editor/components/_lib/template"
 import { pageContentText } from "@/components/shared/page-editor/blocks/_lib/content-text"
 import { VisibilityPicker } from "@/components/shared/pages/visibility-picker"
@@ -147,11 +148,13 @@ function CreatePageDialogBody({
     if (!canSubmit) return
     setSubmitError(null)
 
-    let pageContent: Record<string, unknown> = { content: [], root: {} }
+    let pageContent: Record<string, unknown>
     if (source.kind === "template" && templateQuery.data) {
       pageContent = templateQuery.data.page_content
     } else if (source.kind === "page") {
       pageContent = applyTemplate(source.page.page_content, pageEditorConfig)
+    } else {
+      pageContent = createBlankPageContent(name.trim())
     }
 
     const contentText = pageContentText(pageContent)
