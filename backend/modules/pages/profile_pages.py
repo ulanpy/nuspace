@@ -1,11 +1,13 @@
 from collections import defaultdict
+from typing import Literal
 
 from sqlalchemy import select
 
 from backend.core.database.uow import UnitOfWork
+from backend.modules.auth.dependencies import is_guest
 from backend.modules.media.interfaces import ObjectStorage
 from backend.modules.media.models import EntityType, Media, MediaFormat
-from backend.modules.pages.models.page import Page, PageAdmin
+from backend.modules.pages.models.page import Page, PageAdmin, PageSave, PageVote
 from backend.modules.profiles.interfaces import ProfilePagesReader
 from backend.modules.profiles.schemas import ProfilePageItem
 from backend.modules.shared.visibility import RecordVisibility, visible_to
@@ -79,6 +81,36 @@ class DatabaseProfilePagesReader(ProfilePagesReader):
             for media in banner_rows:
                 banner_names.setdefault(media.entity_id, media.name)
 
+            votes_by_page: dict[int, Literal[-1, 1]] = {}
+            saved_ids: set[int] = set()
+            if not is_guest(viewer):
+                viewer_sub = viewer[0]["sub"]
+                vote_rows = (
+                    await session.execute(
+                        select(PageVote.page_id, PageVote.value).where(
+                            PageVote.user_sub == viewer_sub,
+                            PageVote.page_id.in_(visible_ids),
+                        )
+                    )
+                ).all()
+                votes_by_page = {
+                    page_id: 1 if value > 0 else -1
+                    for page_id, value in vote_rows
+                    if value in (-1, 1)
+                }
+                saved_ids = set(
+                    (
+                        await session.execute(
+                            select(PageSave.page_id).where(
+                                PageSave.user_sub == viewer_sub,
+                                PageSave.page_id.in_(visible_ids),
+                            )
+                        )
+                    )
+                    .scalars()
+                    .all()
+                )
+
         urls = iter(await self._storage.generate_download_urls(list(banner_names.values())))
         banner_urls = {page_id: next(urls) for page_id in banner_names}
 
@@ -90,6 +122,10 @@ class DatabaseProfilePagesReader(ProfilePagesReader):
                 description=page.description,
                 visibility=page.visibility,
                 banner=banner_urls.get(page.id),
+                updated_at=page.updated_at,
+                vote_score=page.vote_score,
+                my_vote=votes_by_page.get(page.id, 0),
+                is_saved=page.id in saved_ids,
             )
             for page in visible_pages
         ]

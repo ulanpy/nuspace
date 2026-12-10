@@ -164,14 +164,27 @@ class ProfileService:
             )
 
     async def read(self, handle: str, viewer: tuple[dict, dict]) -> schemas.ProfileResponse:
-        """A structured Profile by handle, or 404 for anyone `visible_to` turns away."""
+        """A structured Profile by handle, 404 when missing, or private stub when hidden."""
         async with self.uow:
             user = await self.uow.get_repo(ProfileRepository).get_by_handle(handle)
-            if user is None or not visible_to(
-                viewer, RecordVisibility(tier=user.profile_visibility, managers={user.sub})
-            ):
+            if user is None:
                 raise HTTPException(
                     status_code=status.HTTP_404_NOT_FOUND, detail=PROFILE_NOT_FOUND_DETAIL
+                )
+            if not visible_to(
+                viewer, RecordVisibility(tier=user.profile_visibility, managers={user.sub})
+            ):
+                return schemas.ProfileResponse(
+                    handle=user.handle,
+                    name=user.name,
+                    surname=user.surname,
+                    bio=None,
+                    links=[],
+                    picture=None,
+                    banner=None,
+                    pages=[],
+                    can_edit=False,
+                    is_private=True,
                 )
             picture, banner = await self._urls(user)
             links = self._links(user)
@@ -194,6 +207,7 @@ class ProfileService:
             banner=banner,
             pages=pages,
             can_edit=viewer[0].get("sub") == user_sub,
+            is_private=False,
         )
 
 

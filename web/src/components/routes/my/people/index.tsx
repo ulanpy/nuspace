@@ -29,11 +29,11 @@ function PersonCard({ person }: { person: ProfileListItem }) {
     person.handle.charAt(0).toUpperCase()
 
   return (
-    <Card className="h-30 p-0 transition-shadow duration-(--duration-fast) hover:shadow-md">
+    <Card className="h-28 gap-0 p-0 transition-shadow duration-(--duration-fast) hover:shadow-md">
       <Link
         to="/my/u/$handle"
         params={{ handle: person.handle }}
-        className="flex h-full items-start gap-3.5 p-4 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        className="flex h-full items-center gap-3.5 rounded-xl px-4 py-3.5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
         <ResilientImage
           src={person.picture}
@@ -49,15 +49,15 @@ function PersonCard({ person }: { person: ProfileListItem }) {
           }
         />
 
-        <div className="min-w-0 flex-1 space-y-1">
-          <div>
-            <h3 className="truncate font-semibold">{fullName}</h3>
-            <p className="truncate text-xs text-muted-foreground">
+        <div className="min-w-0 flex-1">
+          <div className="space-y-0.5">
+            <h3 className="truncate text-sm/5 font-semibold">{fullName}</h3>
+            <p className="truncate text-xs/4 text-muted-foreground">
               @{person.handle}
             </p>
           </div>
           {person.bio ? (
-            <p className="line-clamp-2 text-sm/5 text-muted-foreground">
+            <p className="mt-1.5 line-clamp-2 text-sm/5 text-muted-foreground">
               {person.bio}
             </p>
           ) : null}

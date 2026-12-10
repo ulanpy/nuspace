@@ -6,6 +6,7 @@ import {
   CheckIcon,
   ExternalLinkIcon,
   GlobeIcon,
+  LockIcon,
   PaletteIcon,
   PencilIcon,
   PlusIcon,
@@ -26,17 +27,16 @@ import { Page } from "@/components/shared/page"
 import { PageAction } from "@/components/shared/page/action"
 import { CardGrid, CardGridSkeleton } from "@/components/shared/page/card-grid"
 import { ExternalPageCard } from "@/components/shared/pages/external-page-card"
-import { visibilityLabel } from "@/components/shared/pages/visibilities"
 import { EmptyState } from "@/components/shared/query/boundary"
 import { InfiniteList } from "@/components/shared/query/infinite-list"
 import { SettingsSection } from "@/components/shared/settings/settings-section"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   Empty,
   EmptyContent,
   EmptyDescription,
   EmptyHeader,
+  EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty"
 import { Input } from "@/components/ui/input"
@@ -45,9 +45,10 @@ import { Textarea } from "@/components/ui/textarea"
 import { useDebounced } from "@/hooks/use-debounced"
 import { useInfiniteList } from "@/hooks/use-infinite-list"
 import { useSession } from "@/hooks/use-session"
-import { fetchMyPages, pageOwnership } from "@/lib/pages"
+import { fetchMyPages, fetchSavedPages, pageOwnership } from "@/lib/pages"
 import { PAGE_VISIBILITY_FILTERS } from "@/lib/pages/constants"
 import type { PageOwnership, PageVisibilityValue } from "@/lib/pages/types"
+import { beginLogin } from "@/lib/user"
 import {
   MAX_BIO,
   MAX_LINKS,
@@ -88,8 +89,11 @@ function useMediaSlotActions(slot: ProfileMediaSlot) {
 export function ProfileScreen({ handle }: { handle: string }) {
   const { data: profile } = useSuspenseQuery(profileQueryOptions(handle))
   const session = useSession()
-  const isOwner = Boolean(session && session.user.handle === profile.handle)
-  const canEdit = profile.can_edit
+  const isPrivate = profile.is_private
+  const isOwner = Boolean(
+    !isPrivate && session && session.user.handle === profile.handle
+  )
+  const canEdit = !isPrivate && profile.can_edit
 
   const mySettings = useQuery({
     ...myProfileQueryOptions(),
@@ -111,24 +115,39 @@ export function ProfileScreen({ handle }: { handle: string }) {
   )
   const [linkError, setLinkError] = useState<string | null>(null)
 
-  const [roleTab, setRoleTab] = useState<PageOwnership>("owner")
+  const [roleTab, setRoleTab] = useState<PageOwnership | "saved">("owner")
   const [visibilities, setVisibilities] = useState<PageVisibilityValue[]>([])
   const [pageQuery, setPageQuery] = useState("")
   const debouncedPageQuery = useDebounced(pageQuery)
 
+  const isSavedTab = roleTab === "saved"
+
   const ownerFilters = useMemo(
     () => ({
-      role: roleTab,
+      role: roleTab === "saved" ? undefined : roleTab,
       visibility: visibilities.length > 0 ? visibilities : undefined,
       keyword: debouncedPageQuery || undefined,
     }),
     [roleTab, visibilities, debouncedPageQuery]
   )
 
+  const savedFilters = useMemo(
+    () => ({
+      visibility: visibilities.length > 0 ? visibilities : undefined,
+      keyword: debouncedPageQuery || undefined,
+    }),
+    [visibilities, debouncedPageQuery]
+  )
+
   const myPagesList = useInfiniteList({
     enabled: isOwner,
-    queryKey: qk.pages.mine(ownerFilters),
-    fetchPage: (page) => fetchMyPages(ownerFilters, page),
+    queryKey: isSavedTab
+      ? qk.pages.saved(savedFilters)
+      : qk.pages.mine(ownerFilters),
+    fetchPage: (page) =>
+      isSavedTab
+        ? fetchSavedPages(savedFilters, page)
+        : fetchMyPages(ownerFilters, page),
   })
 
   const filteredOwnedPages = useMemo(() => {
@@ -142,6 +161,34 @@ export function ProfileScreen({ handle }: { handle: string }) {
     visibilities.length > 0 || pageQuery.trim().length > 0
 
   const fullName = `${profile.name} ${profile.surname}`.trim()
+
+  if (isPrivate) {
+    return (
+      <Page title={fullName}>
+        <Empty className="border border-dashed">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <LockIcon aria-hidden />
+            </EmptyMedia>
+            <EmptyTitle>This profile is private</EmptyTitle>
+            <EmptyDescription>
+              {session
+                ? "This person keeps their profile private."
+                : "This profile is private or restricted to signed-in members."}
+            </EmptyDescription>
+          </EmptyHeader>
+          {!session ? (
+            <EmptyContent>
+              <Button variant="outline" onClick={() => beginLogin()}>
+                Sign in
+              </Button>
+            </EmptyContent>
+          ) : null}
+        </Empty>
+      </Page>
+    )
+  }
+
   const initials =
     `${profile.name.charAt(0)}${profile.surname.charAt(0)}`.toUpperCase() ||
     profile.handle.charAt(0).toUpperCase()
@@ -475,7 +522,7 @@ export function ProfileScreen({ handle }: { handle: string }) {
 
       {/* Pages */}
       <SettingsSection
-        title="Pages"
+        title={isOwner ? "My Pages" : "Pages"}
         actions={
           isOwner ? (
             <PageAction icon={PlusIcon} to="/my/create">
@@ -490,14 +537,19 @@ export function ProfileScreen({ handle }: { handle: string }) {
               <Tabs
                 value={roleTab}
                 onValueChange={(next) => {
-                  if (next === "owner" || next === "admin") {
+                  if (
+                    next === "owner" ||
+                    next === "admin" ||
+                    next === "saved"
+                  ) {
                     setRoleTab(next)
                   }
                 }}
               >
                 <TabsList variant="line">
-                  <TabsTrigger value="owner">My</TabsTrigger>
+                  <TabsTrigger value="owner">Owned by me</TabsTrigger>
                   <TabsTrigger value="admin">Shared with me</TabsTrigger>
+                  <TabsTrigger value="saved">Saved</TabsTrigger>
                 </TabsList>
               </Tabs>
 
@@ -522,32 +574,34 @@ export function ProfileScreen({ handle }: { handle: string }) {
               items={filteredOwnedPages}
               getKey={(page) => page.id}
               renderItem={(page) => {
+                const canEditPage = page.permissions.can_edit
                 const isPageOwner = Boolean(
                   session && pageOwnership(page, session.user.sub) === "owner"
                 )
                 return (
                   <ExternalPageCard
                     page={page}
+                    showVisibility
+                    showOwner={roleTab !== "owner"}
                     actions={
-                      <>
-                        <Badge variant="outline">
-                          {visibilityLabel(page.visibility)}
-                        </Badge>
-                        <span className="ml-auto flex gap-2">
-                          <Button
-                            size="icon-sm"
-                            variant="outline"
-                            aria-label={`Design ${page.name}`}
-                            nativeButton={false}
-                            render={
-                              <Link
-                                to="/my/p/$slug/edit"
-                                params={{ slug: page.slug }}
-                              />
-                            }
-                          >
-                            <PaletteIcon aria-hidden />
-                          </Button>
+                      canEditPage || isPageOwner ? (
+                        <>
+                          {canEditPage ? (
+                            <Button
+                              size="icon-sm"
+                              variant="outline"
+                              aria-label={`Design ${page.name}`}
+                              nativeButton={false}
+                              render={
+                                <Link
+                                  to="/my/p/$slug/edit"
+                                  params={{ slug: page.slug }}
+                                />
+                              }
+                            >
+                              <PaletteIcon aria-hidden />
+                            </Button>
+                          ) : null}
                           {isPageOwner ? (
                             <Button
                               size="icon-sm"
@@ -564,14 +618,14 @@ export function ProfileScreen({ handle }: { handle: string }) {
                               <SettingsIcon aria-hidden />
                             </Button>
                           ) : null}
-                        </span>
-                      </>
+                        </>
+                      ) : undefined
                     }
                   />
                 )
               }}
               isPending={myPagesList.isPending}
-              pending={<CardGridSkeleton columns={2} />}
+              pending={<CardGridSkeleton columns={1} variant="compact" />}
               isError={myPagesList.isError}
               error={myPagesList.error}
               refetch={() => {
@@ -588,16 +642,20 @@ export function ProfileScreen({ handle }: { handle: string }) {
                     <EmptyTitle>
                       {hasActiveFilters
                         ? "No pages match your filters"
-                        : roleTab === "admin"
-                          ? "No shared Pages"
-                          : "No visible Pages"}
+                        : roleTab === "saved"
+                          ? "No saved Pages"
+                          : roleTab === "admin"
+                            ? "No shared Pages"
+                            : "No visible Pages"}
                     </EmptyTitle>
                     <EmptyDescription>
                       {hasActiveFilters
                         ? "Try a different tab, visibility filter, or search."
-                        : roleTab === "admin"
-                          ? "Pages you administer appear here."
-                          : "Create your first Page to publish on my.nuspace.kz."}
+                        : roleTab === "saved"
+                          ? "Bookmark Pages to find them quickly here."
+                          : roleTab === "admin"
+                            ? "Pages you administer appear here."
+                            : "Create your first Page to publish on my.nuspace.kz."}
                     </EmptyDescription>
                   </EmptyHeader>
                   {hasActiveFilters ? (
@@ -616,7 +674,7 @@ export function ProfileScreen({ handle }: { handle: string }) {
                 </Empty>
               }
             >
-              {(rendered) => <CardGrid columns={2}>{rendered}</CardGrid>}
+              {(rendered) => <CardGrid columns={1}>{rendered}</CardGrid>}
             </InfiniteList>
           </>
         ) : visitorPages.length === 0 ? (
@@ -625,7 +683,7 @@ export function ProfileScreen({ handle }: { handle: string }) {
             description="No Pages published here yet."
           />
         ) : (
-          <CardGrid columns={2}>
+          <CardGrid columns={1}>
             {visitorPages.map((page) => (
               <ExternalPageCard key={page.id} page={page} />
             ))}

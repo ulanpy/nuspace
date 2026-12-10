@@ -7,7 +7,9 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Index,
+    Integer,
     PrimaryKeyConstraint,
+    SmallInteger,
     String,
     Text,
     text,
@@ -34,7 +36,17 @@ class Page(Base):
     # bypasses `validate_slug` still cannot persist a reserved or malformed
     # slug. Declared here so a future autogenerate does not read the constraint
     # as drift and drop it.
-    __table_args__ = (CheckConstraint("validate_slug(slug)", name="chk_pages_slug"),)
+    __table_args__ = (
+        CheckConstraint("validate_slug(slug)", name="chk_pages_slug"),
+        Index(
+            "ix_pages_directory_ranking",
+            text("vote_score DESC"),
+            text("updated_at DESC"),
+            text("created_at DESC"),
+            "name",
+            "slug",
+        ),
+    )
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, nullable=False)
     name: Mapped[str] = mapped_column(nullable=False, unique=False, index=True)
     description: Mapped[str | None] = mapped_column(nullable=True, unique=False)
@@ -53,6 +65,7 @@ class Page(Base):
     # The text inside the blocks, walked and stripped of HTML by the editor at
     # save time (#439). Searchable; never served back.
     content_text: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    vote_score: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False, index=True)
     updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
 
@@ -102,3 +115,37 @@ class PageAdminLink(Base):
     )
     created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
     revoked_at = Column(DateTime(timezone=True), nullable=True)
+
+
+class PageVote(Base):
+    __tablename__ = "page_votes"
+    __table_args__ = (
+        PrimaryKeyConstraint("page_id", "user_sub"),
+        CheckConstraint("value IN (-1, 1)", name="chk_page_votes_value"),
+    )
+
+    page_id: Mapped[int] = mapped_column(
+        ForeignKey("pages.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    user_sub: Mapped[str] = mapped_column(
+        ForeignKey("users.sub", ondelete="CASCADE"), nullable=False, index=True
+    )
+    value: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+    updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
+
+
+class PageSave(Base):
+    __tablename__ = "page_saves"
+    __table_args__ = (
+        PrimaryKeyConstraint("page_id", "user_sub"),
+        Index("ix_page_saves_user_created", "user_sub", text("created_at DESC")),
+    )
+
+    page_id: Mapped[int] = mapped_column(
+        ForeignKey("pages.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    user_sub: Mapped[str] = mapped_column(
+        ForeignKey("users.sub", ondelete="CASCADE"), nullable=False
+    )
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)

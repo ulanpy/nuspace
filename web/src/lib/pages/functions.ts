@@ -2,14 +2,20 @@ import {
   queryOptions,
   useMutation,
   useQueryClient,
+  type InfiniteData,
   type QueryClient,
+  type QueryKey,
 } from "@tanstack/react-query"
+import { toast } from "sonner"
 import { api, unwrap } from "@/api/client"
+import { apiErrorMessage } from "@/api/errors"
 import { qk } from "@/api/query-keys"
+import type { Paginated } from "@/hooks/use-infinite-list"
 import { pollForMedia } from "@/lib/media"
 import { useMediaUpload, type UploadItem } from "@/hooks/use-media-upload"
 import { assertValidImageBatch } from "@/lib/media"
 import { saveWithMedia } from "@/lib/media"
+import type { Profile } from "@/lib/profiles/types"
 import type {
   AdminLink,
   AdminLinkAcceptResult,
@@ -21,6 +27,7 @@ import type {
   PageSort,
   PageUpdate,
   PageVisibilityValue,
+  PageVoteValue,
 } from "./types"
 import { MAX_PAGES_PER_OWNER, PAGE_OWNERSHIP } from "./constants"
 import { hostOf, serviceByKey } from "@/lib/hosts"
@@ -83,6 +90,31 @@ export function fetchMyPages(
           sort,
           order,
           ...(hasContent ? { has_content: true } : {}),
+        },
+      },
+    })
+  )
+}
+
+/** One page of the viewer's saved Pages (`GET /pages/saved`). */
+export function fetchSavedPages(
+  {
+    keyword,
+    visibility,
+  }: {
+    keyword?: string
+    visibility?: PageVisibilityValue[]
+  },
+  { page, size }: { page: number; size: number }
+) {
+  return unwrap(
+    api.GET("/pages/saved", {
+      params: {
+        query: {
+          page,
+          size,
+          keyword,
+          visibility,
         },
       },
     })
@@ -597,6 +629,227 @@ export function useAcceptPageAdminLink() {
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: qk.pages.all() })
       await queryClient.invalidateQueries({ queryKey: qk.profiles.details() })
+    },
+  })
+}
+
+export interface PageEngagementFields {
+  slug: string
+  vote_score: number
+  my_vote: PageVoteValue
+  is_saved: boolean
+}
+
+function isPageEngagementItem(value: unknown): value is PageEngagementFields {
+  if (typeof value !== "object" || value === null) return false
+  return (
+    "slug" in value &&
+    typeof value.slug === "string" &&
+    "vote_score" in value &&
+    typeof value.vote_score === "number" &&
+    "my_vote" in value &&
+    (value.my_vote === -1 || value.my_vote === 0 || value.my_vote === 1) &&
+    "is_saved" in value &&
+    typeof value.is_saved === "boolean"
+  )
+}
+
+function isInfinitePageChunk(value: unknown): value is Paginated<Page> {
+  if (typeof value !== "object" || value === null) return false
+  if ("items" in value && value.items !== undefined) {
+    return Array.isArray(value.items) && value.items.every(isPageEngagementItem)
+  }
+  return "total" in value && "page" in value && "size" in value
+}
+
+function isInfinitePageList(
+  value: unknown
+): value is InfiniteData<Paginated<Page>> {
+  if (typeof value !== "object" || value === null) return false
+  return (
+    "pages" in value &&
+    Array.isArray(value.pages) &&
+    value.pages.every(isInfinitePageChunk) &&
+    "pageParams" in value &&
+    Array.isArray(value.pageParams)
+  )
+}
+
+function isProfileWithPages(value: unknown): value is Profile {
+  if (typeof value !== "object" || value === null) return false
+  return (
+    "handle" in value &&
+    typeof value.handle === "string" &&
+    "pages" in value &&
+    Array.isArray(value.pages) &&
+    value.pages.every(isPageEngagementItem)
+  )
+}
+
+export function applyOptimisticVote<T extends PageEngagementFields>(
+  item: T,
+  nextVote: PageVoteValue
+): T {
+  const currentVote = item.my_vote ?? 0
+  if (currentVote === nextVote) return item
+  return {
+    ...item,
+    my_vote: nextVote,
+    vote_score: item.vote_score + (nextVote - currentVote),
+  }
+}
+
+export function patchInfinitePageList(
+  infinite: InfiniteData<Paginated<Page>>,
+  slug: string,
+  updater: <T extends PageEngagementFields>(item: T) => T
+): InfiniteData<Paginated<Page>> {
+  let changed = false
+  const nextPages = infinite.pages.map((chunk) => {
+    if (!chunk.items) return chunk
+    let chunkChanged = false
+    const nextItems = chunk.items.map((item) => {
+      if (item.slug !== slug) return item
+      const updated = updater(item)
+      if (updated !== item) chunkChanged = true
+      return updated
+    })
+    if (!chunkChanged) return chunk
+    changed = true
+    return { ...chunk, items: nextItems }
+  })
+  return changed ? { ...infinite, pages: nextPages } : infinite
+}
+
+export function patchProfilePageList(
+  profile: Profile,
+  slug: string,
+  updater: <T extends PageEngagementFields>(item: T) => T
+): Profile {
+  const pages = profile.pages ?? []
+  let changed = false
+  const nextPages = pages.map((item) => {
+    if (item.slug !== slug) return item
+    const updated = updater(item)
+    if (updated !== item) changed = true
+    return updated
+  })
+  return changed ? { ...profile, pages: nextPages } : profile
+}
+
+export function patchPageEngagementInQueryData(
+  data: unknown,
+  slug: string,
+  updater: <T extends PageEngagementFields>(item: T) => T
+): unknown {
+  if (isInfinitePageList(data)) {
+    return patchInfinitePageList(data, slug, updater)
+  }
+  if (isProfileWithPages(data)) {
+    return patchProfilePageList(data, slug, updater)
+  }
+  if (isPageEngagementItem(data) && data.slug === slug) {
+    return updater(data)
+  }
+  return data
+}
+
+function patchCachedPageEngagement(
+  queryClient: QueryClient,
+  slug: string,
+  updater: <T extends PageEngagementFields>(item: T) => T
+): Array<[QueryKey, unknown]> {
+  const snapshots: Array<[QueryKey, unknown]> = []
+  for (const prefix of [qk.pages.all(), qk.profiles.details()]) {
+    for (const [key, data] of queryClient.getQueriesData({ queryKey: prefix })) {
+      const next = patchPageEngagementInQueryData(data, slug, updater)
+      if (next !== data) {
+        snapshots.push([key, data])
+        queryClient.setQueryData(key, next)
+      }
+    }
+  }
+  return snapshots
+}
+
+/** Upvote, downvote, or clear the caller's vote on a Page with optimistic cache patching. */
+export function useVotePage() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ slug, value }: { slug: string; value: PageVoteValue }) =>
+      unwrap(
+        api.PUT("/pages/{slug}/vote", {
+          params: { path: { slug } },
+          body: { value },
+        })
+      ),
+    onMutate: async ({ slug, value }) => {
+      await queryClient.cancelQueries({ queryKey: qk.pages.all() })
+      await queryClient.cancelQueries({ queryKey: qk.profiles.details() })
+      const snapshots = patchCachedPageEngagement(queryClient, slug, (item) =>
+        applyOptimisticVote(item, value)
+      )
+      return { snapshots }
+    },
+    onSuccess: (result, { slug }) => {
+      patchCachedPageEngagement(queryClient, slug, (item) => ({
+        ...item,
+        vote_score: result.vote_score,
+        my_vote: result.my_vote,
+      }))
+    },
+    onError: (error, _variables, context) => {
+      for (const [key, previous] of context?.snapshots ?? []) {
+        queryClient.setQueryData(key, previous)
+      }
+      toast.error(apiErrorMessage(error, "Could not update vote. Try again."))
+    },
+  })
+}
+
+/** Bookmark or unbookmark a Page with optimistic in-place cache patching. */
+export function useToggleSavePage() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ slug, saved }: { slug: string; saved: boolean }) =>
+      saved
+        ? unwrap(
+            api.PUT("/pages/{slug}/save", {
+              params: { path: { slug } },
+            })
+          )
+        : unwrap(
+            api.DELETE("/pages/{slug}/save", {
+              params: { path: { slug } },
+            })
+          ),
+    onMutate: async ({ slug, saved }) => {
+      await queryClient.cancelQueries({ queryKey: qk.pages.all() })
+      await queryClient.cancelQueries({ queryKey: qk.profiles.details() })
+      const snapshots = patchCachedPageEngagement(queryClient, slug, (item) =>
+        item.is_saved === saved ? item : { ...item, is_saved: saved }
+      )
+      return { snapshots }
+    },
+    onSuccess: (result, { slug }) => {
+      patchCachedPageEngagement(queryClient, slug, (item) => ({
+        ...item,
+        is_saved: result.is_saved,
+      }))
+      void queryClient.invalidateQueries({
+        queryKey: qk.pages.savedAll(),
+        refetchType: "inactive",
+      })
+    },
+    onError: (error, _variables, context) => {
+      for (const [key, previous] of context?.snapshots ?? []) {
+        queryClient.setQueryData(key, previous)
+      }
+      toast.error(
+        apiErrorMessage(error, "Could not update bookmark. Try again.")
+      )
     },
   })
 }

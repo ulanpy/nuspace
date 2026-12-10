@@ -40,6 +40,7 @@ def _page(slug: str = "club") -> SimpleNamespace:
         owner="owner",
         slug=slug,
         page_content={},
+        vote_score=0,
         created_at=datetime(2026, 1, 1, tzinfo=timezone.utc),
         updated_at=datetime(2026, 1, 1, tzinfo=timezone.utc),
         owner_user=None,
@@ -51,6 +52,8 @@ def _list_service(pages: list | None = None):
     repo.admin_page_ids = _async_return(set())
     repo.list_pages = _async_return((pages if pages is not None else [], 0, False))
     repo.list_media = _async_return([])
+    repo.get_viewer_votes = _async_return({})
+    repo.get_viewer_saved_ids = _async_return(set())
 
     uow = MagicMock()
     uow.get_repo = MagicMock(return_value=repo)
@@ -373,3 +376,36 @@ def test_the_whitelist_covers_exactly_the_accepted_values() -> None:
     and a column missing from the enum is a sort the UI cannot reach.
     """
     assert set(_PAGE_SORT_COLUMNS) == set(PageSort)
+
+
+def test_browsable_directory_sorts_by_vote_score_and_recency_then_name_and_slug() -> None:
+    assert _order_by(scope="browsable") == (
+        "pages.vote_score DESC, "
+        "pages.updated_at DESC, "
+        "pages.created_at DESC, "
+        "pages.name ASC, "
+        "pages.slug ASC"
+    )
+
+
+def test_saved_conditions_enforce_visibility_and_managers() -> None:
+    compiled = str(
+        select(Page)
+        .where(
+            *PageRepository._saved_conditions(
+                viewer_sub="member-1",
+                tiers=MEMBER_TIERS,
+                visibility=[PageVisibility.public],
+            )
+        )
+        .compile(dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True})
+    ).split("WHERE", 1)[1]
+
+    assert "'public'" in compiled and "'internal'" in compiled
+    assert "pages.owner = 'member-1'" in compiled
+    assert "page_admins" in compiled
+    assert "pages.visibility IN ('public')" in compiled
+
+    assert (
+        PageRepository._saved_conditions(viewer_sub="root", tiers=ALL_TIERS, visibility=None) == []
+    )

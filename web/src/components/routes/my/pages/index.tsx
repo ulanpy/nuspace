@@ -75,9 +75,9 @@ export function PagesDirectoryScreen({ search, onSearchChange }: PagesProps) {
       <InfiniteList
         items={list.items}
         getKey={(page) => page.id}
-        renderItem={(page) => <ExternalPageCard page={page} />}
+        renderItem={(page) => <ExternalPageCard page={page} showOwner />}
         isPending={list.isPending}
-        pending={<CardGridSkeleton columns={2} />}
+        pending={<CardGridSkeleton columns={1} variant="compact" />}
         isError={list.isError}
         error={list.error}
         refetch={() => {
@@ -99,7 +99,7 @@ export function PagesDirectoryScreen({ search, onSearchChange }: PagesProps) {
           />
         }
       >
-        {(rendered) => <CardGrid columns={2}>{rendered}</CardGrid>}
+        {(rendered) => <CardGrid columns={1}>{rendered}</CardGrid>}
       </InfiniteList>
     </Page>
   )

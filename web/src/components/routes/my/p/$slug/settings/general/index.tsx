@@ -203,11 +203,13 @@ export function GeneralSettings({ page }: { page: PageEntity }) {
         items,
       })
       toast.success(
-        choice.kind === "remove" ? "Banner removed." : "Banner updated."
+        choice.kind === "remove" ? "Thumbnail removed." : "Thumbnail updated."
       )
       setBannerDialogOpen(false)
     } catch (error) {
-      toast.error(apiErrorMessage(error, "Could not update banner. Try again."))
+      toast.error(
+        apiErrorMessage(error, "Could not update thumbnail. Try again.")
+      )
     }
   }
 
@@ -282,10 +284,10 @@ export function GeneralSettings({ page }: { page: PageEntity }) {
           </Item>
 
           <Item variant="muted">
-            <div className="aspect-3/1 w-28 shrink-0 overflow-hidden rounded-md border border-border bg-page/10">
+            <div className="aspect-video w-28 shrink-0 overflow-hidden rounded-md border border-border bg-page/10">
               <ResilientImage
                 src={existingBanner?.url ?? null}
-                alt="Page banner"
+                alt="Page thumbnail"
                 containerClassName="size-full"
                 fallback={
                   <span aria-hidden className="block size-full bg-page/10" />
@@ -293,9 +295,9 @@ export function GeneralSettings({ page }: { page: PageEntity }) {
               />
             </div>
             <ItemContent>
-              <ItemTitle>Banner</ItemTitle>
+              <ItemTitle>Thumbnail</ItemTitle>
               <ItemDescription className="line-clamp-none">
-                Recommended: 1200 × 400 px (3:1).
+                Recommended: 640 × 360 px (16:9).
               </ItemDescription>
             </ItemContent>
             <ItemActions className="ml-auto">
@@ -306,7 +308,7 @@ export function GeneralSettings({ page }: { page: PageEntity }) {
                 onClick={() => setBannerDialogOpen(true)}
               >
                 <CameraIcon aria-hidden />
-                Edit banner
+                Edit thumbnail
               </Button>
             </ItemActions>
           </Item>
@@ -364,6 +366,12 @@ export function GeneralSettings({ page }: { page: PageEntity }) {
         open={bannerDialogOpen}
         onOpenChange={setBannerDialogOpen}
         current={existingBanner?.url ?? null}
+        title="Edit thumbnail"
+        description="Recommended: 640 × 360 px (16:9). Other sizes are center-cropped to fit."
+        emptyLabel="No thumbnail"
+        targetWidth={640}
+        targetHeight={360}
+        aspectClassName="aspect-video"
         isPending={updatePage.isPending}
         onSave={saveBanner}
       />

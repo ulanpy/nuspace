@@ -2,7 +2,7 @@ from collections.abc import Collection
 from typing import List, Literal, Tuple
 
 from httpx import AsyncClient
-from sqlalchemy import and_, case, exists, func, or_, select
+from sqlalchemy import and_, case, delete, exists, func, or_, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute, selectinload
@@ -12,7 +12,14 @@ from backend.common.utils import meilisearch
 from backend.modules.auth.models import User
 from backend.modules.media.models import EntityType, Media, MediaFormat
 from backend.modules.pages.constants import PageAdminSort, PageRole, PageSort
-from backend.modules.pages.models.page import Page, PageAdmin, PageAdminLink, PageVisibility
+from backend.modules.pages.models.page import (
+    Page,
+    PageAdmin,
+    PageAdminLink,
+    PageSave,
+    PageVisibility,
+    PageVote,
+)
 from backend.modules.pages.models.page_template import PageTemplate
 from backend.modules.pages.search_indexes import PAGES_INDEX
 from backend.modules.shared.visibility import ALL_TIERS
@@ -242,16 +249,21 @@ class PageRepository:
         name sort.
         """
         if sort is None:
+            if scope == "browsable":
+                return [
+                    Page.vote_score.desc(),
+                    Page.updated_at.desc(),
+                    Page.created_at.desc(),
+                    Page.name.asc(),
+                    Page.slug.asc(),
+                ]
             has_media = exists(
                 select(Media.id).where(
                     Media.entity_id == Page.id,
                     Media.entity_type == EntityType.pages,
                 )
             )
-            clauses = [has_media.desc(), Page.name.asc()]
-            if scope == "mine":
-                clauses.insert(0, (Page.owner == viewer_sub).desc())
-            return clauses
+            return [(Page.owner == viewer_sub).desc(), has_media.desc(), Page.name.asc()]
         # `Page.id` is the tiebreaker for the same reason `PageAdmin.user_sub`
         # is one in `list_admins_page`: OFFSET pagination over a
         # non-deterministic order drops and repeats rows across page
@@ -516,3 +528,163 @@ class PageRepository:
         stmt = select(PageAdminLink).where(PageAdminLink.token_hash == token_hash)
         result = await self.db_session.execute(stmt)
         return result.scalars().first()
+
+    @classmethod
+    def _saved_conditions(
+        cls,
+        *,
+        viewer_sub: str,
+        tiers: Collection[PageVisibility],
+        visibility: list[PageVisibility] | None = None,
+    ) -> list:
+        if ALL_TIERS <= set(tiers):
+            conditions: list = []
+        else:
+            administered = select(PageAdmin.page_id).where(PageAdmin.user_sub == viewer_sub)
+            conditions = [
+                or_(
+                    Page.visibility.in_(sorted(tiers, key=list(PageVisibility).index)),
+                    Page.owner == viewer_sub,
+                    Page.id.in_(administered),
+                )
+            ]
+        if visibility:
+            conditions.append(Page.visibility.in_(visibility))
+        return conditions
+
+    async def list_saved_pages(
+        self,
+        *,
+        page: int,
+        size: int,
+        viewer_sub: str,
+        tiers: Collection[PageVisibility],
+        keyword: str | None = None,
+        visibility: list[PageVisibility] | None = None,
+    ) -> Tuple[List[Page], int]:
+        conditions = self._saved_conditions(
+            viewer_sub=viewer_sub, tiers=tiers, visibility=visibility
+        )
+        cleaned_keyword = keyword.strip() if keyword else None
+        if cleaned_keyword:
+            needle = (
+                "%"
+                + cleaned_keyword.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+                + "%"
+            )
+            conditions.append(
+                or_(
+                    Page.name.ilike(needle, escape="\\"),
+                    Page.slug.ilike(needle, escape="\\"),
+                    Page.description.ilike(needle, escape="\\"),
+                )
+            )
+
+        join_clause = and_(PageSave.page_id == Page.id, PageSave.user_sub == viewer_sub)
+        page_num = max(1, page or 1)
+        stmt = (
+            select(Page)
+            .join(PageSave, join_clause)
+            .where(*conditions)
+            .options(selectinload(Page.owner_user))
+            .order_by(PageSave.created_at.desc(), Page.id.desc())
+            .offset((page_num - 1) * size)
+            .limit(size)
+        )
+        result = await self.db_session.execute(stmt)
+        pages = list(result.scalars().all())
+
+        count_stmt = (
+            select(func.count())
+            .select_from(Page)
+            .join(PageSave, join_clause)
+            .where(*conditions)
+        )
+        count_result = await self.db_session.execute(count_stmt)
+        return pages, count_result.scalar() or 0
+
+    async def get_viewer_votes(
+        self, page_ids: List[int], user_sub: str
+    ) -> dict[int, Literal[-1, 1]]:
+        if not page_ids:
+            return {}
+        stmt = select(PageVote.page_id, PageVote.value).where(
+            PageVote.user_sub == user_sub,
+            PageVote.page_id.in_(page_ids),
+        )
+        result = await self.db_session.execute(stmt)
+        return {
+            page_id: 1 if value > 0 else -1
+            for page_id, value in result.all()
+            if value in (-1, 1)
+        }
+
+    async def get_viewer_saved_ids(self, page_ids: List[int], user_sub: str) -> set[int]:
+        if not page_ids:
+            return set()
+        stmt = select(PageSave.page_id).where(
+            PageSave.user_sub == user_sub,
+            PageSave.page_id.in_(page_ids),
+        )
+        result = await self.db_session.execute(stmt)
+        return set(result.scalars().all())
+
+    async def set_vote(
+        self, page_id: int, user_sub: str, value: Literal[-1, 0, 1]
+    ) -> tuple[int, Literal[-1, 0, 1]]:
+        await self.db_session.execute(
+            text("SELECT pg_advisory_xact_lock(hashtext(:lock_key))"),
+            {"lock_key": f"page_vote:{page_id}:{user_sub}"},
+        )
+        stmt = select(PageVote).where(
+            PageVote.page_id == page_id,
+            PageVote.user_sub == user_sub,
+        )
+        existing = (await self.db_session.execute(stmt)).scalars().first()
+        old_value = existing.value if existing is not None else 0
+
+        if value == 0:
+            if existing is not None:
+                await self.db_session.delete(existing)
+        elif existing is not None:
+            existing.value = value
+            existing.updated_at = utc_now()
+        else:
+            self.db_session.add(PageVote(page_id=page_id, user_sub=user_sub, value=value))
+        await self.db_session.flush()
+
+        delta = value - old_value
+        if delta != 0:
+            # Raw SQL avoids ORM `onupdate=utc_now` bumping `pages.updated_at`
+            # on votes, which would game the directory's recency tie-breaker.
+            res = await self.db_session.execute(
+                text(
+                    "UPDATE pages SET vote_score = vote_score + :delta "
+                    "WHERE id = :page_id RETURNING vote_score"
+                ),
+                {"delta": delta, "page_id": page_id},
+            )
+            new_score = res.scalar_one()
+        else:
+            res = await self.db_session.execute(
+                select(Page.vote_score).where(Page.id == page_id)
+            )
+            new_score = res.scalar_one()
+        return int(new_score), value
+
+    async def save_page(self, page_id: int, user_sub: str) -> None:
+        stmt = (
+            insert(PageSave)
+            .values(page_id=page_id, user_sub=user_sub, created_at=utc_now())
+            .on_conflict_do_nothing(index_elements=["page_id", "user_sub"])
+        )
+        await self.db_session.execute(stmt)
+        await self.db_session.flush()
+
+    async def unsave_page(self, page_id: int, user_sub: str) -> None:
+        stmt = delete(PageSave).where(
+            PageSave.page_id == page_id,
+            PageSave.user_sub == user_sub,
+        )
+        await self.db_session.execute(stmt)
+        await self.db_session.flush()

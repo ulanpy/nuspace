@@ -146,6 +146,28 @@ async def get_my_pages(
     )
 
 
+@router.get("/pages/saved", response_model=schemas.ListPage)
+async def get_saved_pages(
+    request: Request,
+    user: Annotated[tuple[dict, dict], Depends(get_creds_or_401)],
+    size: int = Query(20, ge=1, le=100),
+    page: int = 1,
+    infra: Infra = Depends(get_infra),
+    page_service: PageService = Depends(get_page_service),
+    keyword: str | None = Query(default=None, description="Search keyword for saved pages"),
+    visibility: list[PageVisibility] | None = Query(default=None),
+) -> schemas.ListPage:
+    """Pages the caller bookmarked that are still visible to them (ADR 0011)."""
+    return await page_service.list_saved_pages(
+        infra=infra,
+        user=user,
+        page=page,
+        size=size,
+        keyword=keyword,
+        visibility=visibility,
+    )
+
+
 @router.get("/pages/{slug}", response_model=schemas.PageResponse)
 async def get_page(
     request: Request,
@@ -184,6 +206,40 @@ async def delete_page(
 ):
     """Deletes a page. Owner or site admin only."""
     await page_service.delete_page(infra=infra, slug=slug, user=user)
+
+
+@router.put("/pages/{slug}/vote", response_model=schemas.PageVoteResponse)
+async def vote_page(
+    request: Request,
+    slug: str,
+    body: schemas.PageVoteRequest,
+    user: Annotated[tuple[dict, dict], Depends(get_creds_or_401)],
+    page_service: PageService = Depends(get_page_service),
+) -> schemas.PageVoteResponse:
+    """Set or clear the caller's vote (+1, -1, or 0) on a visible Page."""
+    return await page_service.vote_page(slug=slug, value=body.value, user=user)
+
+
+@router.put("/pages/{slug}/save", response_model=schemas.PageSaveResponse)
+async def save_page(
+    request: Request,
+    slug: str,
+    user: Annotated[tuple[dict, dict], Depends(get_creds_or_401)],
+    page_service: PageService = Depends(get_page_service),
+) -> schemas.PageSaveResponse:
+    """Bookmark a visible Page for the caller (idempotent)."""
+    return await page_service.save_page(slug=slug, user=user)
+
+
+@router.delete("/pages/{slug}/save", response_model=schemas.PageSaveResponse)
+async def unsave_page(
+    request: Request,
+    slug: str,
+    user: Annotated[tuple[dict, dict], Depends(get_creds_or_401)],
+    page_service: PageService = Depends(get_page_service),
+) -> schemas.PageSaveResponse:
+    """Remove a Page bookmark for the caller (idempotent)."""
+    return await page_service.unsave_page(slug=slug, user=user)
 
 
 @router.patch("/pages/{slug}/owner", response_model=schemas.PageResponse)

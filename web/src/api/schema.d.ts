@@ -305,6 +305,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pages/saved": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Saved Pages
+         * @description Pages the caller bookmarked that are still visible to them (ADR 0011).
+         */
+        get: operations["get_saved_pages_pages_saved_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pages/{slug}": {
         parameters: {
             query?: never;
@@ -331,6 +351,50 @@ export interface paths {
          * @description Updates fields of an existing page. Owner, page admin or site admin only.
          */
         patch: operations["update_page_pages__slug__patch"];
+        trace?: never;
+    };
+    "/pages/{slug}/vote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Vote Page
+         * @description Set or clear the caller's vote (+1, -1, or 0) on a visible Page.
+         */
+        put: operations["vote_page_pages__slug__vote_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pages/{slug}/save": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save Page
+         * @description Bookmark a visible Page for the caller (idempotent).
+         */
+        put: operations["save_page_pages__slug__save_put"];
+        post?: never;
+        /**
+         * Unsave Page
+         * @description Remove a Page bookmark for the caller (idempotent).
+         */
+        delete: operations["unsave_page_pages__slug__save_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/pages/{slug}/owner": {
@@ -3124,6 +3188,11 @@ export interface components {
             /** Owner */
             owner?: string | null;
             /**
+             * Vote Score
+             * @default 0
+             */
+            vote_score: number;
+            /**
              * Created At
              * Format: date-time
              */
@@ -3152,6 +3221,17 @@ export interface components {
              *     }
              */
             permissions: components["schemas"]["ResourcePermissions"];
+            /**
+             * My Vote
+             * @default 0
+             * @enum {integer}
+             */
+            my_vote: -1 | 0 | 1;
+            /**
+             * Is Saved
+             * @default false
+             */
+            is_saved: boolean;
         };
         /**
          * PageRole
@@ -3204,6 +3284,11 @@ export interface components {
              * @constant
              */
             borderRadius: "12px";
+        };
+        /** PageSaveResponse */
+        PageSaveResponse: {
+            /** Is Saved */
+            is_saved: boolean;
         };
         /**
          * PageSort
@@ -3311,6 +3396,24 @@ export interface components {
          * @enum {string}
          */
         PageVisibility: "private" | "internal" | "public";
+        /** PageVoteRequest */
+        PageVoteRequest: {
+            /**
+             * Value
+             * @enum {integer}
+             */
+            value: -1 | 0 | 1;
+        };
+        /** PageVoteResponse */
+        PageVoteResponse: {
+            /** Vote Score */
+            vote_score: number;
+            /**
+             * My Vote
+             * @enum {integer}
+             */
+            my_vote: -1 | 0 | 1;
+        };
         /** PlannerAutoBuildResponse */
         PlannerAutoBuildResponse: {
             /** Scheduled */
@@ -3550,6 +3653,27 @@ export interface components {
             visibility: components["schemas"]["PageVisibility"];
             /** Banner */
             banner?: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /**
+             * Vote Score
+             * @default 0
+             */
+            vote_score: number;
+            /**
+             * My Vote
+             * @default 0
+             * @enum {integer}
+             */
+            my_vote: -1 | 0 | 1;
+            /**
+             * Is Saved
+             * @default false
+             */
+            is_saved: boolean;
         };
         /**
          * ProfileResponse
@@ -3580,6 +3704,11 @@ export interface components {
             pages?: components["schemas"]["ProfilePageItem"][];
             /** Can Edit */
             can_edit: boolean;
+            /**
+             * Is Private
+             * @default false
+             */
+            is_private: boolean;
         };
         /**
          * ProfileSettingsResponse
@@ -3905,6 +4034,8 @@ export interface components {
             surname: string;
             /** Picture */
             picture: string;
+            /** Handle */
+            handle?: string | null;
         };
         /** SignedUrlRequest */
         SignedUrlRequest: {
@@ -4702,6 +4833,45 @@ export interface operations {
             };
         };
     };
+    get_saved_pages_pages_saved_get: {
+        parameters: {
+            query?: {
+                size?: number;
+                page?: number;
+                /** @description Search keyword for saved pages */
+                keyword?: string | null;
+                visibility?: components["schemas"]["PageVisibility"][] | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+                refresh_token?: string | null;
+                app_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_page_pages__slug__get: {
         parameters: {
             query?: never;
@@ -4796,6 +4966,115 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PageResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    vote_page_pages__slug__vote_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+                refresh_token?: string | null;
+                app_token?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageVoteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageVoteResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_page_pages__slug__save_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+                refresh_token?: string | null;
+                app_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageSaveResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unsave_page_pages__slug__save_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+                refresh_token?: string | null;
+                app_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageSaveResponse"];
                 };
             };
             /** @description Validation Error */

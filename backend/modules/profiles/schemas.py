@@ -1,3 +1,5 @@
+from datetime import datetime
+from typing import Literal
 from urllib.parse import urlparse
 
 from pydantic import BaseModel, Field, field_validator, model_validator
@@ -46,6 +48,10 @@ class ProfilePageItem(BaseModel):
     description: str | None = None
     visibility: PageVisibility
     banner: str | None = None
+    updated_at: datetime
+    vote_score: int = 0
+    my_vote: Literal[-1, 0, 1] = 0
+    is_saved: bool = False
 
 
 class ProfileSettingsResponse(BaseModel):
@@ -116,6 +122,7 @@ class ProfileResponse(BaseModel):
     banner: str | None = Field(description="The banner's URL; null when none is set")
     pages: list[ProfilePageItem] = Field(default_factory=list)
     can_edit: bool
+    is_private: bool = False
 
 
 class ProfileListItem(BaseModel):

@@ -131,6 +131,7 @@ def _read_service(*, visibility: PageVisibility, viewer_is_page_admin: bool):
         owner="owner",
         slug="club",
         page_content={},
+        vote_score=0,
         created_at=datetime(2026, 1, 1, tzinfo=timezone.utc),
         updated_at=datetime(2026, 1, 1, tzinfo=timezone.utc),
         owner_user=None,
@@ -141,6 +142,8 @@ def _read_service(*, visibility: PageVisibility, viewer_is_page_admin: bool):
     repo.is_admin = AsyncMock(return_value=viewer_is_page_admin)
     repo.load_relations = _async_return(None)
     repo.list_media = _async_return([])
+    repo.get_viewer_votes = _async_return({})
+    repo.get_viewer_saved_ids = _async_return(set())
 
     uow = MagicMock()
     uow.get_repo = MagicMock(return_value=repo)

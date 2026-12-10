@@ -118,6 +118,8 @@ function LayoutCopyCard({
     <ExternalPageCard
       page={page}
       interactive={false}
+      showEngagement={false}
+      showOwner
       actions={
         <>
           <Button
@@ -139,7 +141,6 @@ function LayoutCopyCard({
           <Button
             variant="secondary"
             size="sm"
-            className="ml-auto"
             onClick={() => onUse(page)}
           >
             <CopyIcon aria-hidden />
@@ -304,7 +305,7 @@ export function CreatePageScreen() {
                 />
               )}
               isPending={existingPending}
-              pending={<CardGridSkeleton columns={2} />}
+              pending={<CardGridSkeleton columns={1} variant="compact" />}
               isError={existingError}
               error={mineList.error ?? browsableList.error}
               refetch={() => {
@@ -330,7 +331,7 @@ export function CreatePageScreen() {
                 />
               }
             >
-              {(rendered) => <CardGrid columns={2}>{rendered}</CardGrid>}
+              {(rendered) => <CardGrid columns={1}>{rendered}</CardGrid>}
             </InfiniteList>
           </TabsContent>
         </Tabs>

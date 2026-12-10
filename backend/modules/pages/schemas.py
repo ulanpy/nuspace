@@ -65,6 +65,7 @@ class BasePage(BaseModel):
     slug: str
     page_content: dict
     owner: str | None = None
+    vote_score: int = 0
     created_at: datetime
     updated_at: datetime
 
@@ -78,6 +79,21 @@ class PageResponse(BasePage):
     owner_user: ShortUserResponse | None = None
     media: List[MediaResponse] = []
     permissions: ResourcePermissions = ResourcePermissions()
+    my_vote: Literal[-1, 0, 1] = 0
+    is_saved: bool = False
+
+
+class PageVoteRequest(BaseModel):
+    value: Literal[-1, 0, 1]
+
+
+class PageVoteResponse(BaseModel):
+    vote_score: int
+    my_vote: Literal[-1, 0, 1]
+
+
+class PageSaveResponse(BaseModel):
+    is_saved: bool
 
 
 class AdminResponse(BaseModel):

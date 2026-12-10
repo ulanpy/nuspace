@@ -3,11 +3,14 @@ import { describe, it } from "node:test"
 import { isPageAdminSort, isPageSort } from "./constants"
 import {
   adminPageActions,
+  applyOptimisticVote,
   hasNonEmptyContent,
   mergeUniqueNonEmptyPages,
   pageAddress,
   pageOwnership,
   pageStats,
+  patchInfinitePageList,
+  patchProfilePageList,
   sortingToSearch,
   suggestAvailableSlugs,
 } from "./functions"
@@ -50,6 +53,9 @@ const pageWith = (owner: string | null, ownerUserSub?: string): Page => ({
       : { sub: ownerUserSub, name: "Ada", surname: "L", picture: "" },
   media: [],
   permissions: NO_PERMISSIONS,
+  vote_score: 0,
+  my_vote: 0,
+  is_saved: false,
 })
 
 describe("pageOwnership", () => {
@@ -286,5 +292,84 @@ describe("mergeUniqueNonEmptyPages", () => {
       ),
       ["filled-mine", "filled-other"]
     )
+  })
+})
+
+describe("page engagement optimistic helpers", () => {
+  it("computes optimistic vote score deltas across switches and clears", () => {
+    const base = pageWith("me")
+    const upvoted = applyOptimisticVote(base, 1)
+    assert.equal(upvoted.my_vote, 1)
+    assert.equal(upvoted.vote_score, 1)
+
+    const switched = applyOptimisticVote(upvoted, -1)
+    assert.equal(switched.my_vote, -1)
+    assert.equal(switched.vote_score, -1)
+
+    const cleared = applyOptimisticVote(switched, 0)
+    assert.equal(cleared.my_vote, 0)
+    assert.equal(cleared.vote_score, 0)
+  })
+
+  it("patches matching slug in place across infinite lists, profiles, and details", () => {
+    const first = pageWith("me")
+    const second = { ...pageWith("other"), id: 2, slug: "chess-club" }
+    const infinite = {
+      pageParams: [1],
+      pages: [
+        {
+          items: [first, second],
+          total: 2,
+          page: 1,
+          size: 20,
+          total_pages: 1,
+          has_next: false,
+        },
+      ],
+    }
+
+    const patchedInfinite = patchInfinitePageList(
+      infinite,
+      "chess-club",
+      (item) => ({ ...item, is_saved: true, vote_score: 5, my_vote: 1 })
+    )
+
+    assert.deepEqual(
+      patchedInfinite.pages[0].items?.map((p) => p.slug),
+      ["robotics-club", "chess-club"]
+    )
+    assert.equal(patchedInfinite.pages[0].items?.[0].is_saved, false)
+    assert.equal(patchedInfinite.pages[0].items?.[1].is_saved, true)
+    assert.equal(patchedInfinite.pages[0].items?.[1].vote_score, 5)
+
+    const profile = {
+      handle: "ada",
+      name: "Ada",
+      surname: "L",
+      bio: null,
+      links: [],
+      picture: null,
+      banner: null,
+      can_edit: false,
+      is_private: false,
+      pages: [
+        {
+          id: 2,
+          slug: "chess-club",
+          name: "Chess Club",
+          visibility: "public" as const,
+          updated_at: "2026-01-01T00:00:00Z",
+          vote_score: 0,
+          my_vote: 0 as const,
+          is_saved: false,
+        },
+      ],
+    }
+    const patchedProfile = patchProfilePageList(
+      profile,
+      "chess-club",
+      (item) => ({ ...item, is_saved: true })
+    )
+    assert.equal(patchedProfile.pages?.[0].is_saved, true)
   })
 })

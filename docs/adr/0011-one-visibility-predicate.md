@@ -39,6 +39,11 @@ listing its admins) answers 404 before any permission check can answer 403.
 A link-preview card is the one exception to the status code, not to the rule:
 a bot is never handed an error body, so a hidden record's preview is the
 generic card built from the path alone, which confirms nothing either.
+Similarly, `GET /profiles/{handle}` returns `200` with `is_private=True` and
+only the person's already-public Page author identity (`handle`, `name`,
+`surname`) while withholding all profile content (`bio`, `links`, media, and
+`pages`), so clicking an author's name on a visible Page shows a clear
+private-profile notice instead of a dead 404; nonexistent handles still 404.
 
 A list narrows its query with `tiers_open_to(viewer)`, which is the same
 predicate with managers left out, and then keeps only the rows `visible_to`

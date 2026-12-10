@@ -198,20 +198,39 @@ async def test_reading_a_profile_by_handle(
 
     if reads:
         assert response.status_code == 200
-        assert response.json()["handle"] == "aigerim-b"
-        assert response.json()["can_edit"] == (kind == "owner")
+        body = response.json()
+        assert body["handle"] == "aigerim-b"
+        assert body["is_private"] is False
+        assert body["can_edit"] == (kind == "owner")
     else:
-        assert response.status_code == 404
-        assert response.json() == {"detail": "Profile not found"}
+        assert response.status_code == 200
+        body = response.json()
+        assert body["is_private"] is True
+        assert body["handle"] == "aigerim-b"
+        assert body["name"]
+        assert body["surname"]
+        assert body["bio"] is None
+        assert body["links"] == []
+        assert body["picture"] is None
+        assert body["banner"] is None
+        assert body["pages"] == []
+        assert body["can_edit"] is False
+
+
+@pytest.mark.asyncio
+async def test_unknown_profile_handle_returns_404(guest: Viewer) -> None:
+    response = await guest.client.get("/api/profiles/does-not-exist-handle")
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Profile not found"}
 
 
 @pytest.mark.asyncio
 async def test_a_new_profile_defaults_to_members_only(viewers: dict[str, Viewer]) -> None:
-    readers = {
-        kind
-        for kind, viewer in viewers.items()
-        if (await viewer.client.get("/api/profiles/test-owner")).status_code == 200
-    }
+    readers = set()
+    for kind, viewer in viewers.items():
+        resp = await viewer.client.get("/api/profiles/test-owner")
+        if resp.status_code == 200 and not resp.json()["is_private"]:
+            readers.add(kind)
 
     assert readers == {"member", "owner", "page_admin", "site_admin"}
 
@@ -253,6 +272,7 @@ async def test_the_identity_header_is_read_from_users_at_request_time(
         "banner": None,
         "pages": [],
         "can_edit": False,
+        "is_private": False,
     }
 
 
@@ -301,7 +321,10 @@ async def test_profile_owned_pages_are_filtered_independently_by_visible_to(
 
     # Setting Profile to private still leaves public Pages readable directly.
     await owner.client.patch("/api/me/profile", json={"visibility": "private"})
-    assert (await viewers["guest"].client.get("/api/profiles/aigerim-b")).status_code == 404
+    private_resp = await viewers["guest"].client.get("/api/profiles/aigerim-b")
+    assert private_resp.status_code == 200
+    assert private_resp.json()["is_private"] is True
+    assert private_resp.json()["pages"] == []
     assert (await viewers["guest"].client.get("/api/pages/pub-page")).status_code == 200
 
 

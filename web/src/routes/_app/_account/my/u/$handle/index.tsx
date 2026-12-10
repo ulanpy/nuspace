@@ -22,7 +22,7 @@ export const Route = createFileRoute("/_app/_account/my/u/$handle/")({
   notFoundComponent: () => (
     <NotFound
       title="Profile not found"
-      description="Nobody has that handle, or their profile is private."
+      description="Nobody has that handle."
     />
   ),
   component: ProfileRoute,

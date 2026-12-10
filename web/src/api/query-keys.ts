@@ -59,6 +59,9 @@ export const qk = {
      */
     mine: (filters: Record<string, unknown>) =>
       ["pages", "mine", filters] as const,
+    savedAll: () => ["pages", "saved"] as const,
+    saved: (filters: Record<string, unknown>) =>
+      ["pages", "saved", filters] as const,
     /**
      * The page number is one of the filters, not a separate key segment, so
      * `invalidateQueries({ queryKey: qk.pages.all() })` after a removal still
