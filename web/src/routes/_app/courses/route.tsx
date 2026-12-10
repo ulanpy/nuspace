@@ -1,3 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router"
 
-export const Route = createFileRoute("/_app/courses")({})
+export const Route = createFileRoute("/_app/courses")({
+  staticData: {
+    shell: {
+      brand: "Courses",
+      brandTo: "/courses",
+      compactTop: true,
+    },
+  },
+})

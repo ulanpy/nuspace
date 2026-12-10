@@ -1,11 +1,14 @@
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"
+import { QueryClient } from "@tanstack/react-query"
 
 import {
   countLine,
   dedupeResults,
   emptySuggestion,
   isSearchKind,
+  overviewPreview,
+  overviewQueryOptions,
   snippetSegments,
   sourceDateLabel,
 } from "./functions"
@@ -66,6 +69,60 @@ describe("dedupeResults", () => {
 
   it("returns nothing for no pages", () => {
     assert.deepEqual(dedupeResults([]), [])
+  })
+})
+
+describe("overviewPreview", () => {
+  it("leaves a short answer and its citations intact", () => {
+    const answer = "Midterm 2 is worth 35%. [1]"
+    assert.equal(overviewPreview(answer), answer)
+  })
+
+  it("keeps six sentences and the final visible citation", () => {
+    const answer =
+      "One. Two. Three. Four. Five. Six. [1] Seven. Eight. Nine. Ten. Eleven. Twelve."
+    assert.equal(
+      overviewPreview(answer),
+      "One. Two. Three. Four. Five. Six. [1]…"
+    )
+  })
+
+  it("shortens a long passage even without sentence breaks", () => {
+    const answer = `${"слово ".repeat(85)}дальше`
+    assert.equal(overviewPreview(answer), `${"слово ".repeat(84)}слово…`)
+  })
+})
+
+describe("overviewQueryOptions", () => {
+  it("reuses the pending and completed answer across result tabs", async () => {
+    const client = new QueryClient()
+    const search = { q: "MATH 251", viewerSub: "viewer" }
+    const all = overviewQueryOptions({ ...search, seed: "all-evidence" })
+    const filtered = overviewQueryOptions(search)
+    let calls = 0
+    const queryFn = () => {
+      calls += 1
+      return { answer: "Discrete Mathematics" }
+    }
+
+    try {
+      await Promise.all([
+        client.fetchQuery({ ...all, queryFn }),
+        client.fetchQuery({ ...filtered, queryFn }),
+      ])
+      await client.fetchQuery({
+        ...overviewQueryOptions({ ...search, seed: "refreshed-evidence" }),
+        queryFn,
+      })
+      assert.equal(calls, 1)
+      assert.notDeepEqual(
+        filtered.queryKey,
+        overviewQueryOptions({ ...search, viewerSub: "another-viewer" })
+          .queryKey
+      )
+    } finally {
+      client.clear()
+    }
   })
 })
 

@@ -125,40 +125,14 @@ export function useDeleteCourseItem() {
   })
 }
 
-/** Terms that have published grade statistics, newest first. */
-export function gradeTermsQueryOptions() {
-  return queryOptions({
-    queryKey: qk.courses.gradeTerms(),
-    queryFn: () => unwrap(api.GET("/grades/terms")),
-    staleTime: Infinity,
-  })
-}
-
-/**
- * One page of grade statistics.
- *
- * `keyword` goes to Meilisearch and `term` narrows in SQL; either may be
- * omitted. Kept as a plain fetcher rather than queryOptions because the
- * statistics list paginates through `useInfiniteList`.
- */
-export function fetchGradesPage(params: {
+export function fetchCourseInfoPage(params: {
   page: number
   size: number
   keyword?: string
-  term?: string
 }) {
   return unwrap(
-    api.GET("/grades", {
-      params: {
-        query: {
-          page: params.page,
-          size: params.size,
-          keyword: params.keyword ?? null,
-          // dev's /grades takes one or more term codes as a repeatable param,
-          // typed as an array; the page picks a single term, so send a 1-item list.
-          term: params.term ? [params.term] : null,
-        },
-      },
+    api.GET("/course-info/catalog", {
+      params: { query: params },
     })
   )
 }

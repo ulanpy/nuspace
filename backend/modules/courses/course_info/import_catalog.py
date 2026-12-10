@@ -74,7 +74,9 @@ async def apply(snapshot: Path, *, include_grade_only: bool) -> None:
     from backend.bootstrap.meilisearch import create_meilisearch_client, rebuild_indexes
     from backend.core.database.manager import AsyncDatabaseManager
     from backend.core.database.model_registry import import_models
-    from backend.modules.courses.search_indexes import COURSE_INFO_INDEX
+    from backend.modules.courses.models import CourseInfoChunk
+    from backend.modules.courses.search_indexes import COURSE_INFO_CHUNKS_INDEX, COURSE_INFO_INDEX
+    from backend.modules.search.embeddings import configure_for_import
 
     records = Records.validate_json(snapshot.read_bytes())
     if not records:
@@ -103,10 +105,58 @@ async def apply(snapshot: Path, *, include_grade_only: bool) -> None:
                     )
                 )
                 unresolved = await catalog.link_grades(unlinked, create_missing=include_grade_only)
-            async with create_meilisearch_client() as client:
-                await rebuild_indexes(client, manager, [COURSE_INFO_INDEX], batch_size=200)
+                indexed_ids = set(
+                    await session.scalars(select(CourseInfoChunk.course_info_id).distinct())
+                )
+                refreshed = [
+                    catalog.courses[catalog.codes[code]]
+                    for code in codes
+                    if catalog.codes[code] in indexed_ids
+                ]
+                if refreshed:
+                    from .chunks import refresh_course_chunks
+
+                    await refresh_course_chunks(session, refreshed)
+            with configure_for_import(manager.async_session_maker):
+                async with create_meilisearch_client() as client:
+                    indexes = [COURSE_INFO_INDEX]
+                    if refreshed:
+                        indexes.append(COURSE_INFO_CHUNKS_INDEX)
+                    await rebuild_indexes(client, manager, indexes, batch_size=200)
         print(f"Applied {len(records)} reports, linked {len(unlinked) - unresolved} grade reports")
         print(f"Grade reports still unlinked: {unresolved}")
+    finally:
+        await manager.async_engine.dispose()
+
+
+async def index_sections(codes: list[str], *, text_only: bool = False) -> int:
+    from backend.bootstrap.meilisearch import create_meilisearch_client, rebuild_index
+    from backend.core.database.manager import AsyncDatabaseManager
+    from backend.modules.courses.search_indexes import COURSE_INFO_CHUNKS_INDEX
+    from backend.modules.search.embeddings import configure_for_import
+
+    from .chunks import refresh_course_chunks
+
+    normalized = set()
+    for code in codes:
+        if not (canonical_code := normalize_code(code)):
+            raise ValueError(f"Invalid course code: {code}")
+        normalized.add(canonical_code)
+    manager = AsyncDatabaseManager()
+    try:
+        async with manager.async_session_maker.begin() as session:
+            catalog = await CourseCatalog.load(session)
+            missing = normalized - catalog.codes.keys()
+            if missing:
+                raise ValueError(f"Unknown course codes: {', '.join(sorted(missing))}")
+            selected = (
+                {catalog.codes[code] for code in normalized} if normalized else catalog.courses
+            )
+            courses = [catalog.courses[course_id] for course_id in sorted(selected)]
+            await refresh_course_chunks(session, courses)
+        with configure_for_import(manager.async_session_maker, enabled=not text_only):
+            async with create_meilisearch_client() as client:
+                return await rebuild_index(client, manager, COURSE_INFO_CHUNKS_INDEX, batch_size=50)
     finally:
         await manager.async_engine.dispose()
 
@@ -121,11 +171,19 @@ def main() -> None:
     apply_command = commands.add_parser("apply")
     apply_command.add_argument("snapshot", type=Path)
     apply_command.add_argument("--include-grade-only", action="store_true")
+    sections_command = commands.add_parser("index-sections")
+    sections_command.add_argument("codes", nargs="*")
+    sections_command.add_argument(
+        "--text-only", action="store_true", help="Skip generating vectors"
+    )
     args = parser.parse_args()
     if args.command == "collect":
         asyncio.run(collect(args.snapshot, args.codes, args.previous))
-    else:
+    elif args.command == "apply":
         asyncio.run(apply(args.snapshot, include_grade_only=args.include_grade_only))
+    else:
+        count = asyncio.run(index_sections(args.codes, text_only=args.text_only))
+        print(f"Indexed {count} syllabus chunks")
 
 
 if __name__ == "__main__":

@@ -172,6 +172,7 @@ function NothingFound({ q, kind }: { q: string; kind?: SearchKind }) {
 export function Results({ q, kind }: { q: string; kind?: SearchKind }) {
   const query = useInfiniteQuery(searchResultsQueryOptions({ q, kind }))
   const first = query.data?.pages[0]
+  const overviewSeed = kind ? undefined : (first?.overview_seed ?? undefined)
   const results = useMemo(
     () => dedupeResults(query.data?.pages.map((page) => page.results) ?? []),
     [query.data]
@@ -195,11 +196,18 @@ export function Results({ q, kind }: { q: string; kind?: SearchKind }) {
     )
   } else if (results.length === 0) {
     // The destination card is the answer; "nothing found" under it would contradict it.
-    body = destination ? null : <NothingFound q={q} kind={kind} />
+    body = destination ? null : (
+      <Overview
+        q={q}
+        seed={overviewSeed}
+        results={results}
+        fallback={<NothingFound q={q} kind={kind} />}
+      />
+    )
   } else {
     body = (
       <>
-        <Overview q={q} results={results} />
+        <Overview q={q} seed={overviewSeed} results={results} />
         <ol>
           {results.map((source) => (
             <li

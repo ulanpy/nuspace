@@ -41,6 +41,9 @@ COURSES = SourceIndex("course", SearchKind.course, "courses")
 GRADE_REPORTS = SourceIndex("grade_report", SearchKind.course, "grade_reports")
 CATALOGUE = SourceIndex("catalogue", SearchKind.course, "course_schedule_catalog")
 COURSE_INFO = SourceIndex("course_info", SearchKind.course, "course_info", "description")
+COURSE_INFO_CHUNKS = SourceIndex(
+    "course_info_chunk", SearchKind.course, "course_info_chunks", "body"
+)
 PROFILES = SourceIndex("profile", SearchKind.profile, "users", crop_attribute="bio")
 
 
@@ -74,7 +77,7 @@ SOURCES: tuple[SourceIndex, ...] = (
 
 
 COURSE_INFO_SOURCES = (PAGES, EVENTS, COURSE_INFO, PROFILES)
-SOURCES_BY_NAME = {source.name: source for source in (*SOURCES, COURSE_INFO)}
+SOURCES_BY_NAME = {source.name: source for source in (*SOURCES, COURSE_INFO, COURSE_INFO_CHUNKS)}
 
 # The Sources embedded for dense retrieval (#441), by index uid. Messages and
 # profiles are not.
@@ -85,6 +88,7 @@ EMBEDDED_SOURCES: tuple[SourceIndex, ...] = (
     GRADE_REPORTS,
     CATALOGUE,
     COURSE_INFO,
+    COURSE_INFO_CHUNKS,
 )
 EMBEDDED_SOURCES_BY_UID = {source.uid: source for source in EMBEDDED_SOURCES}
 
@@ -96,7 +100,9 @@ def parse_source_key(key: str) -> tuple[SourceIndex, int | str]:
     if name.startswith(CHANNEL_PREFIX):
         return channel_source(name.removeprefix(CHANNEL_PREFIX)), int(primary_key)
     source = SOURCES_BY_NAME[name]
-    return source, primary_key if source in (CATALOGUE, PROFILES) else int(primary_key)
+    return source, primary_key if source in (CATALOGUE, COURSE_INFO_CHUNKS, PROFILES) else int(
+        primary_key
+    )
 
 
 @dataclass(frozen=True)

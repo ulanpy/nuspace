@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from backend.bootstrap import meilisearch as bootstrap
 from backend.bootstrap.search_indexes import ALL_MEILISEARCH_INDEXES
 from backend.common.utils import meilisearch
+from backend.modules.courses.course_info.chunks import refresh_course_chunks
 from backend.modules.courses.csv_parsers.grade_reports import dump_csv_to_database
 from backend.modules.courses.models import Course, CourseInfo, GradeReport
 from backend.modules.courses.registrar.schedule_sync import _recreate_schedule_index
@@ -311,12 +312,20 @@ async def test_the_rebuild_and_the_write_time_upsert_write_the_same_documents(
             Course(catalog_id="c1", course_code="SAME 1", level="UG", school="SSH", term="FA")
         )
         session.add(GradeReport(course_code="SAME 1", course_title="Same", term="FA2025"))
-        session.add(CourseInfo(code="SAME 1", title="Same", description="Same curriculum"))
+        course_info = CourseInfo(
+            code="SAME 1",
+            title="Same",
+            description="Same curriculum",
+            syllabus={"descriptions": {"en": "Same curriculum"}},
+        )
+        session.add(course_info)
+        await session.flush()
+        await refresh_course_chunks(session, [course_info])
     # The event, the course and the harness users were inserted directly, so index them as the
     # service does, from the stored rows.
     async with db() as session:
         for index in ALL_MEILISEARCH_INDEXES:
-            if index.uid in {"events", "courses", "course_info", "grade_reports", "users"}:
+            if index.uid != "pages":
                 rows = (await session.execute(select(index.model))).scalars().all()
                 await index.upsert_many(app.state.meilisearch_client, rows)
     await search_settled()

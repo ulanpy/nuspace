@@ -1,4 +1,9 @@
-import { ClipboardListIcon, PencilIcon, Trash2Icon } from "lucide-react"
+import {
+  ClipboardListIcon,
+  PencilIcon,
+  PlusIcon,
+  Trash2Icon,
+} from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -88,10 +93,12 @@ function Stat({ label, value }: { label: string; value: string }) {
  */
 export function CourseDetail({
   registered,
+  onAdd,
   onEdit,
   onDelete,
 }: {
   registered: RegisteredCourse
+  onAdd: () => void
   onEdit: (itemId: number) => void
   onDelete: (itemId: number) => void
 }) {
@@ -105,9 +112,9 @@ export function CourseDetail({
   const items = [...registered.items].sort((a, b) => a.id - b.id)
 
   const accent = departmentAccent(course.school)
-  const score = courseScore(items)
-  const gpa = scoreToGpa(score)
-  const ceiling = scoreToGpa(courseScoreCeiling(items))
+  const score = items.some(isGraded) ? courseScore(items) : null
+  const gpa = score === null ? null : scoreToGpa(score)
+  const ceiling = score === null ? null : scoreToGpa(courseScoreCeiling(items))
 
   return (
     <Card className="@container gap-4 rounded-lg border border-border p-4 ring-0 sm:p-5">
@@ -136,7 +143,9 @@ export function CourseDetail({
         <dl className="flex items-center gap-4">
           <div className="text-right">
             <dt className="text-[11px] text-muted-foreground">Grade</dt>
-            <dd className="text-base font-semibold">{scoreToLetter(score)}</dd>
+            <dd className="text-base font-semibold">
+              {score === null ? "—" : scoreToLetter(score)}
+            </dd>
           </div>
           <div className="text-right">
             <dt className="text-[11px] text-muted-foreground">GPA</dt>
@@ -148,17 +157,15 @@ export function CourseDetail({
       </div>
 
       {items.length === 0 ? (
-        <div className="flex items-center gap-3 py-2">
+        <div className="flex flex-col items-center gap-3 py-7 text-center">
           <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
             <ClipboardListIcon className="size-5" aria-hidden />
           </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-[13px] font-medium">No assignments yet</p>
-            <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">
-              Add the ones on your syllabus from Course summary to track this
-              course, or import a setup a classmate shared.
-            </p>
-          </div>
+          <p className="text-sm font-medium">No assignments yet</p>
+          <Button size="sm" onClick={onAdd}>
+            <PlusIcon aria-hidden />
+            Add assignment
+          </Button>
         </div>
       ) : (
         <>

@@ -668,9 +668,9 @@ export interface paths {
          * Search Overview
          * @description A short cited answer over the top Sources this viewer may open (signed in only).
          *
-         *     The query is searched again server-side for this viewer; Sources are never
-         *     accepted from the client. `answer` is null when there is no Overview (fewer
-         *     than three Sources, the model abstained, or it failed or timed out).
+         *     The server can reuse the first page of results as evidence. The model may
+         *     answer immediately or search again. `answer` is null on insufficient
+         *     evidence, abstention, or failure.
          */
         get: operations["search_overview_search_overview_get"];
         put?: never;
@@ -1486,6 +1486,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/course-info/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Course Info Catalog
+         * @description Browse canonical course identities by title, code, or verified alias.
+         */
+        get: operations["get_course_info_catalog_course_info_catalog_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/course-info": {
         parameters: {
             query?: never;
@@ -2208,11 +2228,28 @@ export interface components {
             title: string;
             /** Aliases */
             aliases: string[];
+            /** Credits */
+            credits: number | null;
             syllabus: components["schemas"]["Syllabus"] | null;
             /** Source Url */
             source_url: string | null;
             /** Grade Reports */
             grade_reports: components["schemas"]["CourseInfoGradeReportSchema"][];
+        };
+        /** CourseInfoSummary */
+        CourseInfoSummary: {
+            /** Id */
+            id: number;
+            /** Code */
+            code: string;
+            /** Title */
+            title: string;
+            /** Description */
+            description: string | null;
+            /** Credits */
+            credits: number | null;
+            /** Prerequisites */
+            prerequisites: string | null;
         };
         /** CourseItemCreate */
         CourseItemCreate: {
@@ -2900,6 +2937,21 @@ export interface components {
              */
             total_pages: number;
         };
+        /** ListCourseInfoResponse */
+        ListCourseInfoResponse: {
+            /** Items */
+            items: components["schemas"]["CourseInfoSummary"][];
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Size */
+            size: number;
+            /** Total Pages */
+            total_pages: number;
+            /** Has Next */
+            has_next: boolean;
+        };
         /** ListEventAccessInvitesResponse */
         ListEventAccessInvitesResponse: {
             /** Items */
@@ -3070,7 +3122,7 @@ export interface components {
         OverviewResponse: {
             /**
              * Answer
-             * @description Null when there is no Overview: too few Sources, abstention or failure.
+             * @description Null when there is no Overview: insufficient evidence, abstention or failure.
              */
             answer: string | null;
             /** Sources */
@@ -3964,6 +4016,11 @@ export interface components {
             limit: number;
             /** Results */
             results: components["schemas"]["SearchResult"][];
+            /**
+             * Overview Seed
+             * @description Evidence token for AI Overview.
+             */
+            overview_seed?: string | null;
             /**
              * Estimated Total
              * @description Estimated matches for `kind` (or every kind), before the visibility predicate. Shown as "About N".
@@ -5608,6 +5665,8 @@ export interface operations {
             query: {
                 /** @description What to search for. */
                 q: string;
+                kind?: components["schemas"]["SearchKind"] | null;
+                seed?: string | null;
             };
             header?: never;
             path?: never;
@@ -7222,6 +7281,43 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_course_info_catalog_course_info_catalog_get: {
+        parameters: {
+            query?: {
+                keyword?: string | null;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+                refresh_token?: string | null;
+                app_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListCourseInfoResponse"];
+                };
             };
             /** @description Validation Error */
             422: {

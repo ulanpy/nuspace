@@ -3,7 +3,7 @@
 Also seeds `marketplace` and `wiki`.
 
 Revision ID: a7c9e2d4f1b8
-Revises: f3a1b2c4d5e6
+Revises: 6a92b7c13d01
 Create Date: 2026-12-10 02:50:00.000000
 """
 
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "a7c9e2d4f1b8"
-down_revision: str | None = "f3a1b2c4d5e6"
+down_revision: str | None = "6a92b7c13d01"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

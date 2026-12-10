@@ -8,6 +8,7 @@ import { Switch } from "@/components/ui/switch"
 import {
   courseScore,
   formatWeight,
+  isGraded,
   nextUp,
   pendingCount,
 } from "@/lib/courses/gpa"
@@ -31,13 +32,16 @@ export function CourseSummary({
   onAdd: () => void
 }) {
   const { course, items } = registered
-  const earned = courseScore(items)
+  const earned = items.some(isGraded) ? courseScore(items) : null
   const pending = pendingCount(items)
   const totalWeight = items.reduce(
     (sum, item) => sum + (item.total_weight_pct ?? 0),
     0
   )
-  const barPercent = Math.min(100, (earned / Math.max(100, totalWeight)) * 100)
+  const barPercent = Math.min(
+    100,
+    ((earned ?? 0) / Math.max(100, totalWeight)) * 100
+  )
 
   const rows = [
     { label: "Term", value: course.term || "—" },
@@ -119,10 +123,12 @@ export function CourseSummary({
       </div>
 
       <div className="space-y-2 border-t border-border pt-4">
-        <Button size="sm" className="w-full" onClick={onAdd}>
-          <PlusIcon aria-hidden />
-          Add assignment
-        </Button>
+        {items.length > 0 && (
+          <Button size="sm" className="w-full" onClick={onAdd}>
+            <PlusIcon aria-hidden />
+            Add assignment
+          </Button>
+        )}
         <div className="flex flex-wrap gap-1">
           <CourseTemplateTools registered={registered} />
         </div>

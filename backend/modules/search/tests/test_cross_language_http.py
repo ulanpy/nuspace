@@ -5,6 +5,7 @@ Russian query and an English document about the same thing land close together.
 Everything else is real: pgvector, Meilisearch, the app.
 """
 
+import asyncio
 import hashlib
 from collections.abc import Awaitable, Callable, Sequence
 from datetime import datetime, timezone
@@ -19,6 +20,7 @@ from backend.modules.events.models import (
 )
 from backend.modules.events.search_indexes import EVENTS_INDEX
 from backend.modules.search.embeddings import DIMENSIONS, EmbedTask
+from backend.modules.search.retrieval import LexicalRetriever
 from backend.tests.harness import Viewer
 from fastapi import FastAPI
 from sqlalchemy import text
@@ -101,6 +103,30 @@ async def test_a_russian_query_finds_an_english_scholarship(
     )
 
     assert await _ids(guest, "стипендия") == [f"event:{scholarship.id}"]
+
+
+@pytest.mark.asyncio
+async def test_lexical_and_dense_retrieval_overlap(
+    app: FastAPI, guest: Viewer, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lexical_started = asyncio.Event()
+    dense_started = asyncio.Event()
+    retrieve = LexicalRetriever.retrieve
+    nearest = app.state.embeddings.nearest
+
+    async def lexical(self, query, index_queries):
+        lexical_started.set()
+        await asyncio.wait_for(dense_started.wait(), timeout=2)
+        return await retrieve(self, query, index_queries)
+
+    async def dense(query, limit):
+        dense_started.set()
+        await asyncio.wait_for(lexical_started.wait(), timeout=2)
+        return await nearest(query, limit)
+
+    monkeypatch.setattr(LexicalRetriever, "retrieve", lexical)
+    monkeypatch.setattr(app.state.embeddings, "nearest", dense)
+    assert await _ids(guest, "parallel search") == []
 
 
 @pytest.mark.asyncio

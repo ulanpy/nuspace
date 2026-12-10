@@ -4,12 +4,12 @@ import { z } from "zod"
 
 import { CoursesPage } from "@/components/layouts/courses"
 
-import { StatisticsScreen } from "@/components/routes/courses/stats"
+import { CourseDirectoryScreen } from "@/components/routes/courses/stats"
 import { CourseInfoScreen } from "@/components/routes/courses/stats/course-info"
 
-const statisticsSearchSchema = z.object({
+const courseInfoSearchSchema = z.object({
   /**
-   * What to search for: a course code, a title or an instructor. The bot links
+   * Search by course code or title. The bot links
    * here as `/stats?keyword=MATH%20161`, so this name is a contract with
    * `backend/modules/bot/services/grades.py`.
    *
@@ -20,22 +20,25 @@ const statisticsSearchSchema = z.object({
   /** A term code like `FA2025`; absent means every term. */
   term: z.string().optional(),
   course: z.string().trim().min(1).optional(),
+  faculty: z.string().optional(),
+  section: z.union([z.string(), z.number()]).transform(String).optional(),
+  syllabusSection: z.string().optional(),
 })
 
-export type StatisticsSearch = z.infer<typeof statisticsSearchSchema>
+export type CourseInfoSearch = z.infer<typeof courseInfoSearchSchema>
 
 export const Route = createFileRoute("/_app/courses/stats/")({
-  validateSearch: statisticsSearchSchema,
-  component: StatisticsRoute,
+  validateSearch: courseInfoSearchSchema,
+  component: CourseInfoRoute,
 })
 
-function StatisticsRoute() {
+function CourseInfoRoute() {
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
 
   const onSearchChange = useCallback(
     (
-      updater: (previous: StatisticsSearch) => StatisticsSearch,
+      updater: (previous: CourseInfoSearch) => CourseInfoSearch,
       replace = false
     ) => {
       void navigate({
@@ -50,9 +53,26 @@ function StatisticsRoute() {
   return (
     <CoursesPage>
       {search.course ? (
-        <CourseInfoScreen key={search.course} code={search.course} />
+        <CourseInfoScreen
+          key={JSON.stringify([
+            search.course,
+            search.term,
+            search.faculty,
+            search.section,
+            search.syllabusSection,
+          ])}
+          code={search.course}
+          keyword={search.keyword}
+          term={search.term}
+          faculty={search.faculty}
+          section={search.section}
+          syllabusSection={search.syllabusSection}
+        />
       ) : (
-        <StatisticsScreen search={search} onSearchChange={onSearchChange} />
+        <CourseDirectoryScreen
+          search={search}
+          onSearchChange={onSearchChange}
+        />
       )}
     </CoursesPage>
   )

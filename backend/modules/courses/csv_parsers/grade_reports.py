@@ -11,6 +11,7 @@ from backend.core.database.model_registry import import_models
 from backend.modules.courses.course_info.catalog import CourseCatalog
 from backend.modules.courses.models.grade_report import GradeReport
 from backend.modules.courses.search_indexes import COURSE_INFO_INDEX, GRADE_REPORTS_INDEX
+from backend.modules.search.embeddings import configure_for_import
 from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
@@ -206,12 +207,13 @@ async def dump_grades_csv(csv_file_path: str, batch_size: int = 100) -> Dict[str
     meilisearch_client = create_meilisearch_client()
 
     try:
-        return await dump_csv_to_database(
-            csv_file_path=str(resolved),
-            db_manager=db_manager,
-            meilisearch_client=meilisearch_client,
-            batch_size=batch_size,
-        )
+        with configure_for_import(db_manager.async_session_maker):
+            return await dump_csv_to_database(
+                csv_file_path=str(resolved),
+                db_manager=db_manager,
+                meilisearch_client=meilisearch_client,
+                batch_size=batch_size,
+            )
     finally:
         await meilisearch_client.aclose()
         await db_manager.async_engine.dispose()

@@ -38,7 +38,7 @@ interface PageProps {
  * box that centring is a no-op; it only moves the reading column off the left
  * edge of a very wide screen.
  *
- * The gap below the header lives here too, so it is the same on every screen.
+ * The gap below the header lives here too.
  *
  * A page never sets padding: the site shell (`layouts/site`) owns that, which
  * is why a page cannot accidentally end up padded twice.

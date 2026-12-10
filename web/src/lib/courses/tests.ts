@@ -2,7 +2,118 @@ import assert from "node:assert/strict"
 import { describe, it } from "node:test"
 import { selectedCourseId, templateItemsFromCourse } from "./functions"
 import { formatScheduleTime, scheduleDays } from "./functions"
+import {
+  assessmentWeights,
+  courseOutlineTopics,
+  coursePrerequisites,
+  extraSyllabusSections,
+  shortCourseDescription,
+} from "./syllabus"
 import type { ScheduleItem, StudentSchedule } from "./types"
+
+describe("course syllabus", () => {
+  it("groups extra syllabus text and leaves grading scales and mappings in the original", () => {
+    const groups = extraSyllabusSections([
+      { title: "Course Expectations", entries: ["Attend labs."] },
+      {
+        title: "Academic Integrity Statement",
+        entries: ["Cite your sources."],
+      },
+      {
+        title: "Key Books and Learning Materials",
+        entries: ["Course textbook"],
+      },
+      { title: "Course Learning Outcomes (CLOs)", entries: ["Write a proof."] },
+      { title: "Grading", entries: ["A = 95–100"] },
+      {
+        title: "Mapping of Major Core and Elective Courses",
+        entries: ["Formal mapping"],
+      },
+    ])
+    assert.deepEqual(
+      groups.map(({ title }) => title),
+      ["Materials", "Course policies", "Learning outcomes"]
+    )
+    assert.deepEqual(groups[1].entries, ["Attend labs.", "Cite your sources."])
+  })
+
+  it("extracts course topics even when a session has no outcome references", () => {
+    assert.deepEqual(
+      courseOutlineTopics([
+        "Session Number Theme (Key Topic) Course Learning Outcomes (Reference #) 1 Logic and proof 1, 2 2 Fall break 3 Graph Theory 3",
+      ]),
+      ["Logic and proof", "Fall break", "Graph Theory"]
+    )
+  })
+
+  it("keeps prerequisite conditions from either syllabus section", () => {
+    assert.deepEqual(
+      coursePrerequisites([
+        {
+          title: "General Course Information",
+          entries: [
+            "Course Type: Elective",
+            "Pre-requisites: MATH 101 or MATH 102",
+          ],
+        },
+        {
+          title: "Course Requisites",
+          entries: [
+            "Conditions of Enrollment: Pre-requisites (if applicable): CSCI 151 (C- and above) Co-requisites (if applicable): CSCI 152 Anti-requisites (if applicable): CSCI 153",
+          ],
+        },
+      ]),
+      ["MATH 101 or MATH 102", "CSCI 151 (C- and above)"]
+    )
+  })
+
+  it("skips an introductory question and keeps a short description", () => {
+    assert.equal(
+      shortCourseDescription(
+        "What makes us human? The course introduces anthropology. It compares four fields. It also covers fieldwork.",
+        2
+      ),
+      "The course introduces anthropology. It compares four fields."
+    )
+  })
+
+  it("keeps percentages inside labels and uses the published assessment weights", () => {
+    assert.deepEqual(
+      assessmentWeights([
+        "Assessment Methods Weighting Quizzes (7.5% each) 30% Homework/Assignments (5% each) 30% Final Exam 40% Total weighting 100%",
+      ]),
+      [
+        { label: "Quizzes (7.5% each)", weight: "30%" },
+        { label: "Homework/Assignments (5% each)", weight: "30%" },
+        { label: "Final Exam", weight: "40%" },
+      ]
+    )
+  })
+
+  it("keeps Pass/Fail rows without counting them toward the percentage total", () => {
+    assert.deepEqual(
+      assessmentWeights([
+        "Assessment Methods Weighting Assignments & Exercises 50% Final Exam (no Essay/Paper) 15% Midterm/Quiz/Engagement/F2F 15% Presentation 20% Supplemental Problem Sets Pass/Fail Total weighting 100%",
+      ]),
+      [
+        { label: "Assignments & Exercises", weight: "50%" },
+        { label: "Final Exam (no Essay/Paper)", weight: "15%" },
+        { label: "Midterm/Quiz/Engagement/F2F", weight: "15%" },
+        { label: "Presentation", weight: "20%" },
+        { label: "Supplemental Problem Sets", weight: "Pass/Fail" },
+      ]
+    )
+  })
+
+  it("leaves ambiguous assessment text unstructured", () => {
+    assert.equal(
+      assessmentWeights([
+        "Assessment Methods Weighting Exam 40% Project 40% Total weighting 100%",
+      ]),
+      null
+    )
+  })
+})
 
 describe("course selection", () => {
   const courses = [{ id: 11 }, { id: 22 }]

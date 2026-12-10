@@ -1,17 +1,23 @@
 from pathlib import Path
 
 import pytest
+from backend.core.configs.config import config
 from backend.modules.courses.course_info.catalog import (
     CourseCatalog,
     CurriculumRecord,
     Syllabus,
+    SyllabusSection,
     normalize_code,
 )
 from backend.modules.courses.course_info.curriqunet import parse_report
+from backend.modules.courses.course_info.import_catalog import Records, apply
+from backend.modules.courses.csv_parsers import grade_reports
 from backend.modules.courses.csv_parsers.grade_reports import dump_csv_to_database
 from backend.modules.courses.csv_parsers.run_pipeline import parse_grade_text
+from backend.modules.search import embeddings
 from backend.tests.harness import Viewer
 from fastapi import FastAPI
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 
@@ -80,6 +86,66 @@ def test_curriculum_codes_preserve_course_suffixes(source: str, code: str) -> No
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("source", ["grades", "syllabus"])
+async def test_standalone_import_embeds_course_info(
+    source: str,
+    db: async_sessionmaker[AsyncSession],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The CLI runs in a separate process without FastAPI's lifespan setup.
+    monkeypatch.setattr(embeddings, "_index", None)
+    monkeypatch.setattr(config, "GEMINI_API_KEY", "test-key")
+    embedded_texts = []
+
+    async def embed(self, texts, *, task):
+        assert task == "RETRIEVAL_DOCUMENT"
+        embedded_texts.extend(texts)
+        return [[1.0] * embeddings.DIMENSIONS for _ in texts]
+
+    monkeypatch.setattr(embeddings.GeminiEmbedder, "embed", embed)
+
+    if source == "grades":
+        path = tmp_path / "grades.csv"
+        path.write_text(
+            "course_code,course_title,section,term,faculty\n"
+            "MATH 251,Discrete Mathematics,01,FA2026,Test Instructor\n"
+        )
+        monkeypatch.setattr(grade_reports, "resolve_grades_csv_path", lambda _: path)
+
+        async def run_import():
+            await grade_reports.dump_grades_csv(path.name)
+    else:
+        path = tmp_path / "syllabuses.json"
+        record = CurriculumRecord(
+            code="MATH 251",
+            title="Discrete Mathematics",
+            source_url=(
+                "https://nukz.curriqunet.com/DynamicReports/"
+                "AllFieldsReportByEntity/2536?entityType=Course&reportId=482"
+            ),
+            syllabus=Syllabus(descriptions={"en": "Logic, proofs, and graph theory."}),
+        )
+        path.write_bytes(Records.dump_json([record]))
+
+        async def run_import():
+            await apply(path, include_grade_only=True)
+
+    await run_import()
+    await run_import()
+    async with db() as session:
+        rows = await session.execute(text("SELECT source FROM search_embeddings ORDER BY source"))
+        assert rows.scalars().all() == (
+            ["course_info", "grade_report"] if source == "grades" else ["course_info"]
+        )
+    assert len(embedded_texts) == (2 if source == "grades" else 1)
+    assert all("Discrete Mathematics" in item for item in embedded_texts)
+    if source == "syllabus":
+        assert "Logic, proofs, and graph theory." in embedded_texts[0]
+    assert embeddings._index is None
+
+
+@pytest.mark.asyncio
 async def test_curriculum_and_grade_imports_share_one_search_result(
     app: FastAPI,
     db: async_sessionmaker[AsyncSession],
@@ -99,7 +165,18 @@ async def test_curriculum_and_grade_imports_share_one_search_result(
                     "https://nukz.curriqunet.com/DynamicReports/"
                     "AllFieldsReportByEntity/2536?entityType=Course&reportId=482"
                 ),
-                syllabus=Syllabus(descriptions={"en": "Limits and continuity."}),
+                syllabus=Syllabus(
+                    descriptions={"en": "Limits and continuity.", "ru": "Пределы и непрерывность."},
+                    sections=[
+                        SyllabusSection(title="ECTS and Student Workload", entries=["Credits: 6"]),
+                        SyllabusSection(
+                            title="Course Requisites",
+                            entries=[
+                                "Conditions of Enrollment: Pre-requisites (if applicable): MATH 101"
+                            ],
+                        ),
+                    ],
+                ),
             )
         )
 
@@ -126,15 +203,41 @@ async def test_curriculum_and_grade_imports_share_one_search_result(
     assert result["url"] == "https://courses.nuspace.kz/stats?course=MATH%20161"
     assert result["snippet"]["text"] == "Limits and continuity."
 
+    for keyword in ("math161", "TEST 161", "calcul"):
+        catalog = await guest.client.get("/api/course-info/catalog", params={"keyword": keyword})
+        assert catalog.status_code == 200, catalog.text
+        (summary,) = catalog.json()["items"]
+        assert summary == {
+            "id": summary["id"],
+            "code": "MATH 161",
+            "title": "Calculus I",
+            "description": "Limits and continuity.",
+            "credits": 6,
+            "prerequisites": "Prerequisite: MATH 101",
+        }
+        assert catalog.json()["total"] == 1
+
+    first_page = await guest.client.get("/api/course-info/catalog", params={"size": 1})
+    assert first_page.status_code == 200, first_page.text
+    assert first_page.json()["has_next"] is True
+    assert first_page.json()["total"] == 2
+    second_page = await guest.client.get("/api/course-info/catalog", params={"size": 1, "page": 2})
+    assert second_page.status_code == 200, second_page.text
+    assert second_page.json()["has_next"] is False
+    assert second_page.json()["items"][0]["code"] == "PHYS 179"
+    assert second_page.json()["items"][0]["description"] is None
+
     detail = await guest.client.get("/api/course-info", params={"code": "TEST 161"})
     assert detail.status_code == 200, detail.text
     assert detail.json()["code"] == "MATH 161"
+    assert detail.json()["credits"] == 6
     assert {report["term"] for report in detail.json()["grade_reports"]} == {"FA2025", "SP2026"}
     assert len(detail.json()["grade_reports"]) == 2
 
     grade_only = await guest.client.get("/api/course-info", params={"code": "PHYS 179"})
     assert grade_only.status_code == 200, grade_only.text
     assert grade_only.json()["syllabus"] is None
+    assert grade_only.json()["credits"] is None
     assert len(grade_only.json()["grade_reports"]) == 1
 
 

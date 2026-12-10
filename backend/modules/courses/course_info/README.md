@@ -68,6 +68,29 @@ database and rebuilds the new search index. Subsequent grade CSV imports match
 known course codes and create grade-only entries for new codes. Reapplying an
 identical grade CSV reuses its reports.
 
+With Gemini configured, both imports also write search embeddings to PostgreSQL
+and reuse vectors whose search text is unchanged. To backfill existing Course
+Info vectors, rerun `apply` with the saved snapshot. To backfill grade report
+vectors, replay the corresponding CSV imports. Local development without a
+Gemini key can still import and use text search.
+
+## Pilot syllabus section search
+
+After applying the snapshot, run from `infra/` on the local stack.
+
+```sh
+docker compose exec -T -w /nuros/backend fastapi .venv/bin/alembic upgrade head
+docker compose exec -T -w /nuros fastapi backend/.venv/bin/python \
+  -m backend.modules.courses.course_info.import_catalog index-sections \
+  "MATH 251" "ELCE 205" "MATH 161"
+```
+
+Use `--text-only` if the Gemini quota is unavailable. The command reads saved
+syllabi from PostgreSQL. It can be rerun to populate missing vectors or can
+be run without course codes to add sections for the entire imported catalog.
+Subsequent `apply` runs refresh sections for courses already selected for
+section search. Courses continue to appear once in the main results.
+
 `verified_joint_sections.csv` records joint sections checked against official
 Registrar archives. Each row requires the complete set of codes, semester,
 section, and instructor to match. Add evidence from the corresponding archive

@@ -7,9 +7,19 @@ from datetime import date
 from types import SimpleNamespace
 
 import pytest
-from backend.modules.search import overview
-from backend.modules.search.overview import ModelReply, OverviewService
-from backend.modules.search.schemas import SearchKind, SearchResult, Snippet, SourceDate
+from backend.modules.search import overview, search_agent
+from backend.modules.search.dependencies import get_overview_model, get_overview_seed_store
+from backend.modules.search.overview import OverviewService
+from backend.modules.search.overview_seed import OverviewSeedStore
+from backend.modules.search.schemas import (
+    SearchKind,
+    SearchResponse,
+    SearchResult,
+    Snippet,
+    SourceDate,
+)
+from backend.modules.search.search_agent import ModelReply
+from backend.modules.search.service import SearchService
 from backend.tests.harness import Viewer
 
 VIEWER_SUB = "viewer-sub-that-must-not-be-logged"
@@ -36,6 +46,9 @@ class FakeSearch:
     async def search(self, viewer, **kwargs):
         return SimpleNamespace(results=self.results)
 
+    async def search_for_overview(self, viewer, item):
+        pytest.fail("These responses should exit the harness directly")
+
 
 class FakeModel:
     def __init__(self, reply: dict | str | None = None, *, delay: float = 0) -> None:
@@ -43,8 +56,9 @@ class FakeModel:
         self.delay = delay
         self.prompts: list[str] = []
 
-    async def generate(self, prompt: str) -> ModelReply:
-        self.prompts.append(prompt)
+    async def turn(self, history, *, allow_search) -> ModelReply:
+        self.prompts.append(history[0].parts[0].text)
+        assert allow_search
         await asyncio.sleep(self.delay)
         text = self.reply if isinstance(self.reply, str) else json.dumps(self.reply)
         return ModelReply(text=text, input_tokens=120, output_tokens=30)
@@ -59,11 +73,11 @@ THREE = [_source(1), _source(2), _source(3)]
 
 
 @pytest.mark.asyncio
-async def test_below_three_sources_no_model_call():
-    model = FakeModel({"answer": "x", "sources": [1]})
-    response = await _run([_source(1), _source(2)], model)
-    assert response.answer is None
-    assert model.prompts == []
+async def test_one_source_can_answer_on_the_first_turn():
+    model = FakeModel({"answer": "A [1].", "sources": [1]})
+    response = await _run([_source(1)], model)
+    assert response.answer == "A [1]."
+    assert len(model.prompts) == 1
 
 
 @pytest.mark.asyncio
@@ -108,7 +122,7 @@ async def test_sources_past_the_input_cap_are_dropped_whole(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_timeout_collapses_to_no_overview(monkeypatch):
-    monkeypatch.setattr(overview, "TIMEOUT_SECONDS", 0.05)
+    monkeypatch.setattr(search_agent, "AGENT_TIMEOUT_SECONDS", 0.05)
     response = await _run(THREE, FakeModel({"answer": "late", "sources": [1]}, delay=1))
     assert response.answer is None
 
@@ -140,10 +154,61 @@ async def test_log_record_carries_no_viewer_id(caplog):
 async def test_no_call_is_logged(caplog):
     caplog.set_level(logging.INFO, logger=overview.logger.name)
     await _run([_source(1)], FakeModel())
-    assert [r.outcome for r in caplog.records if hasattr(r, "outcome")] == ["no_call"]
+    assert [r.outcome for r in caplog.records if hasattr(r, "outcome")] == ["abstained"]
 
 
 @pytest.mark.asyncio
 async def test_guest_gets_401(guest: Viewer):
     response = await guest.client.get("/api/search/overview", params={"q": "ai"})
     assert response.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_first_page_evidence_is_reused_and_bound_to_the_viewer(
+    app, member, owner, monkeypatch
+):
+    class MemoryRedis:
+        def __init__(self):
+            self.values = {}
+
+        async def set(self, key, value, *, ex):
+            self.values[key] = value
+
+        async def get(self, key):
+            return self.values.get(key)
+
+    store = OverviewSeedStore(MemoryRedis())
+    model = FakeModel({"answer": "Proofs [1].", "sources": [1]})
+    monkeypatch.setitem(app.dependency_overrides, get_overview_seed_store, lambda: store)
+    monkeypatch.setitem(app.dependency_overrides, get_overview_model, lambda: model)
+    searched = []
+
+    async def search(self, viewer, *, query, kind, offset=0, limit=10):
+        searched.append(viewer[0]["sub"])
+        source = _source(1).model_copy(update={"id": "course_info:1", "kind": SearchKind.course})
+        source._course_section = ("Course Outline", "Proofs and induction.")
+        return SearchResponse(
+            query=query,
+            kind=kind,
+            offset=offset,
+            limit=limit,
+            results=[source],
+            counts={},
+            estimated_total=1,
+            next_offset=None,
+        )
+
+    monkeypatch.setattr(SearchService, "search", search)
+    params = {"q": "MATH 251", "kind": "course"}
+    first = await member.client.get("/api/search/results", params=params)
+    assert first.status_code == 200
+    seed = first.json()["overview_seed"]
+    assert seed
+    response = await member.client.get("/api/search/overview", params={**params, "seed": seed})
+    assert response.json()["answer"] == "Proofs [1]."
+    assert "Proofs and induction." in model.prompts[-1]
+    assert searched == [member.sub]
+
+    denied_seed = await owner.client.get("/api/search/overview", params={**params, "seed": seed})
+    assert denied_seed.status_code == 200
+    assert searched == [member.sub, owner.sub]

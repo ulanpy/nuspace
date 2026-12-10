@@ -1,13 +1,93 @@
 import json
+import re
 from typing import List
 
 import httpx
 from backend.common.utils import meilisearch, response_builder
 from backend.core.database.uow import UnitOfWork
-from backend.modules.courses.models.grade_report import GradeReport
+from backend.modules.courses.course_info.catalog import SyllabusSection, normalize_code
+from backend.modules.courses.models import CourseInfo, CourseInfoCode, GradeReport
 from backend.modules.courses.statistics import schemas
 from backend.modules.media.models import EntityType
-from sqlalchemy import case, func, select
+from sqlalchemy import case, func, or_, select
+
+_CREDIT_ENTRY = re.compile(r"Credits:\s*([0-9]+(?:\.[0-9]+)?)", re.IGNORECASE)
+_PREREQUISITE = "Pre-requisites (if applicable):"
+_OTHER_REQUISITES = ("Co-requisites", "Anti-requisites", "Non-course Requirement:")
+
+
+def course_catalog_metadata(sections: list[SyllabusSection]) -> tuple[float | None, str | None]:
+    credits = None
+    prerequisites = None
+    for section in sections:
+        if section.title == "ECTS and Student Workload":
+            for entry in section.entries:
+                if match := _CREDIT_ENTRY.fullmatch(entry.strip()):
+                    credits = float(match[1])
+                    break
+        elif section.title == "Course Requisites":
+            text = " ".join(section.entries)
+            if _PREREQUISITE in text:
+                requirement = text.split(_PREREQUISITE, 1)[1].strip()
+                # Keep compound requirements in the syllabus so their conditions stay intact.
+                simple = (
+                    0 < len(requirement) <= 48
+                    and text.count(_PREREQUISITE) == 1
+                    and not any(label in text for label in _OTHER_REQUISITES)
+                )
+                prerequisites = (
+                    f"Prerequisite: {requirement}" if simple else "See prerequisites in syllabus"
+                )
+    return credits, prerequisites
+
+
+async def list_course_info(
+    *, uow: UnitOfWork, page: int, size: int, keyword: str | None
+) -> schemas.ListCourseInfoResponse:
+    description = CourseInfo.syllabus["descriptions"]["en"].as_string().label("description")
+    sections = CourseInfo.syllabus["sections"].label("sections")
+    courses = select(CourseInfo.id, CourseInfo.code, CourseInfo.title, description, sections)
+    count = select(func.count()).select_from(CourseInfo)
+    if keyword := " ".join((keyword or "").split()):
+        code = normalize_code(keyword) or keyword.upper()
+        # EXISTS keeps a single row when several aliases match the same course.
+        matching_codes = select(CourseInfoCode.course_info_id).where(
+            CourseInfoCode.course_info_id == CourseInfo.id
+        )
+        matches = or_(
+            matching_codes.where(CourseInfoCode.code.contains(code, autoescape=True)).exists(),
+            CourseInfo.title.icontains(keyword, autoescape=True),
+        )
+        courses = courses.where(matches).order_by(
+            matching_codes.where(CourseInfoCode.code == code).exists().desc()
+        )
+        count = count.where(matches)
+
+    courses = courses.order_by(CourseInfo.code).offset((page - 1) * size).limit(size)
+    async with uow:
+        session = uow.require_session()
+        total = await session.scalar(count) or 0
+        rows = (await session.execute(courses)).mappings()
+
+    items = []
+    for row in rows:
+        credits, prerequisites = course_catalog_metadata(
+            [SyllabusSection.model_validate(section) for section in row["sections"] or []]
+        )
+        items.append(
+            schemas.CourseInfoSummary.model_validate(
+                {**row, "credits": credits, "prerequisites": prerequisites}
+            )
+        )
+    total_pages = response_builder.calculate_pages(count=total, size=size)
+    return schemas.ListCourseInfoResponse(
+        items=items,
+        total=total,
+        page=page,
+        size=size,
+        total_pages=total_pages,
+        has_next=page < total_pages,
+    )
 
 
 async def list_grade_reports(

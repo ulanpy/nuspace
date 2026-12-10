@@ -18,6 +18,7 @@ before the predicate, so they are shown as "About N".
 call to re-run the same search for the same viewer server-side.
 """
 
+import asyncio
 import logging
 from collections import defaultdict
 from collections.abc import Callable, Sequence
@@ -27,7 +28,9 @@ from backend.common.canonical import ExternalLocation
 from backend.common.service_origin import Service
 from backend.core.database.uow import UnitOfWork
 from backend.modules.auth.dependencies import is_guest
+from backend.modules.courses.models import CourseInfoChunk
 from backend.modules.search import snippets
+from backend.modules.search.course_sections import CourseSectionQuery, collapse_chunks, course_codes
 from backend.modules.search.embeddings import EmbeddingIndex
 from backend.modules.search.fusion import fuse
 from backend.modules.search.records import (
@@ -54,9 +57,11 @@ from backend.modules.search.schemas import (
     SearchResponse,
     SearchResult,
 )
+from backend.modules.search.search_agent import SEARCH_LIMIT, SearchQuery
 from backend.modules.search.sources import (
     CATALOGUE,
     COURSE_INFO,
+    COURSE_INFO_CHUNKS,
     COURSE_INFO_SOURCES,
     COURSES,
     EVENTS,
@@ -95,6 +100,34 @@ class SearchService:
         self.service_origin = service_origin
         self.sources = COURSE_INFO_SOURCES if course_info_enabled else SOURCES
 
+    async def search_for_overview(self, viewer: Principal, item: SearchQuery) -> SearchResponse:
+        """Give each parallel tool lookup its own session while keeping the viewer's access."""
+        search = SearchService(
+            UnitOfWork(self.uow.session_factory),
+            self.retriever,
+            self.service_origin,
+            embeddings=self.embeddings,
+            course_info_enabled=COURSE_INFO in self.sources,
+        )
+        return await search.search(viewer, query=item.query, kind=item.kind, limit=SEARCH_LIMIT)
+
+    async def recheck_overview_sources(
+        self, viewer: Principal, sources: list[SearchResult]
+    ) -> list[SearchResult]:
+        permission_sensitive = {SearchKind.page, SearchKind.event, SearchKind.profile}
+        keys = [source.id for source in sources if source.kind in permission_sensitive]
+        if not keys:
+            return sources
+        async with self.uow:
+            repo = self.uow.get_repo(SearchRepository)
+            admitted = await self._admit(repo, viewer, keys, {}, wanted=len(keys))
+        accessible = {record.key for record, _ in admitted}
+        return [
+            source
+            for source in sources
+            if source.kind not in permission_sensitive or source.id in accessible
+        ]
+
     async def search(
         self,
         viewer: Principal,
@@ -112,35 +145,87 @@ class SearchService:
         selected = [source for source in sources if kind is None or source.kind == kind]
         admitted: list[tuple[Record, Hit | None]] = []
         totals: dict[str, int] = {}
+        evidence: dict[str, CourseInfoChunk] = {}
+        exact_course_key = None
         if query:
             async with self.uow:
                 repo = self.uow.get_repo(SearchRepository)
                 reach = await self._reach(repo, viewer)
                 sources = [*self.sources, *await self.retriever.channel_sources()]
                 selected = [source for source in sources if kind is None or source.kind == kind]
-                lexical = await self.retriever.retrieve(
-                    query,
-                    [
-                        IndexQuery(
-                            source=source,
-                            # The other kinds are asked only for their counts.
-                            limit=window if source in selected else 0,
-                            filter=coarse_filter(source, reach),
-                        )
-                        for source in sources
-                    ],
+                sections = None
+                matched_course_ids: set[int] = set()
+                if COURSE_INFO in selected:
+                    codes = course_codes(query)
+                    if codes:
+                        matched_course_ids = await repo.course_ids_by_code(codes)
+                    sections = CourseSectionQuery.build(query, matched_course_ids)
+                index_queries = [
+                    IndexQuery(
+                        source=source,
+                        # The other kinds are asked only for their counts.
+                        limit=window if source in selected else 0,
+                        filter=coarse_filter(source, reach),
+                        query=sections.course_query if sections and source == COURSE_INFO else None,
+                    )
+                    for source in sources
+                ]
+                with_chunks = bool(sections and sections.section_query)
+                dense_sources = selected
+                if sections and with_chunks:
+                    index_queries.append(sections.index_query(window))
+                    dense_sources = [*selected, COURSE_INFO_CHUNKS]
+                dense_window = (
+                    min(MAX_TOTAL_HITS, max(window * 3, MIN_BATCH)) if with_chunks else window
                 )
-                totals = lexical.estimated_totals
-                hits = {hit.key: hit for hit in lexical.hits}
+                dense_task = asyncio.create_task(self._dense(query, dense_sources, dense_window))
+                try:
+                    lexical = await self.retriever.retrieve(query, index_queries)
+                    dense_keys = await dense_task
+                finally:
+                    if not dense_task.done():
+                        dense_task.cancel()
+                        await asyncio.gather(dense_task, return_exceptions=True)
+                totals = {
+                    name: count
+                    for name, count in lexical.estimated_totals.items()
+                    if name != COURSE_INFO_CHUNKS.name
+                }
+                hits = {hit.key: hit for hit in lexical.hits if hit.source != COURSE_INFO_CHUNKS}
                 lexical_keys = [hit.key for hit in lexical.hits]
-                dense_keys = await self._dense(query, selected, window)
+                original_lexical = set(hits)
+                if sections and with_chunks:
+                    prefix = f"{COURSE_INFO_CHUNKS.name}:"
+                    chunk_ids = {
+                        key.removeprefix(prefix)
+                        for key in (*lexical_keys, *dense_keys)
+                        if key.startswith(prefix)
+                    }
+                    chunks = await repo.course_chunks(chunk_ids) if chunk_ids else {}
+                    lexical_keys = collapse_chunks(
+                        lexical_keys, chunks, evidence, course_id=sections.course_id
+                    )
+                    dense_keys = collapse_chunks(
+                        dense_keys, chunks, evidence, course_id=sections.course_id
+                    )[:window]
+                if sections and sections.course_id is not None:
+                    exact_course_key = source_key(COURSE_INFO, sections.course_id)
                 ranked = fuse([lexical_keys, dense_keys])[:MAX_TOTAL_HITS]
-                # Sources only dense retrieval found are in no lexical estimate.
-                found = set(lexical_keys)
-                for key in dense_keys:
-                    if key not in found:
-                        name = parse_source_key(key)[0].name
-                        totals[name] = totals.get(name, 0) + 1
+                if matched_course_ids:
+                    matches = [
+                        source_key(COURSE_INFO, course_id)
+                        for course_id in sorted(matched_course_ids)
+                    ]
+                    ranked = list(dict.fromkeys([*matches, *ranked]))[:MAX_TOTAL_HITS]
+                # A course found by several chunks contributes one result to the estimate.
+                for key in set(ranked) - original_lexical:
+                    name = parse_source_key(key)[0].name
+                    totals[name] = totals.get(name, 0) + 1
+                if with_chunks:
+                    totals[COURSE_INFO.name] = max(
+                        totals.get(COURSE_INFO.name, 0),
+                        lexical.estimated_totals.get(COURSE_INFO_CHUNKS.name, 0),
+                    )
                 admitted = await self._admit(repo, viewer, ranked, hits, wanted=wanted)
 
         kinds = {source.name: source.kind for source in sources}
@@ -154,7 +239,10 @@ class SearchService:
             kind=kind,
             offset=offset,
             limit=limit,
-            results=[self._result(record, hit) for record, hit in admitted[offset:wanted]],
+            results=[
+                self._result(record, hit, evidence.get(record.key), exact_course_key)
+                for record, hit in admitted[offset:wanted]
+            ],
             estimated_total=estimated_total,
             counts=counts,
             next_offset=wanted if has_next else None,
@@ -270,14 +358,20 @@ class SearchService:
         found += [catalogue_record(document) for document in documents.values()]
         return {record.key: record for record in found}
 
-    def _result(self, record: Record, hit: Hit | None) -> SearchResult:
+    def _result(
+        self,
+        record: Record,
+        hit: Hit | None,
+        chunk: CourseInfoChunk | None,
+        exact_course_key: str | None,
+    ) -> SearchResult:
         location = record.location
         if isinstance(location, ExternalLocation):
             origin, url = location.origin, f"{location.origin}{location.path}"
         else:
             origin = self.service_origin(location.service)
             url = location.url(origin)
-        return SearchResult(
+        result = SearchResult(
             id=record.key,
             kind=record.kind,
             title=record.title,
@@ -285,10 +379,15 @@ class SearchService:
             host=urlsplit(origin).netloc,
             path=location.path.lstrip("/"),
             date=record.date,
-            snippet=(hit.snippet if hit else None) or snippets.from_text(record.text),
+            snippet=(hit.snippet if hit else None)
+            or snippets.from_text(chunk.body if chunk else record.text),
             visibility=record.visibility,
             facts=list(record.facts),
         )
+        if chunk:
+            result._course_section = (chunk.section_title, chunk.body)
+        result._exact_course = record.key == exact_course_key
+        return result
 
 
 def _full_name(user) -> str | None:
