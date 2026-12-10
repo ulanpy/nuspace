@@ -9,13 +9,11 @@ async def profile_card(
 ) -> Card | None:
     """The card for `my.nuspace.kz/u/<handle>`, or None when `visible_to` denies."""
     profile = await readable(profile_service.read(handle, user))
-    if profile is None:
+    if profile is None or profile.is_private:
         return None
     full_name = " ".join(part for part in (profile.name, profile.surname) if part).strip()
     title = full_name or f"@{profile.handle}"
-    description = (
-        one_line(profile.bio, 220) if profile.bio else f"@{profile.handle} on Nuspace."
-    )
+    description = one_line(profile.bio, 220) if profile.bio else f"@{profile.handle} on Nuspace."
     return Card(
         title=title,
         description=description,

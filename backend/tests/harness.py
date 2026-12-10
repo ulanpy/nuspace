@@ -187,11 +187,15 @@ def _database() -> _Database:
         tables = conn.execute(
             text("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")
         ).scalars()
+        # Tests arrange their own templates, independent of the curated migration data.
         emptied = tuple(
             table
             for table in sorted(tables)
             if table != "alembic_version"
-            and not conn.execute(text(f'SELECT EXISTS (SELECT FROM "{table}")')).scalar()
+            and (
+                table == "page_templates"
+                or not conn.execute(text(f'SELECT EXISTS (SELECT FROM "{table}")')).scalar()
+            )
         )
     engine.dispose()
     return _Database(emptied_tables=emptied)
