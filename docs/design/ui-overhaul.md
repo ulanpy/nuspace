@@ -73,7 +73,7 @@ Status keys: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped
 - [x] Courses (`t/ui-sort-courses`): My Courses ORDER BY, catalog sort control, grade reports by term, term comparator, plans/templates newest first, assignments order
 - [x] Events + Search (`t/ui-sort-events`): verify in-progress events stay, Past option, state the order; Search "Ranked by relevance"
 
-- [ ] Leftover: Events "Past" empty state still says "Try a wider range." (`pinboard.tsx`)
+- [x] Leftover: Events "Past" empty state still says "Try a wider range." (`pinboard.tsx`) — fixed in `t/ui-copy-events` ("No past events yet.")
 - Accepted deviation: `/pages` shows a disabled "Best match" while a keyword is set; other lists keep their sort (ILIKE search).
 - Assignments stay ordered by id (no due date on `CourseItem`).
 
@@ -81,13 +81,13 @@ Status keys: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped
 - [x] Courses keeps its tab strip (user decision: never move it to the rail); tabs sentence case; course detail + audit guide use `PageHeader` `back` with the screen's own h1; list tabs keep the layout's sr-only h1 (`t/ui-structure-courses`)
 - [x] Settings + Page settings: breadcrumb and extra back button removed, `PageHeader` `back` only, `width="prose"`; "Profile" section → "Handle and visibility"; Profile h1 scale; About and legal lose the boxed Mission/intro/help sections (`t/ui-structure-my`)
 - [x] Host 404 (`web/nginx/404.*.html` via `lib/hosts/generate.ts`) matches the in-app not-found, both themes, links in each site's colour (`t/ui-host-404`)
-- [ ] Page view/edit/template h1 lives in the page editor (not ours); `ui/breadcrumb` may be unused now; legal headings still Title Case (phase 5)
+- [ ] Page view/edit/template h1 lives in the page editor (not ours); `ui/breadcrumb` may be unused now
 
 ### 5. Copy (`/impeccable clarify`)
-- [ ] Sentence case everywhere; GLOSSARY terms ("Page", "Members only")
-- [ ] "About N Sources" → "About N results"; "AI Overview" vs glossary
-- [ ] One term formatter ("Fall 2026"); one date formatter for events
-- [ ] Replace personal Telegram support links with a shared help route
+- [x] Sentence case everywhere; GLOSSARY terms ("Page", "Members only") (`t/ui-copy-courses`, `t/ui-copy-rest`, `t/ui-copy-events`; left: `my/create` + `create-page-dialog`, other agent's)
+- [x] "About N Sources" → "About N results" (already in `lib/search/functions.ts`); "AI Overview" → "AI overview"
+- [x] One term formatter ("Fall 2026" via `formatTerm`); one date formatter for events (`lib/events/functions.ts`)
+- [x] Replace personal Telegram support links with a shared help route (`shared/support.ts`, `61932282`)
 
 ### 6. Events (`typeset` + `polish`, events only)
 - [ ] Define + load display serif
@@ -114,3 +114,4 @@ Status keys: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped
 - 2026-12-12 — Phase 2 batch 1 merged (shell, page header, states, record card, badges+links) + `SiteMark`/`ExternalLink` (`0b8d02a0`), lint/format `aa7ea613`. Web 261 + workbench 55 pass, build OK, browser-checked my/pages, about. Left in phase 2: form pattern; adopt type scale + ban `text-[Npx]`; `event-dialog.tsx` raw `stone-*` buttons (phase 6).
 - 2026-12-12 — Phase 2 batch 2 merged: type scale sweep (`t/ui-type-courses-a`, `-courses-b`, `-rest`), form pattern (`t/ui-forms`), lint rule `a1ac2234`, search input 16px on mobile + exemptions `b1788358`, format `a4a0d33b`. Web 261 + workbench 55 pass, build OK, lint clean except two older errors (`ui/pagination.tsx` anchor content; `event-form.tsx` `form.watch` vs React Compiler). Browser-checked search, courses, my/settings, events. Check later: 12px grade-bar labels and avatar initials in Courses; event-dialog action bar contrast on cork; poster initials watermark uses `text-hero`.
 - 2026-12-12 — Phase 4 merged (`t/ui-structure-courses`, `t/ui-structure-my`, `t/ui-host-404`, gap fix `c793376b`, format `a964244b`). Web 261 + workbench 55 pass, build OK, lint clean on changed files. Browser-checked course detail, profile settings, about, privacy, host 404.
+- 2026-12-12 — Phase 5 merged (`t/ui-copy-courses` `72a0e1ad` + fmt `b47614c6`, `t/ui-copy-rest` `6acc9e50` + fixes `0b42bd08` + fmt `2b82f9a6`, `t/ui-copy-events` `5e7c198f` + fixes `f264dfdc` + fmt `6916d38b`). Web 264 + workbench 55 pass, build OK, lint clean on changed files (only pre-existing `event-form.tsx` `form.watch`). Browser-checked all four hosts (search home/results, about, privacy, courses/stats, events upcoming/past, my/pages, my/people).
