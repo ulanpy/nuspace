@@ -53,8 +53,8 @@ Status keys: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped
 - [x] Radius: `rounded-tile` 4 · `rounded-control` 6 · `rounded-panel` 8; primitives' md/lg/xl map onto them.
 - [ ] Shadow/elevation levels (flat by default)
 - [ ] Spacing + page widths (reading / standard / wide)
-- [~] Font: Golos Text self-hosted (`web/src/assets/fonts/golos-text/`, Cyrillic + Kazakh). Events serif still undefined (phase 6). `@fontsource-variable/onest` dep now unused; remove once `package.json` is free of the page-editor agent's edits.
-- [x] Lint (`no-restricted-classes` in `web/vite.config.ts`): no Tailwind/arbitrary text sizes, no raw palette colours. Exempt: `ui/**`, page-editor; temporarily the Events board files (`poster`, `pinboard`, `event-dialog` → phase 6) and `my/create` + `create-page-dialog` (other agent's).
+- [~] Font: Golos Text self-hosted (`web/src/assets/fonts/golos-text/`, Cyrillic + Kazakh); Lora display serif self-hosted (`web/src/assets/fonts/lora/`, Cyrillic + Kazakh, `--font-serif`). `@fontsource-variable/onest` dep now unused; remove once `package.json` is free of the page-editor agent's edits.
+- [x] Lint (`no-restricted-classes` in `web/vite.config.ts`): no Tailwind/arbitrary text sizes, no raw palette colours. Exempt: `ui/**`, page-editor; temporarily `my/create` + `create-page-dialog` (other agent's). Events board exemption removed in phase 6.
 - [ ] Rewrite `DESIGN.md`
 
 ### 2. Shared components (`/impeccable extract`)
@@ -78,7 +78,7 @@ Status keys: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped
 - Assignments stay ordered by id (no due date on `CourseItem`).
 
 ### 4. Page structure (`/impeccable layout`)
-- [x] Courses keeps its tab strip (user decision: never move it to the rail); tabs sentence case; course detail + audit guide use `PageHeader` `back` with the screen's own h1; list tabs keep the layout's sr-only h1 (`t/ui-structure-courses`)
+- [x] Courses moved to the side rail (user reversed the earlier tab-strip decision): `My courses`, `Course catalog`, `Schedule builder`, `Degree audit`; every list screen gets a visible `PageHeader` with the green site tile; single course + audit guide use `PageHeader` `back` (`mark={false}`); Schedule builder stays full width (`max-w-none`). (`8d8fe545`)
 - [x] Settings + Page settings: breadcrumb and extra back button removed, `PageHeader` `back` only, `width="prose"`; "Profile" section → "Handle and visibility"; Profile h1 scale; About and legal lose the boxed Mission/intro/help sections (`t/ui-structure-my`)
 - [x] Host 404 (`web/nginx/404.*.html` via `lib/hosts/generate.ts`) matches the in-app not-found, both themes, links in each site's colour (`t/ui-host-404`)
 - [ ] Page view/edit/template h1 lives in the page editor (not ours); `ui/breadcrumb` may be unused now
@@ -90,12 +90,12 @@ Status keys: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped
 - [x] Replace personal Telegram support links with a shared help route (`shared/support.ts`, `61932282`)
 
 ### 6. Events (`typeset` + `polish`, events only)
-- [ ] Define + load display serif
-- [ ] Paper-styled create/edit form + delete confirm; carousel in paper style
-- [ ] Board tokens instead of raw stone/emerald/red/hex
-- [ ] Status on posters (live / ended / closes soon); split the "stamp" into badges
-- [ ] Theme-invariant board (remove brightness filter approach)
-- [ ] Organiser → Page link; card date ranges; zone label
+- [x] Define + load display serif (`Lora Variable` self-hosted in `web/src/assets/fonts/lora/`, Latin + Cyrillic + Kazakh, wired to `--font-serif`)
+- [x] Paper-styled create/edit form + delete confirm; carousel in paper style (`.board-sheet` daylight scope)
+- [x] Board tokens (`--board-*` in `web/src/index.css`) instead of raw stone/amber/hex; Events lint exemption removed from `web/vite.config.ts`
+- [x] Status on posters (`Live` / `Open now` / `Ended` / `Closed` / `Closes soon`); split the dialog "stamp" into crisp badges; replaced poster `text-hero` initials watermark with SVG
+- [x] Theme-invariant board (`dark:brightness-[0.65]` removed); high-contrast dark walnut top/action bars (`bg-board-bar`) on cork
+- [x] Organiser → Profile link (`/my/u/$handle` when handle exists); card date ranges via `formatEventDateRange`; Almaty timezone label on board and dialog
 
 ### 7. States (`/impeccable harden`)
 - [ ] Loading/empty/error/denied consistent; vote/save failure rollback + toast; event 404 vs network error
@@ -115,3 +115,4 @@ Status keys: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped
 - 2026-12-12 — Phase 2 batch 2 merged: type scale sweep (`t/ui-type-courses-a`, `-courses-b`, `-rest`), form pattern (`t/ui-forms`), lint rule `a1ac2234`, search input 16px on mobile + exemptions `b1788358`, format `a4a0d33b`. Web 261 + workbench 55 pass, build OK, lint clean except two older errors (`ui/pagination.tsx` anchor content; `event-form.tsx` `form.watch` vs React Compiler). Browser-checked search, courses, my/settings, events. Check later: 12px grade-bar labels and avatar initials in Courses; event-dialog action bar contrast on cork; poster initials watermark uses `text-hero`.
 - 2026-12-12 — Phase 4 merged (`t/ui-structure-courses`, `t/ui-structure-my`, `t/ui-host-404`, gap fix `c793376b`, format `a964244b`). Web 261 + workbench 55 pass, build OK, lint clean on changed files. Browser-checked course detail, profile settings, about, privacy, host 404.
 - 2026-12-12 — Phase 5 merged (`t/ui-copy-courses` `72a0e1ad` + fmt `b47614c6`, `t/ui-copy-rest` `6acc9e50` + fixes `0b42bd08` + fmt `2b82f9a6`, `t/ui-copy-events` `5e7c198f` + fixes `f264dfdc` + fmt `6916d38b`). Web 264 + workbench 55 pass, build OK, lint clean on changed files (only pre-existing `event-form.tsx` `form.watch`). Browser-checked all four hosts (search home/results, about, privacy, courses/stats, events upcoming/past, my/pages, my/people).
+- 2026-12-12 — Courses side rail (`8d8fe545`, user reversed tab-strip decision; US spelling kept) + Phase 6 Events (`d770a717`: self-hosted Lora serif, `--board-*` tokens + `.board-sheet`, lint exemption removed, theme-invariant cork, poster status badges + date ranges + SVG watermark, paper-styled carousel/form/delete confirm, walnut bars, split dialog badges, organiser link, Almaty zone label). Web 264 + workbench 55 pass, build OK, 0 lint warnings/errors on all 20 changed files. Browser-checked courses.localhost (my, catalog, detail, planner, audit guide) and events.localhost.
