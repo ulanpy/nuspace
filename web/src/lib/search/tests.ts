@@ -185,15 +185,15 @@ describe("snippetSegments", () => {
 
 describe("countLine", () => {
   it("says About N, with a thousands separator", () => {
-    assert.equal(countLine(1240), "About 1,240 Sources")
+    assert.equal(countLine(1240), "About 1,240 results · ranked by relevance")
   })
 
   it("is singular for one", () => {
-    assert.equal(countLine(1), "About 1 Source")
+    assert.equal(countLine(1), "About 1 result · ranked by relevance")
   })
 
   it("is plain for none", () => {
-    assert.equal(countLine(0), "No Sources")
+    assert.equal(countLine(0), "No results")
   })
 })
 

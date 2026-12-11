@@ -5708,6 +5708,8 @@ export interface operations {
                 event_status?: components["schemas"]["EventStatus"] | null;
                 from_datetime?: string | null;
                 to_datetime?: string | null;
+                /** @description Only events that have already ended, newest first. Default order is soonest first */
+                past?: boolean;
                 creator_sub?: string | null;
                 keyword?: string | null;
             };
