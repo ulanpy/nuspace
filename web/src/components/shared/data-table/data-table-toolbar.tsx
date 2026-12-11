@@ -40,7 +40,7 @@ export function DataTableToolbar({
           className
         )}
       >
-        <span className="text-sm font-medium">{selectedCount} selected</span>
+        <span className="text-body font-medium">{selectedCount} selected</span>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {selectionActions}
         </div>

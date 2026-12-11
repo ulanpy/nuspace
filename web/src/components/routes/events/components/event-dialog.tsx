@@ -58,7 +58,7 @@ function BoardDialog({
         aria-labelledby={labelledBy}
         showCloseButton={false}
         style={BOARD_FRAME}
-        className="top-0 left-0 flex h-dvh max-h-none w-full max-w-none translate-0 flex-col gap-0 overflow-hidden rounded-none bg-transparent p-1.5 text-sm shadow-2xl ring-1 ring-black/50 sm:top-1/2 sm:left-1/2 sm:h-auto sm:max-h-[90dvh] sm:max-w-3xl sm:-translate-1/2 sm:rounded-2xl sm:p-3"
+        className="top-0 left-0 flex h-dvh max-h-none w-full max-w-none translate-0 flex-col gap-0 overflow-hidden rounded-none bg-transparent p-1.5 text-body shadow-2xl ring-1 ring-black/50 sm:top-1/2 sm:left-1/2 sm:h-auto sm:max-h-[90dvh] sm:max-w-3xl sm:-translate-1/2 sm:rounded-2xl sm:p-3"
       >
         <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-none sm:rounded-lg">
           <div aria-hidden className="absolute inset-0" style={BOARD_CORK} />
@@ -239,18 +239,18 @@ export function EventDialog({
             </div>
 
             <div className="min-w-0 space-y-2">
-              <p className="text-[11px] font-semibold tracking-[0.14em] text-stone-500 uppercase">
+              <p className="text-caption font-semibold tracking-[0.14em] text-stone-500 uppercase">
                 {event.type}
               </p>
               <DialogTitle
                 id="event-title"
 
-                className="font-serif text-2xl/tight font-bold text-balance sm:text-3xl"
+                className="font-serif text-display text-balance"
               >
                 {event.name}
               </DialogTitle>
 
-              <ul className="space-y-1.5 pt-1 text-sm">
+              <ul className="space-y-1.5 pt-1 text-body">
                 <li className="flex items-start gap-2">
                   <ClockIcon
                     className="mt-0.5 size-4 shrink-0 text-stone-500"
@@ -281,7 +281,7 @@ export function EventDialog({
               </ul>
 
               <p className="pt-1">
-                <span className="inline-block -rotate-1 border border-stone-400/70 px-1.5 py-0.5 text-[11px] font-semibold tracking-wide uppercase">
+                <span className="inline-block -rotate-1 border border-stone-400/70 px-1.5 py-0.5 text-caption font-semibold tracking-wide uppercase">
                   {stampParts.join(" · ")}
                 </span>
               </p>
@@ -290,16 +290,14 @@ export function EventDialog({
 
           {event.description && (
             <div className="relative mt-5 space-y-2 border-t border-dashed border-stone-300 pt-4">
-              <h2 className="font-serif text-base font-bold">
-                About this event
-              </h2>
+              <h2 className="font-serif text-title">About this event</h2>
               <Markdown className="text-stone-700">
                 {event.description}
               </Markdown>
             </div>
           )}
 
-          <p className="relative mt-5 border-t border-dashed border-stone-300 pt-3 text-[11px] break-all text-stone-500">
+          <p className="relative mt-5 border-t border-dashed border-stone-300 pt-3 text-caption break-all text-stone-500">
             {window.location.host}
             {window.location.pathname}
           </p>
@@ -316,7 +314,7 @@ export function EventDialog({
           {deleteError && (
             <p
               role="alert"
-              className="mb-2 rounded bg-red-950/60 px-2 py-1 text-sm text-red-100"
+              className="mb-2 rounded-control bg-card px-2 py-1 text-body text-destructive"
             >
               {deleteError}
             </p>
@@ -329,9 +327,9 @@ export function EventDialog({
                 title={event.is_going ? "Tap to cancel" : undefined}
                 onClick={onToggleGoing}
                 className={cn(
-                  "h-11 w-full bg-stone-50 text-stone-900 hover:bg-white sm:w-auto",
+                  "h-11 w-full sm:w-auto",
                   event.is_going &&
-                    "bg-emerald-200 text-emerald-950 hover:bg-emerald-100"
+                    "bg-success text-success-foreground hover:bg-success/90"
                 )}
               >
                 {event.is_going && <CheckIcon aria-hidden />}
@@ -341,7 +339,8 @@ export function EventDialog({
             {actions.registerAt && (
               <Button
                 nativeButton={false}
-                className="h-11 w-full bg-stone-50 text-stone-900 hover:bg-white sm:w-auto"
+                variant="secondary"
+                className="h-11 w-full sm:w-auto"
                 render={
                   <ExternalLink href={actions.registerAt} hideIcon>
                     <ExternalLinkIcon aria-hidden />
@@ -353,8 +352,8 @@ export function EventDialog({
             {actions.calendar && (
               <Button
                 nativeButton={false}
-                variant="outline"
-                className="h-11 w-full border-stone-100/30 bg-transparent text-stone-100 hover:bg-white/10 hover:text-white sm:w-auto"
+                variant="secondary"
+                className="h-11 w-full sm:w-auto"
                 render={
                   <ExternalLink href={eventGoogleCalendarUrl(event)} hideIcon>
                     <CalendarPlusIcon aria-hidden />
@@ -365,8 +364,8 @@ export function EventDialog({
             )}
             {canEdit && (
               <Button
-                variant="ghost"
-                className="h-11 w-full text-stone-200 hover:bg-white/10 hover:text-white sm:w-auto"
+                variant="secondary"
+                className="h-11 w-full sm:w-auto"
                 onClick={onEdit}
               >
                 <PencilIcon aria-hidden />
@@ -375,8 +374,8 @@ export function EventDialog({
             )}
             {canDelete && (
               <Button
-                variant="ghost"
-                className="h-11 w-full text-red-200 hover:bg-red-950/40 hover:text-red-100 sm:w-auto"
+                variant="destructive"
+                className="h-11 w-full sm:w-auto"
                 onClick={onDelete}
               >
                 <Trash2Icon aria-hidden />
@@ -405,7 +404,7 @@ export function EventUnavailableDialog({ onClose }: { onClose: () => void }) {
           <DialogTitle
             id="event-unavailable"
 
-            className="font-serif text-2xl/tight font-bold"
+            className="font-serif text-headline"
           >
             This event isn’t here
           </DialogTitle>

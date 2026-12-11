@@ -212,7 +212,7 @@ export function MarkdownToolbar({
       {linkOpen && (
         <div className="flex flex-wrap items-end gap-2">
           <div className="min-w-32 flex-1 space-y-1">
-            <Label htmlFor={`${fieldId}-text`} className="text-xs">
+            <Label htmlFor={`${fieldId}-text`} className="text-caption">
               Text
             </Label>
             <Input
@@ -225,7 +225,7 @@ export function MarkdownToolbar({
             />
           </div>
           <div className="min-w-40 flex-2 space-y-1">
-            <Label htmlFor={`${fieldId}-href`} className="text-xs">
+            <Label htmlFor={`${fieldId}-href`} className="text-caption">
               URL
             </Label>
             <Input

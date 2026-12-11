@@ -267,28 +267,28 @@ export function DrawnPoster({ event }: { event: Event }) {
     >
       <div className="flex items-start justify-between gap-2">
         <p className="shrink-0 leading-none">
-          <span className="block text-4xl font-bold tabular-nums @[11rem]:text-5xl">
+          <span className="block text-display tabular-nums">
             {day}
           </span>
-          <span className="block text-[0.65rem] font-semibold tracking-[0.25em] uppercase">
+          <span className="block text-caption font-semibold tracking-[0.25em] uppercase">
             {month}
           </span>
         </p>
         <span
           style={{ borderColor: `${ink}66` }}
-          className="min-w-0 truncate rounded-full border px-2 py-0.5 text-[0.6rem] font-semibold tracking-wider uppercase"
+          className="min-w-0 truncate rounded-full border px-2 py-0.5 text-caption font-semibold tracking-wider uppercase"
         >
           {event.type === "recruitment" ? "apply by" : event.type}
         </span>
       </div>
 
-      <span className="pointer-events-none absolute inset-x-0 bottom-12 text-center text-8xl leading-none font-bold tracking-tight opacity-15 select-none">
+      <span className="pointer-events-none absolute inset-x-0 bottom-12 text-center text-hero opacity-15 select-none">
         {initials(event.name)}
       </span>
 
       <div className="space-y-1">
         <div style={{ backgroundColor: `${ink}55` }} className="h-px" />
-        <p className="truncate text-xs font-medium">{event.place}</p>
+        <p className="truncate text-caption font-medium">{event.place}</p>
       </div>
     </div>
   )
@@ -321,14 +321,14 @@ function PosterFace({ event }: { event: Event }) {
         </div>
       </div>
       <div className="flex flex-col gap-1 px-3 pt-2.5 pb-3.5">
-        <p className="flex items-center gap-1.5 text-xs font-medium text-stone-700">
+        <p className="flex items-center gap-1.5 text-caption font-medium text-stone-700">
           <CalendarIcon className="size-3.5 shrink-0" aria-hidden />
           <span className="truncate">{dateLabel(event)}</span>
         </p>
-        <h3 className="line-clamp-3 font-serif text-lg/snug font-bold text-balance">
+        <h3 className="line-clamp-3 font-serif text-title text-balance">
           {event.name}
         </h3>
-        <p className="flex items-center gap-1.5 text-xs text-stone-600">
+        <p className="flex items-center gap-1.5 text-caption text-stone-600">
           <MapPinIcon className="size-3.5 shrink-0" aria-hidden />
           <span className="truncate">{event.place}</span>
         </p>

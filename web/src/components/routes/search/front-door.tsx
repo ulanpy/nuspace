@@ -11,7 +11,7 @@ import { SearchField } from "./search-field"
 /** The wordmark: the app's heading face, the app's `primary`. */
 function Wordmark() {
   return (
-    <h1 className="text-6xl font-bold tracking-tighter text-primary sm:text-7xl">
+    <h1 className="text-hero text-primary">
       Nuspace
     </h1>
   )

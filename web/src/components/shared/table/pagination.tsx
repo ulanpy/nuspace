@@ -65,7 +65,7 @@ export function TablePagination({
 
   return (
     <div className="flex flex-col items-center justify-between gap-3 sm:flex-row">
-      <p className="text-sm text-muted-foreground">
+      <p className="text-meta text-muted-foreground">
         {summary}
         {isFetching ? <span className="ml-2">Updating…</span> : null}
       </p>
@@ -73,7 +73,7 @@ export function TablePagination({
       <div className="flex w-full items-center justify-center gap-4 sm:w-fit sm:justify-end">
         {pageSizeOptions && onPageSizeChange ? (
           <div className="flex items-center gap-2">
-            <span className="text-sm text-muted-foreground">Rows</span>
+            <span className="text-meta text-muted-foreground">Rows</span>
             <Select
               // The URL owns the size, so a reload or a shared link keeps it.
               // Keyed on the value so a change re-renders Base UI's label.
@@ -98,7 +98,7 @@ export function TablePagination({
           </div>
         ) : null}
 
-        <span className="text-sm font-medium">
+        <span className="text-body font-medium">
           Page {page} of {totalPages}
         </span>
         <div className="flex items-center gap-2">

@@ -41,7 +41,7 @@ function Highlighted({
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        "relative isolate rounded-[3px] px-2.5 py-1 text-sm font-medium transition-colors outline-none",
+        "relative isolate rounded-[3px] px-2.5 py-1 text-body font-medium transition-colors outline-none",
         "focus-visible:ring-2 focus-visible:ring-stone-900/60",
         active
           ? "text-stone-950"
@@ -98,11 +98,11 @@ function HeadingNote<T extends string>({
         paperStyle={NOTE_LINED}
       >
         <div className="py-5 pr-5 pl-10 sm:py-6 sm:pl-12">
-          <h1 className="font-serif text-3xl/tight font-bold text-balance sm:text-4xl">
+          <h1 className="font-serif text-display text-balance">
             {title}
           </h1>
           {subtitle ? (
-            <p className="mt-1 text-sm text-stone-600">{subtitle}</p>
+            <p className="mt-1 text-meta text-stone-600">{subtitle}</p>
           ) : null}
 
           <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -132,7 +132,7 @@ function HeadingNote<T extends string>({
             <button
               type="button"
               onClick={onCreate}
-              className="ml-auto inline-flex items-center gap-1.5 rounded-[3px] border border-dashed border-stone-500/60 px-2.5 py-1 text-sm font-medium text-stone-700 transition-colors hover:bg-black/5 hover:text-stone-950 focus-visible:ring-2 focus-visible:ring-stone-900/60 focus-visible:outline-none"
+              className="ml-auto inline-flex items-center gap-1.5 rounded-[3px] border border-dashed border-stone-500/60 px-2.5 py-1 text-body font-medium text-stone-700 transition-colors hover:bg-black/5 hover:text-stone-950 focus-visible:ring-2 focus-visible:ring-stone-900/60 focus-visible:outline-none"
             >
               <PlusIcon className="size-3.5" aria-hidden />
               Create event
@@ -265,8 +265,8 @@ export function EventPinboard<T extends string>({
           ) : isEmpty ? (
             <div className="mx-auto w-56 pt-6">
               <Note id={-2}>
-                <h2 className="text-xl/tight font-bold">Nothing pinned yet</h2>
-                <p className="font-sans text-sm text-stone-600">
+                <h2 className="text-headline">Nothing pinned yet</h2>
+                <p className="font-sans text-meta text-stone-600">
                   {time === "upcoming" && !recruitmentOnly
                     ? "New events will show up here."
                     : "Try a wider range."}
@@ -307,7 +307,7 @@ export function EventPinboard<T extends string>({
           {isFinished ? (
             <div className="mx-auto mt-12 w-52">
               <Note id={-3}>
-                <p className="text-base/snug font-bold text-balance">
+                <p className="text-title text-balance">
                   That&rsquo;s everything on the board
                 </p>
               </Note>

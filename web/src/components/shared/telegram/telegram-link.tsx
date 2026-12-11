@@ -66,7 +66,7 @@ function ChallengeDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <ol className="space-y-4 text-sm">
+        <ol className="space-y-4 text-body">
           <li className="space-y-2">
             <p className="font-medium">1. Open the bot</p>
             <Button
@@ -89,7 +89,7 @@ function ChallengeDialog({
           <li className="space-y-2">
             <p className="font-medium">2. Tap this emoji when asked</p>
             <div className="grid place-items-center rounded-lg border border-border bg-muted/50 p-6">
-              <span className="text-5xl" aria-hidden>
+              <span className="text-hero" aria-hidden>
                 {challenge.emoji}
               </span>
               <span className="sr-only">
@@ -103,7 +103,7 @@ function ChallengeDialog({
           </li>
         </ol>
 
-        <p className="text-xs text-muted-foreground">
+        <p className="text-caption text-muted-foreground">
           This page updates on its own once the bot confirms. By linking you
           agree to the{" "}
           <Link to="/privacy" className="underline">
@@ -163,7 +163,7 @@ export function TelegramLink({
       </Button>
 
       {connect.isError && (
-        <p className="text-xs text-destructive">
+        <p className="text-caption text-destructive">
           Could not start linking. Try again.
         </p>
       )}

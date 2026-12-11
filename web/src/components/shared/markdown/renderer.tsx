@@ -77,13 +77,13 @@ const components: Components = {
    * author must not compete with either in the document outline.
    */
   h1: ({ className, ...props }) => (
-    <h3 {...props} className={cn("text-lg font-semibold", className)} />
+    <h3 {...props} className={cn("text-headline", className)} />
   ),
   h2: ({ className, ...props }) => (
-    <h3 {...props} className={cn("text-base font-semibold", className)} />
+    <h3 {...props} className={cn("text-title", className)} />
   ),
   h3: ({ className, ...props }) => (
-    <h4 {...props} className={cn("text-base font-medium", className)} />
+    <h4 {...props} className={cn("text-title", className)} />
   ),
 
   blockquote: ({ className, ...props }) => (
@@ -97,7 +97,7 @@ const components: Components = {
     <code
       {...props}
       className={cn(
-        "rounded bg-muted px-1 py-0.5 font-mono text-[0.9em]",
+        "rounded bg-muted px-1 py-0.5 font-mono text-meta",
         className
       )}
     />
@@ -110,7 +110,7 @@ const components: Components = {
   // GFM tables, which nobody authors deliberately but which arrive pasted.
   table: ({ className, ...props }) => (
     <div className="overflow-x-auto">
-      <table {...props} className={cn("w-full text-sm", className)} />
+      <table {...props} className={cn("w-full text-body", className)} />
     </div>
   ),
   th: ({ className, ...props }) => (
