@@ -14,7 +14,7 @@ import httpx
 import pytest
 from backend.bootstrap.search_indexes import ALL_MEILISEARCH_INDEXES
 from backend.common.utils import meilisearch
-from backend.modules.courses.models import Course, GradeReport
+from backend.modules.courses.models import Course, CourseInfo, GradeReport
 from backend.modules.courses.registrar.schedule_sync import SCHEDULE_INDEX_UID
 from backend.modules.events.models import (
     Event,
@@ -203,11 +203,10 @@ async def _reset_catalogue(app: FastAPI, documents: list[dict]) -> None:
 
 
 @pytest.mark.asyncio
-async def test_each_source_links_to_its_canonical_address(
+async def test_global_search_links_to_course_info_and_ignores_legacy_course_indexes(
     app: FastAPI,
     guest: Viewer,
     member: Viewer,
-    site_admin: Viewer,
     db: async_sessionmaker[AsyncSession],
     make_event,
     search_settled: Settled,
@@ -217,7 +216,10 @@ async def test_each_source_links_to_its_canonical_address(
         app,
         db,
         Course(catalog_id="c1", course_code="ZEBR 101", level="UG", school="SSH", term="Fall 2026"),
-        GradeReport(course_code="ZEBR 102", course_title="Zebras", term="FA2025", avg_gpa=3.2),
+        GradeReport(
+            course_code="ZEBR 102", course_title="Historical Zebras", term="FA2025", avg_gpa=3.2
+        ),
+        CourseInfo(code="ZEBR 102", title="Zebras", description="Zebra biology."),
     )
     await _reset_catalogue(
         app,
@@ -250,35 +252,16 @@ async def test_each_source_links_to_its_canonical_address(
             "events.nuspace.kz",
             str(event.id),
         ),
-        "ZEBR 101": (
-            "course",
-            "https://courses.nuspace.kz/stats?keyword=ZEBR%20101",
-            "courses.nuspace.kz",
-            "stats",
-        ),
         "ZEBR 102 · Zebras": (
             "course",
-            "https://courses.nuspace.kz/stats?keyword=ZEBR%20102&term=FA2025",
-            "courses.nuspace.kz",
-            "stats",
-        ),
-        "ZEBR 103 · Zebra Behaviour": (
-            "course",
-            "https://courses.nuspace.kz/stats?keyword=ZEBR%20103",
+            "https://courses.nuspace.kz/stats?course=ZEBR%20102",
             "courses.nuspace.kz",
             "stats",
         ),
     }
     assert by_title["Zebra Night"]["facts"] == ["Social", "Block C"]
     assert by_title["Zebra Night"]["date"]["role"] == "starts"
-    assert by_title["ZEBR 102 · Zebras"]["facts"] == ["FA2025", "Average GPA 3.20"]
-    assert by_title["ZEBR 103 · Zebra Behaviour"]["facts"] == [
-        "Fall 2026",
-        "3 credits",
-        "UG",
-        "SSH",
-        "Dana Kim",
-    ]
+    assert by_title["ZEBR 102 · Zebras"]["snippet"]["text"] == "Zebra biology."
 
 
 @pytest.mark.asyncio
@@ -340,9 +323,7 @@ async def test_the_kind_filter_narrows_results_but_every_chip_keeps_its_count(
 ) -> None:
     await make_event(creator=member, name="Chess Night")
     await make_event(creator=member, name="Chess Morning")
-    await _index_rows(
-        app, db, GradeReport(course_code="CHES 1", course_title="Chess", term="FA2025")
-    )
+    await _index_rows(app, db, CourseInfo(code="CHES 1", title="Chess"))
     await search_settled()
 
     everything = await _search(guest, "chess")
@@ -380,10 +361,7 @@ async def test_the_pager_walks_every_result_once_then_stops(
     await _index_rows(
         app,
         db,
-        *(
-            GradeReport(course_code=f"FELL {n}", course_title=f"Fellowship {n}", term="FA2025")
-            for n in range(12)
-        ),
+        *(CourseInfo(code=f"FELL {n}", title=f"Fellowship {n}") for n in range(12)),
     )
     await search_settled()
 
@@ -403,9 +381,7 @@ async def test_the_pager_is_empty_past_max_total_hits(
     db: async_sessionmaker[AsyncSession],
     search_settled: Settled,
 ) -> None:
-    await _index_rows(
-        app, db, GradeReport(course_code="FELL 1", course_title="Fellowship", term="FA2025")
-    )
+    await _index_rows(app, db, CourseInfo(code="FELL 1", title="Fellowship"))
     await search_settled()
 
     body = await _search(guest, "fellowship", offset=1000)

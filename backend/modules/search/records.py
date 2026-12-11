@@ -2,16 +2,15 @@
 
 Hits only say which Sources matched. What a result shows, and whether this
 viewer may see it at all, come from the Source's record: Postgres for the
-table-backed sources, the hit itself for the registrar catalogue (which lives
-only in Meilisearch). Reading Postgres rather than trusting the index means a
-stale index document can never widen what a viewer sees.
+table-backed sources and the hit itself for public channel posts. Reading
+Postgres for restricted sources guards against stale index documents.
 
 Each record carries its `gate`, the read predicate for its kind:
 
 - Pages: `visible_to`, the one Visibility predicate (ADR 0011).
 - Events: approved or cancelled for everyone; any status for its creator and
   site admins, as `EventPolicy.check_read_one` reads one.
-- Courses, grade reports and the catalogue: ungated.
+- Course Info and public Telegram posts: ungated.
 """
 
 import re
@@ -23,16 +22,13 @@ from backend.common import canonical
 from backend.common.canonical import ExternalLocation, Location
 from backend.modules.auth.dependencies import is_guest
 from backend.modules.auth.models import User
-from backend.modules.courses.models import Course, CourseInfo, GradeReport
+from backend.modules.courses.models import CourseInfo
 from backend.modules.events.models import Event, EventStatus
 from backend.modules.pages.models import Page, PageVisibility
 from backend.modules.search.schemas import SearchKind, SourceDate
 from backend.modules.search.sources import (
-    CATALOGUE,
     COURSE_INFO,
-    COURSES,
     EVENTS,
-    GRADE_REPORTS,
     OPEN_EVENT_STATUSES,
     PAGES,
     PROFILES,
@@ -118,16 +114,6 @@ def _coded_title(code: Any, title: Any) -> str:
     return f"{code} · {title}" if code and title else code or title
 
 
-def _credits(value: Any) -> str:
-    if value in (None, ""):
-        return ""
-    try:
-        number = float(value)
-    except (TypeError, ValueError):
-        return ""
-    return f"{number:g} credits"
-
-
 def page_record(
     page: Page, *, owner_name: str | None, viewer_sub: str | None, viewer_is_admin: bool
 ) -> Record:
@@ -160,34 +146,6 @@ def event_record(event: Event) -> Record:
             _label(event.type),
             event.place,
             None if event.status == EventStatus.approved else _label(event.status),
-        ),
-    )
-
-
-def course_record(course: Course) -> Record:
-    return Record(
-        source=COURSES,
-        primary_key=course.id,
-        title=_coded_title(course.course_code, course.title),
-        location=canonical.course_statistics(_clean(course.course_code)),
-        gate=Ungated(),
-        facts=_facts(course.term, _credits(course.credits), course.level, course.school),
-    )
-
-
-def grade_report_record(report: GradeReport) -> Record:
-    return Record(
-        source=GRADE_REPORTS,
-        primary_key=report.id,
-        title=_coded_title(report.course_code, report.course_title),
-        location=canonical.course_statistics(_clean(report.course_code), term=report.term),
-        gate=Ungated(),
-        facts=_facts(
-            report.term,
-            f"Section {report.section}" if report.section else None,
-            report.faculty,
-            f"Average GPA {float(report.avg_gpa):.2f}" if report.avg_gpa is not None else None,
-            f"{report.grades_count} grades" if report.grades_count else None,
         ),
     )
 
@@ -241,26 +199,4 @@ def profile_record(user: User) -> Record | None:
         text=user.bio,
         facts=_facts(f"@{user.handle}"),
         visibility=None if tier == PageVisibility.public else tier,
-    )
-
-
-def catalogue_record(document: dict[str, Any]) -> Record:
-    faculty = []
-    for section in document.get("sections") or []:
-        name = _clean(section.get("faculty"))
-        if name and name not in faculty:
-            faculty.append(name)
-    return Record(
-        source=CATALOGUE,
-        primary_key=document["id"],
-        title=_coded_title(document.get("course_code"), document.get("title")),
-        location=canonical.course_statistics(_clean(document.get("course_code"))),
-        gate=Ungated(),
-        facts=_facts(
-            document.get("term"),
-            _credits(document.get("credits_us") or document.get("credits_ects")),
-            document.get("level"),
-            document.get("school"),
-            ", ".join(faculty[:2]),
-        ),
     )

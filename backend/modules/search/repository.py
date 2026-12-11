@@ -12,11 +12,9 @@ from sqlalchemy.orm import selectinload
 
 from backend.modules.auth.models import User
 from backend.modules.courses.models import (
-    Course,
     CourseInfo,
     CourseInfoChunk,
     CourseInfoCode,
-    GradeReport,
 )
 from backend.modules.events.models import Event, EventStatus
 from backend.modules.pages.models import Page, PageAdmin, PageVisibility
@@ -56,14 +54,6 @@ class SearchRepository:
 
     async def events(self, ids: Sequence[int]) -> list[Event]:
         stmt = select(Event).where(Event.id.in_(ids))
-        return list((await self.db_session.execute(stmt)).scalars().all())
-
-    async def courses(self, ids: Sequence[int]) -> list[Course]:
-        stmt = select(Course).where(Course.id.in_(ids))
-        return list((await self.db_session.execute(stmt)).scalars().all())
-
-    async def grade_reports(self, ids: Sequence[int]) -> list[GradeReport]:
-        stmt = select(GradeReport).where(GradeReport.id.in_(ids))
         return list((await self.db_session.execute(stmt)).scalars().all())
 
     async def course_infos(self, ids: Sequence[int]) -> list[CourseInfo]:

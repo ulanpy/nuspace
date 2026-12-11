@@ -28,8 +28,7 @@ On an empty database, the four CSV files produce 3,985 distinct grade reports
 from 4,217 rows. The seeded Course Info index contains 2,257 courses, including
 courses with historical statistics only.
 
-Set `COURSE_INFO_SEARCH_ENABLED=true` in `infra/.env` and run
-`docker compose restart fastapi` from `infra/`. Search for **MATH 161** on
+Search for **MATH 161** on
 [localhost](http://localhost) and open the course result, or go directly to
 [Course Info](http://courses.localhost/stats?course=MATH%20161). The example
 shows a syllabus and historical statistics. The snapshot import rebuilds the
@@ -68,11 +67,11 @@ database and rebuilds the new search index. Subsequent grade CSV imports match
 known course codes and create grade-only entries for new codes. Reapplying an
 identical grade CSV reuses its reports.
 
-With Gemini configured, both imports also write search embeddings to PostgreSQL
+With Gemini configured, both imports write Course Info embeddings to PostgreSQL
 and reuse vectors whose search text is unchanged. To backfill existing Course
-Info vectors, rerun `apply` with the saved snapshot. To backfill grade report
-vectors, replay the corresponding CSV imports. Local development without a
-Gemini key can still import and use text search.
+Info vectors, rerun `apply` with the saved snapshot. AI Overview reads historical
+grades from PostgreSQL by course code. Local development without a Gemini key
+can still import and use text search.
 
 ## Pilot syllabus section search
 
@@ -98,8 +97,5 @@ for new joint sections. Unverified combinations stay unlinked. A verified
 shared report appears on each course page with the same report ID and a
 Joint section label. The evidence contains no environment-specific IDs.
 
-Enable `COURSE_INFO_SEARCH_ENABLED=true` after verifying catalogue coverage in
-the target environment. The switch replaces the three separate course sources
-in global search and AI Overview. Course Info deep links are available after
-the snapshot import. The original Statistics list remains available at
-`/stats` and the semester-specific My Courses data keeps its existing tables.
+Import the snapshot and verify catalogue coverage before publishing the 2.0
+front end. Global search and AI Overview use Course Info for course discovery.

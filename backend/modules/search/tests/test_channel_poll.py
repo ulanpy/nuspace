@@ -127,8 +127,13 @@ async def _search(viewer: Viewer, q: str) -> list[dict]:
 
 @pytest.mark.asyncio
 async def test_the_walk_stops_at_the_watermark_and_new_posts_become_searchable(
-    app: FastAPI, guest: Viewer, search_settled: Settled, cleanup_index: None
+    app: FastAPI,
+    guest: Viewer,
+    search_settled: Settled,
+    cleanup_index: None,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setattr(app.state.config, "TELEGRAM_CHANNEL_SEARCH_ENABLED", True)
     gcs = FakeGcs(_earlier_export())
     tme = RecordedTme()
     async with httpx.AsyncClient(transport=tme.transport(), base_url="https://t.me") as http:
@@ -150,7 +155,9 @@ async def test_the_walk_stops_at_the_watermark_and_new_posts_become_searchable(
 @pytest.mark.asyncio
 async def test_a_second_poll_with_nothing_new_adds_nothing() -> None:
     gcs = FakeGcs(_earlier_export())
-    async with httpx.AsyncClient(transport=RecordedTme().transport(), base_url="https://t.me") as http:
+    async with httpx.AsyncClient(
+        transport=RecordedTme().transport(), base_url="https://t.me"
+    ) as http:
         await poll_channel(http, gcs, "bucket", CHANNEL)  # type: ignore[arg-type]
         tme = RecordedTme()
         async with httpx.AsyncClient(transport=tme.transport(), base_url="https://t.me") as again:

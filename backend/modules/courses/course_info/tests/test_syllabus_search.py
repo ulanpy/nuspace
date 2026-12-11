@@ -61,7 +61,6 @@ async def test_pilot_groups_courses_and_answers_from_their_sections(
     snapshot = tmp_path / "pilot.json"
     snapshot.write_bytes(Records.dump_json(records))
     dense_index = app.state.embeddings
-    monkeypatch.setattr(app.state.config, "COURSE_INFO_SEARCH_ENABLED", True)
     monkeypatch.setattr(app.state, "embeddings", None)
     monkeypatch.setitem(app.dependency_overrides, get_overview_model, PilotModel)
     await apply(snapshot, include_grade_only=False)

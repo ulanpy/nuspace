@@ -85,8 +85,8 @@ async def _event(
     return event
 
 
-async def _ids(viewer: Viewer, q: str) -> list[str]:
-    response = await viewer.client.get("/api/search/results", params={"q": q})
+async def _ids(viewer: Viewer, q: str, **params) -> list[str]:
+    response = await viewer.client.get("/api/search/results", params={"q": q, **params})
     assert response.status_code == 200, response.text
     return [result["id"] for result in response.json()["results"]]
 
@@ -101,8 +101,9 @@ async def test_a_russian_query_finds_an_english_scholarship(
     await _event(
         app, db, search_settled, creator=member, name="Football", description="Friday match."
     )
+    await app.state.embeddings.upsert("grade_report", {"1": "scholarship"})
 
-    assert await _ids(guest, "стипендия") == [f"event:{scholarship.id}"]
+    assert await _ids(guest, "стипендия", limit=1) == [f"event:{scholarship.id}"]
 
 
 @pytest.mark.asyncio
@@ -119,10 +120,10 @@ async def test_lexical_and_dense_retrieval_overlap(
         await asyncio.wait_for(dense_started.wait(), timeout=2)
         return await retrieve(self, query, index_queries)
 
-    async def dense(query, limit):
+    async def dense(query, limit, *, sources):
         dense_started.set()
         await asyncio.wait_for(lexical_started.wait(), timeout=2)
-        return await nearest(query, limit)
+        return await nearest(query, limit, sources=sources)
 
     monkeypatch.setattr(LexicalRetriever, "retrieve", lexical)
     monkeypatch.setattr(app.state.embeddings, "nearest", dense)

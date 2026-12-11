@@ -1,8 +1,7 @@
 """The indexes search reads, one per structured source, and the coarse filters pushed into them.
 
-A source is one index: Pages, events, enrolled-course records,
-grade reports, the registrar catalogue, profiles, and one per Telegram channel
-(found in Meilisearch, see `channel_source`).
+A source is one index: Pages, events, Course Info, syllabus sections, profiles,
+or the posts of one Telegram channel (see `channel_source`).
 
 The coarse filters are an optimisation, never the enforcement: they keep
 Meilisearch from filling a page of hits with Sources the predicate will drop
@@ -37,9 +36,6 @@ class SourceIndex:
 
 PAGES = SourceIndex("page", SearchKind.page, "pages", crop_attribute="content_text")
 EVENTS = SourceIndex("event", SearchKind.event, "events", crop_attribute="description")
-COURSES = SourceIndex("course", SearchKind.course, "courses")
-GRADE_REPORTS = SourceIndex("grade_report", SearchKind.course, "grade_reports")
-CATALOGUE = SourceIndex("catalogue", SearchKind.course, "course_schedule_catalog")
 COURSE_INFO = SourceIndex("course_info", SearchKind.course, "course_info", "description")
 COURSE_INFO_CHUNKS = SourceIndex(
     "course_info_chunk", SearchKind.course, "course_info_chunks", "body"
@@ -61,32 +57,19 @@ def channel_source(channel: str) -> SourceIndex:
 
 
 def source_key(source: SourceIndex, primary_key: int | str) -> str:
-    """A Source's id in results, unique across sources: `page:12`, `catalogue:825-ANT-101`."""
+    """A Source's id in results, unique across sources: `page:12`, `course_info:5`."""
     return f"{source.name}:{primary_key}"
 
 
 # Order breaks ties between equal ranking scores.
-SOURCES: tuple[SourceIndex, ...] = (
-    PAGES,
-    EVENTS,
-    COURSES,
-    GRADE_REPORTS,
-    CATALOGUE,
-    PROFILES,
-)
-
-
-COURSE_INFO_SOURCES = (PAGES, EVENTS, COURSE_INFO, PROFILES)
-SOURCES_BY_NAME = {source.name: source for source in (*SOURCES, COURSE_INFO, COURSE_INFO_CHUNKS)}
+SOURCES = (PAGES, EVENTS, COURSE_INFO, PROFILES)
+SOURCES_BY_NAME = {source.name: source for source in (*SOURCES, COURSE_INFO_CHUNKS)}
 
 # The Sources embedded for dense retrieval (#441), by index uid. Messages and
 # profiles are not.
 EMBEDDED_SOURCES: tuple[SourceIndex, ...] = (
     PAGES,
     EVENTS,
-    COURSES,
-    GRADE_REPORTS,
-    CATALOGUE,
     COURSE_INFO,
     COURSE_INFO_CHUNKS,
 )
@@ -94,15 +77,12 @@ EMBEDDED_SOURCES_BY_UID = {source.uid: source for source in EMBEDDED_SOURCES}
 
 
 def parse_source_key(key: str) -> tuple[SourceIndex, int | str]:
-    """The inverse of `source_key`. Pages, events and courses have integer keys;
-    the catalogue's and profiles' keys are strings (a registrar id, a Keycloak sub)."""
+    """The inverse of `source_key`. Profiles and syllabus sections have string keys."""
     name, _, primary_key = key.partition(":")
     if name.startswith(CHANNEL_PREFIX):
         return channel_source(name.removeprefix(CHANNEL_PREFIX)), int(primary_key)
     source = SOURCES_BY_NAME[name]
-    return source, primary_key if source in (CATALOGUE, COURSE_INFO_CHUNKS, PROFILES) else int(
-        primary_key
-    )
+    return source, primary_key if source in (COURSE_INFO_CHUNKS, PROFILES) else int(primary_key)
 
 
 @dataclass(frozen=True)

@@ -1,11 +1,7 @@
 import type { SearchKind } from "./types"
 
-/**
- * The kinds, in chip order, as the backend's `SearchKind` names them. Channel
- * messages (#442) join here when they become a kind.
- */
+/** The search filters shown in the UI, in chip order. */
 export const SEARCH_KINDS = [
-  "message",
   "page",
   "course",
   "event",

@@ -135,10 +135,8 @@ async def test_standalone_import_embeds_course_info(
     await run_import()
     async with db() as session:
         rows = await session.execute(text("SELECT source FROM search_embeddings ORDER BY source"))
-        assert rows.scalars().all() == (
-            ["course_info", "grade_report"] if source == "grades" else ["course_info"]
-        )
-    assert len(embedded_texts) == (2 if source == "grades" else 1)
+        assert rows.scalars().all() == ["course_info"]
+    assert len(embedded_texts) == 1
     assert all("Discrete Mathematics" in item for item in embedded_texts)
     if source == "syllabus":
         assert "Logic, proofs, and graph theory." in embedded_texts[0]
@@ -151,9 +149,7 @@ async def test_curriculum_and_grade_imports_share_one_search_result(
     db: async_sessionmaker[AsyncSession],
     guest: Viewer,
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
 ):
-    monkeypatch.setattr(app.state.config, "COURSE_INFO_SEARCH_ENABLED", True)
     async with db.begin() as session:
         catalog = await CourseCatalog.load(session)
         await catalog.apply(

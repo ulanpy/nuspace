@@ -92,6 +92,23 @@ async def _search(viewer: Viewer, q: str, **params) -> dict:
     return response.json()
 
 
+@pytest.fixture(autouse=True)
+def enable_channel_search(app: FastAPI, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(app.state.config, "TELEGRAM_CHANNEL_SEARCH_ENABLED", True)
+
+
+@pytest.mark.asyncio
+async def test_disabled_channel_search_hides_indexed_messages(
+    app: FastAPI, guest: Viewer, ingested: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(app.state.config, "TELEGRAM_CHANNEL_SEARCH_ENABLED", False)
+
+    for params in ({}, {"kind": "message"}):
+        body = await _search(guest, "7.222", **params)
+        assert all(result["kind"] != "message" for result in body["results"])
+        assert body["counts"].get("message", 0) == 0
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize("term", ["CSCI 151", "7.222", "Nurgaliyev"])
 async def test_a_message_is_found_by_course_code_room_or_surname(

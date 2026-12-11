@@ -96,7 +96,6 @@ async def test_statistics_tool_uses_filtered_grade_reports(
 
 @pytest.mark.asyncio
 async def test_natural_grade_comparison_gets_grade_tool_evidence(app, db, member, monkeypatch):
-    monkeypatch.setattr(app.state.config, "COURSE_INFO_SEARCH_ENABLED", True)
     monkeypatch.setattr(app.state, "embeddings", None)
     csv_dir = Path(__file__).parents[2] / "courses" / "csv_parsers" / "csvs"
     codes = ["ELCE 205", "MATH 251"]

@@ -18,7 +18,7 @@ async def get_search_service(
         retriever=LexicalRetriever(request.app.state.meilisearch_client),
         service_origin=request.app.state.config.service_origin,
         embeddings=getattr(request.app.state, "embeddings", None),
-        course_info_enabled=request.app.state.config.COURSE_INFO_SEARCH_ENABLED,
+        channel_search_enabled=request.app.state.config.TELEGRAM_CHANNEL_SEARCH_ENABLED,
     )
 
 

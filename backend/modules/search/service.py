@@ -36,11 +36,8 @@ from backend.modules.search.fusion import fuse
 from backend.modules.search.records import (
     Principal,
     Record,
-    catalogue_record,
     course_info_record,
-    course_record,
     event_record,
-    grade_report_record,
     message_record,
     page_record,
     profile_record,
@@ -59,13 +56,10 @@ from backend.modules.search.schemas import (
 )
 from backend.modules.search.search_agent import SEARCH_LIMIT, SearchQuery
 from backend.modules.search.sources import (
-    CATALOGUE,
     COURSE_INFO,
     COURSE_INFO_CHUNKS,
-    COURSE_INFO_SOURCES,
-    COURSES,
+    EMBEDDED_SOURCES,
     EVENTS,
-    GRADE_REPORTS,
     OPEN_EVENT_STATUSES,
     PAGES,
     PROFILES,
@@ -92,13 +86,13 @@ class SearchService:
         retriever: LexicalRetriever,
         service_origin: Callable[[Service], str],
         embeddings: EmbeddingIndex | None = None,
-        course_info_enabled: bool = False,
+        channel_search_enabled: bool = False,
     ) -> None:
         self.uow = uow
         self.retriever = retriever
         self.embeddings = embeddings
         self.service_origin = service_origin
-        self.sources = COURSE_INFO_SOURCES if course_info_enabled else SOURCES
+        self.channel_search_enabled = channel_search_enabled
 
     async def search_for_overview(self, viewer: Principal, item: SearchQuery) -> SearchResponse:
         """Give each parallel tool lookup its own session while keeping the viewer's access."""
@@ -107,13 +101,21 @@ class SearchService:
             self.retriever,
             self.service_origin,
             embeddings=self.embeddings,
-            course_info_enabled=COURSE_INFO in self.sources,
+            channel_search_enabled=self.channel_search_enabled,
         )
         return await search.search(viewer, query=item.query, kind=item.kind, limit=SEARCH_LIMIT)
 
     async def recheck_overview_sources(
         self, viewer: Principal, sources: list[SearchResult]
     ) -> list[SearchResult]:
+        # Older overview seeds can outlive the deployment that replaced these results.
+        sources = [
+            source
+            for source in sources
+            if source.kind != SearchKind.course or source.id.startswith(f"{COURSE_INFO.name}:")
+        ]
+        if not self.channel_search_enabled:
+            sources = [source for source in sources if source.kind != SearchKind.message]
         permission_sensitive = {SearchKind.page, SearchKind.event, SearchKind.profile}
         keys = [source.id for source in sources if source.kind in permission_sensitive]
         if not keys:
@@ -141,7 +143,7 @@ class SearchService:
         wanted = offset + limit
         window = min(wanted, MAX_TOTAL_HITS)
 
-        sources: list[SourceIndex] = list(self.sources)
+        sources = list(SOURCES)
         selected = [source for source in sources if kind is None or source.kind == kind]
         admitted: list[tuple[Record, Hit | None]] = []
         totals: dict[str, int] = {}
@@ -151,8 +153,9 @@ class SearchService:
             async with self.uow:
                 repo = self.uow.get_repo(SearchRepository)
                 reach = await self._reach(repo, viewer)
-                sources = [*self.sources, *await self.retriever.channel_sources()]
-                selected = [source for source in sources if kind is None or source.kind == kind]
+                if self.channel_search_enabled:
+                    sources.extend(await self.retriever.channel_sources())
+                    selected = [source for source in sources if kind is None or source.kind == kind]
                 sections = None
                 matched_course_ids: set[int] = set()
                 if COURSE_INFO in selected:
@@ -254,15 +257,14 @@ class SearchService:
         Dense retrieval is an addition: if the embedder is down, the search
         answers from the lexical list alone.
         """
-        if self.embeddings is None:
+        names = [source.name for source in selected if source in EMBEDDED_SOURCES]
+        if self.embeddings is None or not names:
             return []
         try:
-            keys = await self.embeddings.nearest(query, limit)
+            return await self.embeddings.nearest(query, limit, sources=names)
         except Exception:
             logger.exception("Dense retrieval failed; searching lexically only")
             return []
-        names = {source.name for source in selected}
-        return [key for key in keys if key.partition(":")[0] in names]
 
     async def _reach(self, repo: SearchRepository, viewer: Principal) -> Reach:
         if is_site_admin(viewer):
@@ -327,10 +329,6 @@ class SearchService:
             ]
         if ids := wanted.get(EVENTS):
             found += [event_record(event) for event in await repo.events(ids)]
-        if ids := wanted.get(COURSES):
-            found += [course_record(row) for row in await repo.courses(ids)]
-        if ids := wanted.get(GRADE_REPORTS):
-            found += [grade_report_record(row) for row in await repo.grade_reports(ids)]
         if ids := wanted.get(COURSE_INFO):
             found += [course_info_record(row) for row in await repo.course_infos(ids)]
         if ids := wanted.get(PROFILES):
@@ -346,16 +344,6 @@ class SearchService:
                     for primary_key in primary_keys
                     if (hit := hits.get(source_key(source, primary_key)))
                 ]
-        # The catalogue lives only in Meilisearch: its hit is its record. A key
-        # found only by dense retrieval has its document fetched by id.
-        documents = {
-            primary_key: hit.document
-            for primary_key in wanted.get(CATALOGUE, [])
-            if (hit := hits.get(source_key(CATALOGUE, primary_key)))
-        }
-        unfetched = [pk for pk in wanted.get(CATALOGUE, []) if pk not in documents]
-        documents |= await self.retriever.documents(CATALOGUE, unfetched)
-        found += [catalogue_record(document) for document in documents.values()]
         return {record.key: record for record in found}
 
     def _result(

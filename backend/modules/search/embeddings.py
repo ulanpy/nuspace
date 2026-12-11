@@ -1,6 +1,6 @@
 """Dense retrieval: one embedding per structured Source, in Postgres (pgvector).
 
-Pages, events, courses, grade reports and the catalogue are embedded with
+Pages, events, Course Info and syllabus sections are embedded with
 `gemini-embedding-001` at 768 dimensions over the same ADC path as the other
 Gemini calls. Documents are embedded as RETRIEVAL_DOCUMENT and queries as
 RETRIEVAL_QUERY. Vectors are normalised in SQL (`l2_normalize`), so the
@@ -8,8 +8,8 @@ negative inner product `<#>` orders by cosine similarity, and the scan is
 exact: no ANN index. Messages and profiles are not embedded.
 
 Embeddings are written wherever a Meilisearch document is written
-(`MeilisearchIndexConfig.upsert`, `upsert_many`, `delete` and the rebuild, and
-the catalogue sync), from the same document, so the two stores hold the same
+(`MeilisearchIndexConfig.upsert`, `upsert_many`, `delete` and the rebuild),
+from the same document, so the two stores hold the same
 Sources. A failed embedding never fails the write: the Source stays findable
 lexically until the next rebuild or edit.
 """
@@ -130,25 +130,22 @@ class EmbeddingIndex:
                 {"source": source, "key": key},
             )
 
-    async def prune(self, source: str, keep: Sequence[str]) -> None:
-        """Drop the source's embeddings whose key is not in `keep`."""
-        async with self.session_maker.begin() as session:
-            await session.execute(
-                text("DELETE FROM search_embeddings WHERE source = :source AND key <> ALL(:keep)"),
-                {"source": source, "keep": list(keep)},
-            )
-
-    async def nearest(self, query: str, limit: int) -> list[str]:
+    async def nearest(self, query: str, limit: int, *, sources: Sequence[str]) -> list[str]:
         """Keys (`page:12`) of the Sources nearest the query, best first."""
         (vector,) = await self.embedder.embed([query], task="RETRIEVAL_QUERY")
         async with self.session_maker() as session:
             rows = await session.execute(
                 text(
                     "SELECT source || ':' || key FROM search_embeddings"
-                    f" WHERE embedding <#> {_NORMALISED} < :ceiling"
+                    f" WHERE source = ANY(:sources) AND embedding <#> {_NORMALISED} < :ceiling"
                     f" ORDER BY embedding <#> {_NORMALISED} LIMIT :limit"
                 ),
-                {"vector": _vector(vector), "limit": limit, "ceiling": -MIN_SIMILARITY},
+                {
+                    "vector": _vector(vector),
+                    "sources": list(sources),
+                    "limit": limit,
+                    "ceiling": -MIN_SIMILARITY,
+                },
             )
             return list(rows.scalars().all())
 
@@ -186,7 +183,6 @@ async def embed_documents(
     attributes: Sequence[str],
     *,
     primary_key: str = "id",
-    prune: bool = False,
 ) -> None:
     """Embed the documents written to Meilisearch index `uid`, if it is an embedded source."""
     source = EMBEDDED_SOURCES_BY_UID.get(uid)
@@ -196,8 +192,6 @@ async def embed_documents(
     try:
         items = {str(d[primary_key]): document_text(d, attributes) for d in documents}
         await index.upsert(source.name, items)
-        if prune:
-            await index.prune(source.name, list(items))
     except Exception:
         logger.exception("Could not embed %s documents for %s", len(documents), uid)
 

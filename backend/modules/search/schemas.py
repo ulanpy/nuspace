@@ -10,8 +10,8 @@ from backend.modules.pages.models import PageVisibility
 class SearchKind(str, Enum):
     """What a Source is, as the kind chips name it.
 
-    One kind may span several indexes: `course` is enrolled-course records, grade
-    reports and the registrar catalogue alike. `message` is Channel messages, one
+    One kind may span several indexes: `course` covers Course Info and syllabus
+    sections. `message` is Channel messages, one
     index per Telegram channel.
     """
 
