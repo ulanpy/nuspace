@@ -20,8 +20,8 @@ export function CoursePrompt({
         <CalculatorIcon className="size-6" aria-hidden />
       </div>
       <div>
-        <h2 className="text-lg font-semibold">{title}</h2>
-        <p className="text-sm text-muted-foreground">{description}</p>
+        <h2 className="text-title">{title}</h2>
+        <p className="text-meta text-muted-foreground">{description}</p>
       </div>
       {children}
     </Card>

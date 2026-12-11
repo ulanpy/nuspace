@@ -103,7 +103,7 @@ function RequirementsTable({ program }: { program: AuditProgram }) {
 
   return (
     <div className="overflow-x-auto rounded-lg border border-border">
-      <table className="min-w-full text-left text-[13px] text-muted-foreground">
+      <table className="min-w-full text-left text-meta text-muted-foreground">
         <thead>
           <tr className="border-b border-border bg-muted/40">
             <th className="px-3 py-2 font-medium">Course</th>
@@ -168,7 +168,7 @@ function RequirementsTable({ program }: { program: AuditProgram }) {
               <td className="px-3 py-2">
                 <StatusBadge status={row.status} />
               </td>
-              <td className="min-w-32 px-3 py-2 text-[12px]">
+              <td className="min-w-32 px-3 py-2 text-meta">
                 {row.used_courses}
               </td>
               <td className="px-3 py-2 text-right tabular-nums">
@@ -177,7 +177,7 @@ function RequirementsTable({ program }: { program: AuditProgram }) {
               <td className="px-3 py-2 text-right tabular-nums">
                 {row.credits_remaining}
               </td>
-              <td className="min-w-40 px-3 py-2 text-[12px]">{row.note}</td>
+              <td className="min-w-40 px-3 py-2 text-meta">{row.note}</td>
             </tr>
           ))}
         </tbody>
@@ -228,7 +228,7 @@ function RequirementsDialog({
         <QueryBoundary
           query={requirements}
           empty={
-            <p className="text-sm text-muted-foreground">
+            <p className="text-meta text-muted-foreground">
               No published requirements were returned for this programme.
             </p>
           }
@@ -243,11 +243,11 @@ function RequirementsDialog({
                   <div className="flex flex-wrap justify-between gap-2">
                     <div>
                       <p className="font-medium">{requirement.course_code}</p>
-                      <p className="text-sm text-muted-foreground">
+                      <p className="text-meta text-muted-foreground">
                         {requirement.course_name}
                       </p>
                     </div>
-                    <p className="text-sm tabular-nums">
+                    <p className="text-body tabular-nums">
                       {requirement.credits_need} credits
                       {requirement.min_grade
                         ? ` · min ${requirement.min_grade}`
@@ -255,22 +255,22 @@ function RequirementsDialog({
                     </p>
                   </div>
                   {requirement.options.length > 0 && (
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-caption text-muted-foreground">
                       Options: {requirement.options.join(", ")}
                     </p>
                   )}
                   {requirement.must_haves.length > 0 && (
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-caption text-muted-foreground">
                       Must include: {requirement.must_haves.join(", ")}
                     </p>
                   )}
                   {requirement.excepts.length > 0 && (
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-caption text-muted-foreground">
                       Excludes: {requirement.excepts.join(", ")}
                     </p>
                   )}
                   {requirement.comments && (
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-caption text-muted-foreground">
                       {requirement.comments}
                     </p>
                   )}
@@ -301,11 +301,11 @@ export function AuditResult({ audit }: { audit: AuditResponse }) {
       {audit.unmapped_tc_courses.length > 0 && (
         <Card className="space-y-2 border-warning p-4">
           <h3 className="font-semibold">Transfer credits not matched</h3>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-meta text-muted-foreground">
             These appear on your transcript but could not be matched to an NU
             course code, so they count toward nothing below.
           </p>
-          <ul className="space-y-1 text-sm">
+          <ul className="space-y-1 text-body">
             {audit.unmapped_tc_courses.map((course) => (
               <li key={course.code} className="tabular-nums">
                 {course.code} · {course.title} · {course.credits}
@@ -319,7 +319,7 @@ export function AuditResult({ audit }: { audit: AuditResponse }) {
         <Card>
           <CardHeader className="space-y-3 p-4 sm:p-5">
             <div className="flex flex-wrap items-center gap-3">
-              <CardTitle className="text-base font-semibold">Results</CardTitle>
+              <CardTitle className="text-title">Results</CardTitle>
 
               {audit.audits.length > 1 ? (
                 <Select
@@ -347,12 +347,12 @@ export function AuditResult({ audit }: { audit: AuditResponse }) {
                   </SelectContent>
                 </Select>
               ) : (
-                <p className="text-sm font-medium">{programLabel(program)}</p>
+                <p className="text-body font-medium">{programLabel(program)}</p>
               )}
 
               <SummaryBadges program={program} />
 
-              <p className="text-xs text-muted-foreground">
+              <p className="text-caption text-muted-foreground">
                 {
                   program.results.filter(
                     (requirement) => requirement.status !== "Satisfied"
@@ -396,7 +396,7 @@ export function AuditResult({ audit }: { audit: AuditResponse }) {
 
           <CardContent className="space-y-3 p-4 pt-0 sm:p-5 sm:pt-0">
             {program.warnings.length > 0 && (
-              <ul className="space-y-1 rounded-lg border border-warning bg-warning/10 p-3 text-sm">
+              <ul className="space-y-1 rounded-lg border border-warning bg-warning/10 p-3 text-body">
                 {program.warnings.map((warning) => (
                   <li key={warning}>{warning}</li>
                 ))}

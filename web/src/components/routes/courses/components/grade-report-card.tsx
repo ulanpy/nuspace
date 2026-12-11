@@ -103,7 +103,7 @@ function GradeColumn({
                 />
               )}
               <span
-                className="absolute left-1/2 mb-1 -translate-x-1/2 text-[9px] leading-none whitespace-nowrap text-muted-foreground"
+                className="absolute left-1/2 mb-1 -translate-x-1/2 text-caption leading-none whitespace-nowrap text-muted-foreground"
                 style={{ bottom: barHeight }}
               >
                 {chartValue}
@@ -115,7 +115,7 @@ function GradeColumn({
         <PopoverContent
           side="top"
           initialFocus={false}
-          className="w-max max-w-52 gap-0.5 text-xs"
+          className="w-max max-w-52 gap-0.5 text-caption"
         >
           <strong>Grade {label}</strong>
           <span className="text-muted-foreground">{details}</span>
@@ -160,7 +160,7 @@ function GradeDistribution({ report }: { report: GradeReport }) {
       className="w-full max-w-44 text-center @sm:justify-self-end"
     >
       {hasCounts || canEstimate ? (
-        <ul className="grid grid-cols-5 gap-1 text-center text-[10px] tabular-nums">
+        <ul className="grid grid-cols-5 gap-1 text-center text-caption tabular-nums">
           {bands.map(({ key, label, tone, count, reported }) => (
             <GradeColumn
               key={key}
@@ -177,12 +177,12 @@ function GradeDistribution({ report }: { report: GradeReport }) {
           ))}
         </ul>
       ) : (
-        <p className="text-xs text-muted-foreground">
+        <p className="text-caption text-muted-foreground">
           Letter-grade distribution unavailable.
         </p>
       )}
       {otherGrades.length > 0 && (
-        <p className="text-xs text-muted-foreground tabular-nums">
+        <p className="text-caption text-muted-foreground tabular-nums">
           {otherGrades
             .map(({ label, pct }) => `${label} ${formatPoints(pct)}%`)
             .join(" · ")}
@@ -225,11 +225,11 @@ export function GradeReportCard({
             </Badge>
           </div>
           {!!jointCourseCodes?.length && (
-            <p className="mt-1 text-xs text-muted-foreground">
+            <p className="mt-1 text-caption text-muted-foreground">
               Joint section · {jointCourseCodes.join(" / ")}
             </p>
           )}
-          <p className="mt-1.5 text-sm text-muted-foreground">
+          <p className="mt-1.5 text-meta text-muted-foreground">
             <UsersIcon
               className="mr-1 inline size-3.5 align-text-bottom"
               aria-hidden
@@ -250,18 +250,18 @@ export function GradeReportCard({
         <div className="grid gap-2 border-t border-border/60 pt-1.5 @sm:grid-cols-[minmax(0,1fr)_11rem] @sm:items-center">
           <div className="min-w-0 space-y-1">
             <div className="flex items-baseline gap-1.5">
-              <span className="text-3xl leading-none font-bold tracking-tight tabular-nums">
+              <span className="text-display tabular-nums">
                 {formatGpa(report.avg_gpa)}
               </span>
-              <span className="text-xs text-muted-foreground">GPA</span>
+              <span className="text-caption text-muted-foreground">GPA</span>
             </div>
-            <div className="flex flex-wrap gap-x-3 text-xs text-muted-foreground tabular-nums">
+            <div className="flex flex-wrap gap-x-3 text-caption text-muted-foreground tabular-nums">
               <span>Median {formatGpa(report.median_gpa)}</span>
               {report.std_dev !== null && (
                 <span>±{formatGpa(report.std_dev)} std dev</span>
               )}
             </div>
-            <p className="text-xs text-muted-foreground tabular-nums">
+            <p className="text-caption text-muted-foreground tabular-nums">
               {withdrew === null
                 ? "Withdrawal data not reported"
                 : `${formatPoints(withdrew)}% withdrew`}
