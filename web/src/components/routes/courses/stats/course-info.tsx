@@ -105,7 +105,7 @@ export function CourseInfoScreen({
   )
 
   return (
-    <div className="mx-auto max-w-6xl space-y-3">
+    <div className="mx-auto max-w-6xl space-y-6">
       <PageHeader
         mark={false}
         back={{
