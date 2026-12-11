@@ -65,23 +65,22 @@ export function CardGridSkeleton({
     return (
       <CardGrid columns={columns} aria-hidden>
         {Array.from({ length: count }, (_, index) => (
-          <div key={index} className="flex items-center gap-2 sm:gap-2.5">
-            <div className="flex w-9 shrink-0 flex-col items-center gap-1.5">
-              <Skeleton className="size-4 rounded-sm" />
-              <Skeleton className="h-3 w-5" />
-              <Skeleton className="size-4 rounded-sm" />
+          <div
+            key={index}
+            className="flex items-center gap-3 rounded-panel border bg-card p-2 pr-3 sm:gap-4 sm:p-3"
+          >
+            <div className="flex w-8 shrink-0 flex-col items-center gap-1.5">
+              <Skeleton className="size-4 rounded-tile" />
+              <Skeleton className="h-4 w-5" />
+              <Skeleton className="size-4 rounded-tile" />
             </div>
-            <Card className="min-w-0 flex-1 gap-0 p-3">
-              <div className="flex items-start gap-3">
-                <Skeleton className="aspect-video w-24 shrink-0 self-center rounded-md sm:w-28" />
-                <div className="min-w-0 flex-1 space-y-1">
-                  <Skeleton className="h-5 w-40" />
-                  <Skeleton className="h-6 w-1/3" />
-                  <Skeleton className="h-10 w-3/4" />
-                </div>
-                <Skeleton className="size-7 shrink-0 rounded-md" />
-              </div>
-            </Card>
+            <Skeleton className="aspect-video w-20 shrink-0 rounded-tile sm:w-32" />
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <Skeleton className="h-4 w-1/3" />
+              <Skeleton className="h-5 w-2/3" />
+              <Skeleton className="h-5 w-3/4" />
+            </div>
+            <Skeleton className="size-8 shrink-0 rounded-control" />
           </div>
         ))}
       </CardGrid>
