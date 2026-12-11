@@ -28,7 +28,7 @@ const noise = (
   )
 
 export const BOARD_CORK: CSSProperties = {
-  backgroundColor: "#c4935d",
+  backgroundColor: "var(--board-cork)",
   backgroundImage: [
     "radial-gradient(120% 70% at 50% 0%, rgb(255 238 205 / 0.28), transparent 60%)",
     noise(

@@ -12,6 +12,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "./assets/fonts/golos-text/golos-text.css";
+@import "./assets/fonts/lora/lora.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -20,6 +21,25 @@
   --font-sans:
     "Golos Text Variable", -apple-system, BlinkMacSystemFont, "Segoe UI",
     sans-serif;
+  --font-serif: "Lora Variable", Georgia, "Times New Roman", serif;
+  --color-board-cork: var(--board-cork);
+  --color-board-paper: var(--board-paper);
+  --color-board-note: var(--board-note);
+  --color-board-ghost: var(--board-ghost);
+  --color-board-placeholder: var(--board-placeholder);
+  --color-board-ink: var(--board-ink);
+  --color-board-ink-strong: var(--board-ink-strong);
+  --color-board-ink-muted: var(--board-ink-muted);
+  --color-board-ink-subtle: var(--board-ink-subtle);
+  --color-board-rule: var(--board-rule);
+  --color-board-rule-strong: var(--board-rule-strong);
+  --color-board-highlight: var(--board-highlight);
+  --color-board-tape: var(--board-tape);
+  --color-board-bar: var(--board-bar);
+  --color-board-bar-foreground: var(--board-bar-foreground);
+  --color-board-pin: var(--board-pin);
+  --color-board-live: var(--board-live);
+  --color-board-soon: var(--board-soon);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -188,6 +208,26 @@
   --sidebar-accent-foreground: hsl(217.5 12.5% 12.5%);
   --sidebar-border: hsl(216 9.4% 89.6%);
   --sidebar-ring: var(--site);
+
+  /* Theme-invariant Events cork board & paper materials (unchanged in .dark). */
+  --board-cork: #c4935d;
+  --board-paper: #fffdf8;
+  --board-note: #fffbe6;
+  --board-ghost: #fff3b8;
+  --board-placeholder: #e7e5e4;
+  --board-ink: #1c1917;
+  --board-ink-strong: #0c0a09;
+  --board-ink-muted: #44403c;
+  --board-ink-subtle: #57534e;
+  --board-rule: #d6d3d1;
+  --board-rule-strong: #78716c;
+  --board-highlight: rgb(252 211 77 / 0.8);
+  --board-tape: rgb(254 243 199 / 0.78);
+  --board-bar: rgb(32 21 13 / 0.78);
+  --board-bar-foreground: #fafaf9;
+  --board-pin: #e5484d;
+  --board-live: #15803d;
+  --board-soon: #b45309;
 }
 
 .dark {
@@ -244,6 +284,36 @@
 }
 [data-site="my"] {
   --site: var(--site-my);
+}
+
+/*
+  Daylight paper scope for forms, dialogs and controls that sit on the
+  theme-invariant Events cork board, so shadcn controls keep crisp ink on cream
+  paper even when the surrounding app is in dark mode.
+*/
+.board-sheet {
+  color-scheme: light;
+  --background: var(--board-paper);
+  --foreground: var(--board-ink);
+  --card: #ffffff;
+  --card-foreground: var(--board-ink);
+  --popover: var(--board-paper);
+  --popover-foreground: var(--board-ink);
+  --primary: hsl(24.2 84.3% 37.5%);
+  --primary-foreground: hsl(0 0% 100%);
+  --secondary: #f3ede0;
+  --secondary-foreground: var(--board-ink);
+  --muted: #f5f0e4;
+  --muted-foreground: var(--board-ink-subtle);
+  --accent: #ede5d4;
+  --accent-foreground: var(--board-ink);
+  --border: var(--board-rule);
+  --input: #c7bfb3;
+  --ring: hsl(24.2 84.3% 37.5%);
+  --success: hsl(152 61% 28%);
+  --success-foreground: hsl(0 0% 100%);
+  --destructive: hsl(1.2 64.1% 45.9%);
+  --destructive-foreground: hsl(0 0% 100%);
 }
 
 @utility scroll-thin {

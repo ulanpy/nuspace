@@ -84,13 +84,9 @@ export default defineConfig({
         },
       },
       {
-        // Temporary. The Events board paints cork, paper and ink with raw
-        // colours until they move to board tokens (UI overhaul phase 6); the
-        // Create screen and dialog are mid-edit by the Page editor work.
+        // Temporary. The Create screen and dialog are mid-edit by the Page
+        // editor work.
         files: [
-          "src/components/routes/events/components/poster.tsx",
-          "src/components/routes/events/components/pinboard.tsx",
-          "src/components/routes/events/components/event-dialog.tsx",
           "src/components/routes/my/create/index.tsx",
           "src/components/shared/pages/create-page-dialog.tsx",
         ],

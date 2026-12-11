@@ -93,6 +93,8 @@ export function EventDetailScreen({ eventId }: { eventId: number }) {
         title="Delete this event?"
         description={`“${event.name}” and its poster will be removed for everyone. This can’t be undone.`}
         confirmLabel="Delete event"
+        contentClassName="board-sheet rounded-[2px] border-board-rule bg-board-paper text-board-ink shadow-[0_1px_1px_rgb(0_0_0/0.35),0_18px_28px_-10px_rgb(0_0_0/0.55)]"
+        titleClassName="font-serif text-headline"
         isPending={deleteEvent.isPending}
         onConfirm={() => {
           deleteEvent.mutate(event.id, {
