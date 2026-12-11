@@ -141,8 +141,8 @@ export function TelegramLink({
 
   if (isLinked) {
     return (
-      <Badge variant="outline" className="gap-1.5">
-        <CheckIcon className="size-3.5" aria-hidden />
+      <Badge variant="success">
+        <CheckIcon aria-hidden />
         Connected
       </Badge>
     )

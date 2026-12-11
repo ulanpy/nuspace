@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { ExternalLinkIcon } from "lucide-react"
+import { ExternalLink } from "@/components/shared/external-link"
 
 import { requirementRows } from "@/lib/courses/planner/schedule"
 import type { CourseRequirements } from "@/lib/courses/planner/schedule"
@@ -43,15 +43,12 @@ export function CourseLinks({
           </span>
         )}
         {syllabus && (
-          <a
+          <ExternalLink
             href={syllabus}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+            className="gap-1 font-medium text-primary hover:underline"
           >
             Syllabus
-            <ExternalLinkIcon className="size-3" aria-hidden />
-          </a>
+          </ExternalLink>
         )}
       </div>
 

@@ -1,11 +1,12 @@
 import { Link } from "@tanstack/react-router"
 import { useQuery } from "@tanstack/react-query"
-import { ArrowLeftIcon, ChevronDownIcon, ExternalLinkIcon } from "lucide-react"
+import { ArrowLeftIcon, ChevronDownIcon } from "lucide-react"
 
 import { api, unwrap } from "@/api/client"
 import { qk } from "@/api/query-keys"
 import { GradeReportCard } from "@/components/routes/courses/components/grade-report-card"
 import { sortTermsNewestFirst } from "@/lib/courses/terms"
+import { ExternalLink } from "@/components/shared/external-link"
 import { EmptyState } from "@/components/shared/query/boundary"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -150,15 +151,12 @@ export function CourseInfoScreen({
                 </h2>
               </div>
               {course.source_url && (
-                <a
+                <ExternalLink
                   className={buttonVariants({ variant: "outline", size: "sm" })}
                   href={course.source_url}
-                  target="_blank"
-                  rel="noreferrer"
                 >
                   Original syllabus
-                  <ExternalLinkIcon data-icon="inline-end" aria-hidden />
-                </a>
+                </ExternalLink>
               )}
             </header>
 

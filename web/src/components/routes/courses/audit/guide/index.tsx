@@ -6,6 +6,7 @@ import {
 } from "lucide-react"
 
 import { DEGREE_AUDIT_INFO } from "./data"
+import { ExternalLink } from "@/components/shared/external-link"
 import { Page as PageLayout } from "@/components/shared/page"
 import { Button } from "@/components/ui/button"
 
@@ -30,14 +31,12 @@ export function DegreeAuditGuideScreen() {
         <span className="flex flex-col">
           <span>
             By{" "}
-            <a
+            <ExternalLink
               href={author.telegram}
-              target="_blank"
-              rel="noopener noreferrer"
               className="underline underline-offset-3 hover:text-foreground"
             >
               {author.name}
-            </a>
+            </ExternalLink>
             , {author.role}
           </span>
           <span className="text-xs">
@@ -72,14 +71,12 @@ export function DegreeAuditGuideScreen() {
         ))}
         <p className="text-muted-foreground">
           Best wishes,{" "}
-          <a
+          <ExternalLink
             href={signature.href}
-            target="_blank"
-            rel="noopener noreferrer"
             className="font-medium underline underline-offset-3 hover:text-foreground"
           >
             {signature.text}
-          </a>
+          </ExternalLink>
         </p>
       </section>
 

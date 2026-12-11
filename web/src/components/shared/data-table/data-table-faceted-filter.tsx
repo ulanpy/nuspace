@@ -75,29 +75,19 @@ export function DataTableFacetedFilter({
             {selected.size > 0 ? (
               <>
                 <span className="mx-2 h-4 w-px bg-border" aria-hidden />
-                <Badge
-                  variant="secondary"
-                  className="rounded-sm px-1 font-normal lg:hidden"
-                >
+                <Badge variant="secondary" className="lg:hidden">
                   {selected.size}
                 </Badge>
                 <div className="hidden space-x-1 lg:flex">
                   {selected.size > 2 ? (
-                    <Badge
-                      variant="secondary"
-                      className="rounded-sm px-1 font-normal"
-                    >
+                    <Badge variant="secondary">
                       {selected.size} selected
                     </Badge>
                   ) : (
                     options
                       .filter((option) => selected.has(option.value))
                       .map((option) => (
-                        <Badge
-                          variant="secondary"
-                          key={option.value}
-                          className="rounded-sm px-1 font-normal"
-                        >
+                        <Badge variant="secondary" key={option.value}>
                           {option.label}
                         </Badge>
                       ))
