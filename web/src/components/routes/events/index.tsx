@@ -59,7 +59,7 @@ export function EventsScreen({
         subtitle={
           list.isPending
             ? undefined
-            : `${list.total === 1 ? "1 on the board" : `${list.total} on the board`} · ${time === "past" ? "most recent first" : "soonest first"}`
+            : `${String(list.total)} on the board · ${time === "past" ? "most recent first" : "soonest first"}`
         }
         time={time}
         timeOptions={TIME_OPTIONS}

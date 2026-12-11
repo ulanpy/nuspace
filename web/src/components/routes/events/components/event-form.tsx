@@ -57,7 +57,7 @@ const eventSchema = z
     {
       // An event that says "registration" with nowhere to register is the one
       // failure students actually hit — the page renders no button at all.
-      message: "A registration link is required when registration is needed",
+      message: "Add a registration link.",
       path: ["registrationLink"],
     }
   )
@@ -68,7 +68,7 @@ const eventSchema = z
     {
       // The backend refuses this too, with a 422 whose message names
       // `end_datetime` rather than a field on screen.
-      message: "The event must end after it starts",
+      message: "End must be after the start.",
       path: ["endTime"],
     }
   )
@@ -306,7 +306,7 @@ export function EventForm({
       </div>
 
       <p className="text-meta text-muted-foreground">
-        Times are campus time (Almaty), whatever timezone your device is in.
+        Times are in Almaty time, whatever your device’s time zone.
       </p>
 
       <FormField
@@ -325,7 +325,7 @@ export function EventForm({
 
         <Textarea
           id="event-description"
-          placeholder="What is happening, who it is for, and anything people should bring."
+          placeholder="What’s happening, who it’s for, and what to bring."
           className="min-h-30"
           aria-invalid={Boolean(errors.description)}
           disabled={isPending || !editable("description")}
@@ -370,8 +370,8 @@ export function EventForm({
           htmlFor="event-policy"
           helper={
             policy === "open"
-              ? "Anyone can join from the event page."
-              : "Students will be sent to your external registration form."
+              ? "Anyone can join from the event."
+              : "Students go to your registration form."
           }
         >
           <Controller
@@ -389,13 +389,13 @@ export function EventForm({
                   <SelectValue>
                     {field.value === "open"
                       ? "Open entry"
-                      : "Registration — external form"}
+                      : "Registration form"}
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="open">Open entry</SelectItem>
                   <SelectItem value="registration">
-                    Registration — external form
+                    Registration form
                   </SelectItem>
                 </SelectContent>
               </Select>
@@ -408,7 +408,7 @@ export function EventForm({
         <FormField
           label="Registration link"
           htmlFor="event-registration-link"
-          helper="Paste the form URL students should complete to sign up."
+          helper="Link to the form students fill in."
           error={errors.registrationLink?.message}
         >
           <Input
@@ -428,7 +428,7 @@ export function EventForm({
         <FormField
           label="Tag"
           htmlFor="event-tag"
-          helper="Admin only. “Featured” promotes the event on the landing page."
+          helper="Admins only. Featured promotes the event on the landing page."
         >
           <Controller
             control={form.control}
@@ -473,7 +473,7 @@ export function EventForm({
           )
         }}
         disabled={isPending}
-        hint="Up to 5 posters shown in the event carousel and on its card."
+        hint="Up to 5 posters."
       />
 
       {submitError && (
@@ -495,7 +495,7 @@ export function EventForm({
           {isPending ? (
             <Loader2Icon className="animate-spin" aria-hidden />
           ) : null}
-          {event ? "Save event" : "Create event"}
+          {event ? "Save changes" : "Create event"}
         </Button>
       </FormActions>
     </form>

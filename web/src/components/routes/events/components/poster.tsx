@@ -4,9 +4,14 @@ import { Link } from "@tanstack/react-router"
 import { CalendarIcon, MapPinIcon } from "lucide-react"
 
 import type { Event, EventType, PosterHang } from "@/lib/events"
-import { hangPoster } from "@/lib/events"
+import {
+  eventDateParts,
+  formatEventDay,
+  formatEventTime,
+  hangPoster,
+} from "@/lib/events"
 import { selectMedia } from "@/lib/media/functions"
-import { CAMPUS_TIME_ZONE, cn, formatCampusTime } from "@/lib/utils"
+import { cn } from "@/lib/utils"
 import { ResilientImage } from "@/components/shared/media/resilient-image"
 import { PAPER_GRAIN } from "./board-style"
 import { useInViewOnce, usePrefersReducedMotion } from "./board-motion"
@@ -191,28 +196,9 @@ function relevantDate(event: Event) {
 }
 
 function dateLabel(event: Event) {
-  const day = new Intl.DateTimeFormat("en-GB", {
-    timeZone: CAMPUS_TIME_ZONE,
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-  }).format(new Date(relevantDate(event)))
-
-  const time = formatCampusTime(relevantDate(event))
-  return event.type === "recruitment"
-    ? `Apply by ${day}, ${time}`
-    : `${day}, ${time}`
-}
-
-function dayAndMonth(iso: string) {
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: CAMPUS_TIME_ZONE,
-    day: "numeric",
-    month: "short",
-  }).formatToParts(new Date(iso))
-  const value = (type: Intl.DateTimeFormatPartTypes) =>
-    parts.find((part) => part.type === type)?.value ?? ""
-  return { day: value("day"), month: value("month") }
+  const when = relevantDate(event)
+  const label = `${formatEventDay(when)}, ${formatEventTime(when)}`
+  return event.type === "recruitment" ? `Apply by ${label}` : label
 }
 
 /** The first letters of the first two words of a name. */
@@ -256,7 +242,7 @@ const DECORATIONS = [
  */
 export function DrawnPoster({ event }: { event: Event }) {
   const { paper, ink } = INKS[event.type]
-  const { day, month } = dayAndMonth(relevantDate(event))
+  const { day, month } = eventDateParts(relevantDate(event))
   const decorate = DECORATIONS[event.id % DECORATIONS.length]
 
   return (

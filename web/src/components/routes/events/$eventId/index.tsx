@@ -76,7 +76,7 @@ export function EventDetailScreen({ eventId }: { eventId: number }) {
         deleteEvent.isError
           ? apiErrorMessage(
               deleteEvent.error,
-              "Could not delete the event. Try again."
+              "Couldn’t delete the event. Try again."
             )
           : null
       }
@@ -91,7 +91,7 @@ export function EventDetailScreen({ eventId }: { eventId: number }) {
         open={isConfirmingDelete}
         onOpenChange={setIsConfirmingDelete}
         title="Delete this event?"
-        description={`“${event.name}” will disappear for everyone, along with its poster. This cannot be undone.`}
+        description={`“${event.name}” and its poster will be removed for everyone. This can’t be undone.`}
         confirmLabel="Delete event"
         isPending={deleteEvent.isPending}
         onConfirm={() => {

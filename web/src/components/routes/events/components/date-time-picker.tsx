@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { CalendarIcon } from "lucide-react"
 
+import { formatEventDateValue } from "@/lib/events"
 import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
 import { Input } from "@/components/ui/input"
@@ -49,11 +50,7 @@ export function EventDatePicker({
           >
             <CalendarIcon aria-hidden />
             {selected
-              ? selected.toLocaleDateString("en-GB", {
-                  day: "numeric",
-                  month: "short",
-                  year: "numeric",
-                })
+              ? formatEventDateValue(value)
               : label}
           </Button>
         }
