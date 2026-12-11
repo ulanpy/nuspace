@@ -78,10 +78,7 @@ export default defineConfig({
       {
         // Vendor primitives (text-sm = body, text-xs = caption) and the Page
         // editor (author-chosen sizes) keep Tailwind's sizes.
-        files: [
-          "src/components/ui/**",
-          "src/components/shared/page-editor/**",
-        ],
+        files: ["src/components/ui/**", "src/components/shared/page-editor/**"],
         rules: {
           "better-tailwindcss/no-restricted-classes": "off",
         },

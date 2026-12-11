@@ -353,9 +353,7 @@ export function DegreeAuditScreen({
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <GraduationCap className="size-5 text-primary" aria-hidden />
-                  <CardTitle className="text-title">
-                    Degree Audit
-                  </CardTitle>
+                  <CardTitle className="text-title">Degree Audit</CardTitle>
                   <Link
                     to="/courses/audit/guide"
                     className="text-caption text-primary hover:underline"

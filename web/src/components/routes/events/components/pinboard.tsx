@@ -98,9 +98,7 @@ function HeadingNote<T extends string>({
         paperStyle={NOTE_LINED}
       >
         <div className="py-5 pr-5 pl-10 sm:py-6 sm:pl-12">
-          <h1 className="font-serif text-display text-balance">
-            {title}
-          </h1>
+          <h1 className="font-serif text-display text-balance">{title}</h1>
           {subtitle ? (
             <p className="mt-1 text-meta text-stone-600">{subtitle}</p>
           ) : null}

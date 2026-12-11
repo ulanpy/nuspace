@@ -179,7 +179,9 @@ export function AssignmentForm({
           Cancel
         </Button>
         <Button type="submit" disabled={isPending}>
-          {isPending ? <Loader2Icon className="animate-spin" aria-hidden /> : null}
+          {isPending ? (
+            <Loader2Icon className="animate-spin" aria-hidden />
+          ) : null}
           {item ? "Save assignment" : "Add assignment"}
         </Button>
       </FormActions>

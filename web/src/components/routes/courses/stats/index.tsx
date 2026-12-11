@@ -98,7 +98,8 @@ export function CourseDirectoryScreen({
   const list = useInfiniteList({
     queryKey: qk.courses.infoCatalog({ keyword, sort }),
     size: 18,
-    fetchPage: ({ page, size }) => fetchCourseInfoPage({ page, size, keyword, sort }),
+    fetchPage: ({ page, size }) =>
+      fetchCourseInfoPage({ page, size, keyword, sort }),
   })
 
   return (

@@ -145,7 +145,7 @@ export function CourseInfoScreen({
                 </div>
                 <h2
                   id="course-title"
-                  className="text-headline sm:text-display text-wrap wrap-break-word"
+                  className="text-headline text-wrap wrap-break-word sm:text-display"
                 >
                   {course.title}
                 </h2>

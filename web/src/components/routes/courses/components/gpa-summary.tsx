@@ -20,9 +20,7 @@ function Metric({
         <Icon className="size-3.5 shrink-0" aria-hidden />
         {label}
       </dt>
-      <dd className="mt-1 text-title tabular-nums">
-        {value}
-      </dd>
+      <dd className="mt-1 text-title tabular-nums">{value}</dd>
     </div>
   )
 }
@@ -37,12 +35,8 @@ export function GpaSummaryCard({ summary }: { summary: GpaSummary }) {
   return (
     <Card className="gap-4 rounded-lg border border-border px-4 py-3.5 ring-0 sm:flex-row sm:items-center sm:gap-6 sm:px-5">
       <div className="flex shrink-0 items-baseline gap-2">
-        <p className="text-display tabular-nums">
-          {formatGpa(current)}
-        </p>
-        <span className="text-meta text-muted-foreground">
-          GPA
-        </span>
+        <p className="text-display tabular-nums">{formatGpa(current)}</p>
+        <span className="text-meta text-muted-foreground">GPA</span>
       </div>
 
       <div className="min-w-0 flex-1 sm:min-w-32 sm:px-2">

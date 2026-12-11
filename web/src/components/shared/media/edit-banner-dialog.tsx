@@ -123,7 +123,9 @@ function EditBannerDialogBody({
           ) : null}
         </div>
 
-        {error ? <p className="text-caption text-destructive">{error}</p> : null}
+        {error ? (
+          <p className="text-caption text-destructive">{error}</p>
+        ) : null}
       </div>
 
       <DialogFooter>

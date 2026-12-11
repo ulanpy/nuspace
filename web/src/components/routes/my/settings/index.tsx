@@ -92,7 +92,10 @@ function ProfileSettingsBody({ settings }: { settings: ProfileSettings }) {
         })
       }
     } catch (error) {
-      const message = apiErrorMessage(error, "Could not save changes. Try again.")
+      const message = apiErrorMessage(
+        error,
+        "Could not save changes. Try again."
+      )
       if (handleChanged) setHandleServerError(message)
       else toast.error(message)
     }
@@ -104,7 +107,9 @@ function ProfileSettingsBody({ settings }: { settings: ProfileSettings }) {
         <BreadcrumbList>
           <BreadcrumbItem>
             <BreadcrumbLink
-              render={<Link to="/my/u/$handle" params={{ handle: savedHandle }} />}
+              render={
+                <Link to="/my/u/$handle" params={{ handle: savedHandle }} />
+              }
             >
               Profile
             </BreadcrumbLink>
@@ -179,9 +184,7 @@ function ProfileSettingsBody({ settings }: { settings: ProfileSettings }) {
               <Button
                 type="submit"
                 disabled={
-                  !isDirty ||
-                  Boolean(handleError) ||
-                  updateProfile.isPending
+                  !isDirty || Boolean(handleError) || updateProfile.isPending
                 }
               >
                 {updateProfile.isPending ? (

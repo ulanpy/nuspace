@@ -352,10 +352,10 @@ export function ProfileScreen({
             </div>
 
             <div className="min-w-0 pb-0.5">
-              <h1 className="text-display">
-                {fullName}
-              </h1>
-              <p className="text-meta text-muted-foreground">@{profile.handle}</p>
+              <h1 className="text-display">{fullName}</h1>
+              <p className="text-meta text-muted-foreground">
+                @{profile.handle}
+              </p>
             </div>
           </div>
 
@@ -417,9 +417,7 @@ export function ProfileScreen({
           ) : (
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
               {profile.bio ? (
-                <p className="text-body text-foreground/90">
-                  {profile.bio}
-                </p>
+                <p className="text-body text-foreground/90">{profile.bio}</p>
               ) : canEdit ? (
                 <p className="text-meta text-muted-foreground">No bio yet.</p>
               ) : null}

@@ -129,9 +129,7 @@ export function CourseDetail({
             {courseCodeChip(course.course_code)}
           </span>
           <div className="min-w-0">
-            <h2 className="truncate text-title">
-              {course.course_code}
-            </h2>
+            <h2 className="truncate text-title">{course.course_code}</h2>
             {course.title && (
               <p className="truncate text-meta text-muted-foreground">
                 {course.title}
@@ -149,9 +147,7 @@ export function CourseDetail({
           </div>
           <div className="text-right">
             <dt className="text-caption text-muted-foreground">GPA</dt>
-            <dd className="text-title tabular-nums">
-              {formatGpa(gpa)}
-            </dd>
+            <dd className="text-title tabular-nums">{formatGpa(gpa)}</dd>
           </div>
         </dl>
       </div>

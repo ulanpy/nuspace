@@ -492,7 +492,9 @@ export function EventForm({
           Cancel
         </Button>
         <Button type="submit" disabled={isPending}>
-          {isPending ? <Loader2Icon className="animate-spin" aria-hidden /> : null}
+          {isPending ? (
+            <Loader2Icon className="animate-spin" aria-hidden />
+          ) : null}
           {event ? "Save event" : "Create event"}
         </Button>
       </FormActions>
@@ -506,5 +508,9 @@ function count(value: string, max: number) {
 
 function FieldError({ message }: { message?: string }) {
   if (!message) return null
-  return <p role="alert" className="text-meta text-destructive">{message}</p>
+  return (
+    <p role="alert" className="text-meta text-destructive">
+      {message}
+    </p>
+  )
 }

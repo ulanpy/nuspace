@@ -109,9 +109,7 @@ export function CourseSearch({
               <li key={result.course_code} className="p-3">
                 <div className="flex items-start gap-2">
                   <div className="min-w-0 flex-1">
-                    <p className="text-title">
-                      {result.course_code}
-                    </p>
+                    <p className="text-title">{result.course_code}</p>
                     <p className="text-caption wrap-break-word text-muted-foreground">
                       {normalizeTitle(result.title)}
                     </p>

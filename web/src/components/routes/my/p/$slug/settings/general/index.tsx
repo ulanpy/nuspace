@@ -152,7 +152,9 @@ export function GeneralSettings({ page }: { page: PageEntity }) {
       return
     }
     const deletedIds = existingBanner ? [existingBanner.id] : undefined
-    const update: PageUpdate = deletedIds ? { media_ids_to_delete: deletedIds } : {}
+    const update: PageUpdate = deletedIds
+      ? { media_ids_to_delete: deletedIds }
+      : {}
     const items =
       choice.kind === "upload" ? toPageUploadItems([], [choice.file]) : []
 

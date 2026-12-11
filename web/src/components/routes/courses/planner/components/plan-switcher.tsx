@@ -315,7 +315,10 @@ function RenameDialog({
             aside={`${String(trimmed.length)} / ${String(MAX_PLAN_NAME)}`}
             error={
               renamePlan.isError
-                ? apiErrorMessage(renamePlan.error, "Could not rename the plan.")
+                ? apiErrorMessage(
+                    renamePlan.error,
+                    "Could not rename the plan."
+                  )
                 : undefined
             }
           >

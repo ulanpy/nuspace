@@ -267,9 +267,7 @@ export function DrawnPoster({ event }: { event: Event }) {
     >
       <div className="flex items-start justify-between gap-2">
         <p className="shrink-0 leading-none">
-          <span className="block text-display tabular-nums">
-            {day}
-          </span>
+          <span className="block text-display tabular-nums">{day}</span>
           <span className="block text-caption font-semibold tracking-[0.25em] uppercase">
             {month}
           </span>
