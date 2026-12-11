@@ -52,6 +52,38 @@ export default defineConfig({
         files: ["src/**/*.{ts,tsx}"],
         rules: {
           "better-tailwindcss/enforce-canonical-classes": "error",
+          // One type scale (index.css `@theme`): no Tailwind default sizes, no
+          // arbitrary ones. Raw palette colours bypass the site-colour tokens.
+          "better-tailwindcss/no-restricted-classes": [
+            "error",
+            {
+              restrict: [
+                {
+                  pattern:
+                    "^([a-zA-Z0-9:/_\\[\\]&*@>-]*:)?text-(xs|sm|base|lg|xl|[2-9]xl|\\[[0-9.]+(px|rem|em)\\])(\\/.*)?$",
+                  message:
+                    "Use the type scale: text-hero, text-display, text-headline, text-title, text-body, text-meta or text-caption.",
+                },
+                {
+                  pattern:
+                    "^([a-zA-Z0-9:/_\\[\\]&*@>-]*:)?(bg|text|border|ring|fill|stroke|from|via|to|outline|divide|decoration|shadow|accent|caret)-(slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-[0-9]+(\\/.*)?$",
+                  message:
+                    "Use a semantic colour token (index.css), not a raw palette colour.",
+                },
+              ],
+            },
+          ],
+        },
+      },
+      {
+        // Vendor primitives (text-sm = body, text-xs = caption) and the Page
+        // editor (author-chosen sizes) keep Tailwind's sizes.
+        files: [
+          "src/components/ui/**",
+          "src/components/shared/page-editor/**",
+        ],
+        rules: {
+          "better-tailwindcss/no-restricted-classes": "off",
         },
       },
       {
