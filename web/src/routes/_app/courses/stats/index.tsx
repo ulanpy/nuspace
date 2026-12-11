@@ -56,10 +56,7 @@ function CourseInfoRoute() {
     <CoursesPage heading={!search.course}>
       {search.course ? (
         <CourseInfoScreen
-          key={JSON.stringify([
-            search.course,
-            search.syllabusSection,
-          ])}
+          key={JSON.stringify([search.course, search.syllabusSection])}
           code={search.course}
           keyword={search.keyword}
           term={search.term}

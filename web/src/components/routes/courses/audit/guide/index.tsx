@@ -1,7 +1,4 @@
-import {
-  BookOpenCheckIcon,
-  TriangleAlertIcon,
-} from "lucide-react"
+import { BookOpenCheckIcon, TriangleAlertIcon } from "lucide-react"
 
 import { DEGREE_AUDIT_INFO } from "./data"
 import { ExternalLink } from "@/components/shared/external-link"

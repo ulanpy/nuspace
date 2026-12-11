@@ -52,9 +52,7 @@ export function LegalPage({ document }: { document: LegalDocument }) {
       description={`Last updated ${document.lastUpdated}`}
       width="prose"
     >
-      <p className="text-body">
-        {document.introduction}
-      </p>
+      <p className="text-body">{document.introduction}</p>
 
       <div className="space-y-8">
         {document.sections.map((section, index) => (
