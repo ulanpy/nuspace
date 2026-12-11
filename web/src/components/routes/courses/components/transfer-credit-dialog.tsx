@@ -5,6 +5,7 @@ import {
   type TransferCreditMappingRow,
 } from "@/lib/courses/audit"
 import type { TransferCreditMapping } from "@/lib/courses"
+import { FormField } from "@/components/shared/form/form-field"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -15,7 +16,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 
 export function TransferCreditDialog({
   open,
@@ -69,20 +69,22 @@ export function TransferCreditDialog({
           {rows.map((row, index) => (
             <fieldset
               key={row.originalCode}
-              className="grid gap-3 rounded-lg border p-3 sm:grid-cols-[1fr_1fr_8rem]"
+              className="grid gap-3 rounded-panel border p-3 sm:grid-cols-[1fr_1fr_8rem]"
             >
               <legend className="sr-only">
                 Map transfer course {row.originalCode}
               </legend>
               <div className="self-end">
-                <p className="font-medium">{row.originalCode}</p>
-                <p className="text-xs text-muted-foreground">{row.title}</p>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-body font-medium">{row.originalCode}</p>
+                <p className="text-meta text-muted-foreground">{row.title}</p>
+                <p className="text-meta text-muted-foreground tabular-nums">
                   {row.originalCredits} original credits
                 </p>
               </div>
-              <div className="space-y-1">
-                <Label htmlFor={`mapped-code-${index}`}>NU course code</Label>
+              <FormField
+                label="NU course code"
+                htmlFor={`mapped-code-${index}`}
+              >
                 <Input
                   id={`mapped-code-${index}`}
                   value={row.mappedCode}
@@ -93,9 +95,12 @@ export function TransferCreditDialog({
                     updateRow(index, "mappedCode", event.target.value)
                   }}
                 />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor={`mapped-credits-${index}`}>NU credits</Label>
+              </FormField>
+              <FormField
+                label="NU credits"
+                htmlFor={`mapped-credits-${index}`}
+                error={validation.errors[row.originalCode]}
+              >
                 <Input
                   id={`mapped-credits-${index}`}
                   type="number"
@@ -108,18 +113,13 @@ export function TransferCreditDialog({
                     updateRow(index, "mappedCredits", event.target.value)
                   }}
                 />
-                {validation.errors[row.originalCode] && (
-                  <p className="text-xs text-destructive" role="alert">
-                    {validation.errors[row.originalCode]}
-                  </p>
-                )}
-              </div>
+              </FormField>
             </fieldset>
           ))}
         </div>
 
-        <DialogFooter>
-          <Button variant="outline" disabled={isPending} onClick={onSkip}>
+        <DialogFooter className="[&>button]:w-full sm:[&>button]:w-auto">
+          <Button variant="ghost" disabled={isPending} onClick={onSkip}>
             Skip mappings
           </Button>
           <Button

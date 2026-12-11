@@ -95,7 +95,7 @@ export function AdminAccessLink({ slug }: { slug: string }) {
       </Item>
 
       {rotateAdminLink.isError && (
-        <p className="text-sm text-destructive" role="alert">
+        <p className="text-body text-destructive" role="alert">
           {apiErrorMessage(
             rotateAdminLink.error,
             "Could not rotate the link. Try again."

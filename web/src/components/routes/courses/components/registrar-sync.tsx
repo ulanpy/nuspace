@@ -2,9 +2,10 @@ import { useRef, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { FileUp, Loader2, ShieldCheck } from "lucide-react"
 
+import { FormActions } from "@/components/shared/form/form-actions"
+import { FormField } from "@/components/shared/form/form-field"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import {
   Select,
   SelectContent,
@@ -29,7 +30,7 @@ function SyncSummary({ result }: { result: RegistrarSyncResponse }) {
   ].filter(Boolean)
 
   return (
-    <p className="text-sm">
+    <p className="text-body">
       Synced {result.total_synced} course
       {result.total_synced === 1 ? "" : "s"}
       {result.term_label && ` for ${result.term_label}`}
@@ -55,8 +56,17 @@ export function RegistrarSync() {
 
   return (
     <div className="space-y-4">
-      <div className="space-y-1">
-        <Label htmlFor="registrar-sync-term">Schedule semester</Label>
+      <FormField
+        label="Schedule semester"
+        htmlFor="registrar-sync-term"
+        helper={
+          terms.isPending
+            ? "Loading semesters…"
+            : terms.isSuccess && !terms.data.length
+              ? "The schedule catalog has no available semesters."
+              : undefined
+        }
+      >
         <Select
           value={selectedTerm?.value ?? null}
           onValueChange={(value) => setTermId(value ?? "")}
@@ -75,9 +85,6 @@ export function RegistrarSync() {
             ))}
           </SelectContent>
         </Select>
-        {terms.isPending && (
-          <p className="text-xs text-muted-foreground">Loading semesters…</p>
-        )}
         {terms.isError && (
           <Button
             type="button"
@@ -88,12 +95,7 @@ export function RegistrarSync() {
             Retry loading semesters
           </Button>
         )}
-        {terms.isSuccess && !terms.data.length && (
-          <p className="text-xs text-muted-foreground">
-            The schedule catalog has no available semesters.
-          </p>
-        )}
-      </div>
+      </FormField>
       {usePdf ? (
         <form
           onSubmit={(event) => {
@@ -104,8 +106,11 @@ export function RegistrarSync() {
           }}
           className="space-y-3"
         >
-          <div className="space-y-1">
-            <Label htmlFor="schedule-pdf">Personal schedule PDF</Label>
+          <FormField
+            label="Personal schedule PDF"
+            htmlFor="schedule-pdf"
+            helper="Download it from the registrar under My Registrar → Personal Schedule, then upload it here."
+          >
             <Input
               id="schedule-pdf"
               type="file"
@@ -113,27 +118,11 @@ export function RegistrarSync() {
               ref={fileRef}
               required
             />
-            <p className="text-xs text-muted-foreground">
-              Download it from the registrar under My Registrar → Personal
-              Schedule, then upload it here.
-            </p>
-          </div>
+          </FormField>
 
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="submit"
-              size="sm"
-              disabled={pdfSync.isPending || !selectedTerm}
-            >
-              {pdfSync.isPending && (
-                <Loader2 className="animate-spin" aria-hidden />
-              )}
-              <FileUp aria-hidden />
-              Upload and sync
-            </Button>
+          <FormActions>
             <Button
               type="button"
-              size="sm"
               variant="ghost"
               onClick={() => {
                 setUsePdf(false)
@@ -141,7 +130,15 @@ export function RegistrarSync() {
             >
               Use my password instead
             </Button>
-          </div>
+            <Button type="submit" disabled={pdfSync.isPending || !selectedTerm}>
+              {pdfSync.isPending ? (
+                <Loader2 className="animate-spin" aria-hidden />
+              ) : (
+                <FileUp aria-hidden />
+              )}
+              Upload and sync
+            </Button>
+          </FormActions>
         </form>
       ) : (
         <form
@@ -163,8 +160,7 @@ export function RegistrarSync() {
           }}
           className="space-y-3"
         >
-          <div className="space-y-1">
-            <Label htmlFor="registrar-password">Registrar password</Label>
+          <FormField label="Registrar password" htmlFor="registrar-password">
             <Input
               id="registrar-password"
               type="password"
@@ -175,10 +171,10 @@ export function RegistrarSync() {
               autoComplete="off"
               required
             />
-          </div>
+          </FormField>
 
-          <p className="flex items-start gap-2 text-xs text-muted-foreground">
-            <ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+          <p className="flex items-start gap-2 text-meta text-muted-foreground">
+            <ShieldCheck className="mt-0.5 size-4 shrink-0" aria-hidden />
             <span>
               Used once to log in to the registrar and never stored — not saved
               to your account, not written to our database, and not kept after
@@ -186,10 +182,19 @@ export function RegistrarSync() {
             </span>
           </p>
 
-          <div className="flex flex-wrap gap-2">
+          <FormActions>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                setUsePdf(true)
+                setPassword("")
+              }}
+            >
+              Upload a PDF instead
+            </Button>
             <Button
               type="submit"
-              size="sm"
               disabled={
                 sync.isPending || !selectedTerm || password.length === 0
               }
@@ -199,23 +204,12 @@ export function RegistrarSync() {
               )}
               Sync courses
             </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              onClick={() => {
-                setUsePdf(true)
-                setPassword("")
-              }}
-            >
-              Upload a PDF instead
-            </Button>
-          </div>
+          </FormActions>
         </form>
       )}
 
       {active.isError && (
-        <p className="text-sm text-destructive" role="alert">
+        <p className="text-body text-destructive" role="alert">
           {registrarErrorMessage(active.error, "syncing your courses")}
         </p>
       )}

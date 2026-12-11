@@ -50,13 +50,13 @@ export function PageSettingsScreen({
           </BreadcrumbItem>
           <BreadcrumbSeparator />
           <BreadcrumbItem>
-            <BreadcrumbPage>Page Settings</BreadcrumbPage>
+            <BreadcrumbPage>Page settings</BreadcrumbPage>
           </BreadcrumbItem>
         </BreadcrumbList>
       </Breadcrumb>
 
       <Page
-        title="Page Settings"
+        title="Page settings"
         description={`${page.name} · /p/${page.slug}`}
         actions={
           <>
@@ -66,7 +66,7 @@ export function PageSettingsScreen({
               to="/my/u/$handle"
               params={{ handle: me.handle }}
             >
-              Back to Profile
+              Back to profile
             </PageAction>
             <PageAction
               icon={PaletteIcon}

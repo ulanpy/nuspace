@@ -208,7 +208,7 @@ export function AdminsTable({
             src={row.original.picture ?? undefined}
             alt={`${row.original.name} ${row.original.surname}`}
           />
-          <AvatarFallback className="text-xs">
+          <AvatarFallback className="text-caption">
             {initialsOf(row.original.name, row.original.surname)}
           </AvatarFallback>
         </Avatar>
@@ -409,7 +409,7 @@ export function AdminsTable({
              `DataTable` requires the prop, and an ownerless page (a dangling
              `owner_user`) still renders a row rather than nothing. */
           emptyState={
-            <p className="text-sm text-muted-foreground">
+            <p className="text-meta text-muted-foreground">
               This page has no other admins.
             </p>
           }
