@@ -220,8 +220,8 @@ function RequirementsDialog({
         <DialogHeader>
           <DialogTitle>{program?.name} requirements</DialogTitle>
           <DialogDescription>
-            Published requirements for the {year} catalog year. The audit
-            above uses these rules.
+            Published requirements for the {year} catalog year. The audit above
+            uses these rules.
           </DialogDescription>
         </DialogHeader>
 
@@ -302,8 +302,8 @@ export function AuditResult({ audit }: { audit: AuditResponse }) {
         <Card className="space-y-2 border-warning p-4">
           <h3 className="font-semibold">Transfer credits not matched</h3>
           <p className="text-meta text-muted-foreground">
-            These are on your transcript but didn't match an NU course code,
-            so they count toward nothing below.
+            These are on your transcript but didn't match an NU course code, so
+            they count toward nothing below.
           </p>
           <ul className="space-y-1 text-body">
             {audit.unmapped_tc_courses.map((course) => (

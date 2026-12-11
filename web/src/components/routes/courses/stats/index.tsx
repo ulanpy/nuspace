@@ -142,7 +142,9 @@ export function CourseDirectoryScreen({
           <EmptyState
             title={keyword ? "No matching courses" : "No courses yet"}
             description={
-              keyword ? `No courses match “${keyword}”. Try a course code or a shorter title.` : undefined
+              keyword
+                ? `No courses match “${keyword}”. Try a course code or a shorter title.`
+                : undefined
             }
           />
         }

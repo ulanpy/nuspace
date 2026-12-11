@@ -362,8 +362,8 @@ export function DegreeAuditScreen({
                   </Link>
                 </div>
                 <p className="mt-1 text-meta text-muted-foreground">
-                  Check your transcript against your degree requirements. Use your
-                  registrar login or upload a PDF.
+                  Check your transcript against your degree requirements. Use
+                  your registrar login or upload a PDF.
                 </p>
               </div>
               <DialogTrigger render={<Button disabled={isPending} />}>
@@ -497,7 +497,9 @@ export function DegreeAuditScreen({
                     }}
                   >
                     <Upload aria-hidden />
-                    {usePdf ? "Use registrar login instead" : "Upload PDF instead"}
+                    {usePdf
+                      ? "Use registrar login instead"
+                      : "Upload PDF instead"}
                   </Button>
                 </div>
                 {usePdf ? (
@@ -595,8 +597,8 @@ export function DegreeAuditScreen({
                         aria-hidden
                       />
                       <span>
-                        Used to fetch your transcript. Kept in this tab only if a
-                        transfer-credit rerun needs it.
+                        Used to fetch your transcript. Kept in this tab only if
+                        a transfer-credit rerun needs it.
                       </span>
                     </p>
 

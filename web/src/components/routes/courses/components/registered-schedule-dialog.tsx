@@ -60,7 +60,9 @@ export function RegisteredScheduleDialog({
               <div className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-meta text-muted-foreground">
-                    {schedule.term_label ? formatTerm(schedule.term_label) : "Current term"}
+                    {schedule.term_label
+                      ? formatTerm(schedule.term_label)
+                      : "Current term"}
                     {schedule.last_synced_at &&
                       ` · Synced ${new Date(schedule.last_synced_at).toLocaleString()}`}
                   </p>
@@ -76,7 +78,9 @@ export function RegisteredScheduleDialog({
                             toast.success("Calendar file downloaded")
                           })
                           .catch(() => {
-                            toast.error("Couldn't download the calendar file. Try again.")
+                            toast.error(
+                              "Couldn't download the calendar file. Try again."
+                            )
                           })
                           .finally(() => {
                             setDownloading(false)
@@ -136,7 +140,9 @@ export function RegisteredScheduleDialog({
                                 }
                               )
                             } else {
-                              toast.error("Couldn't sync with Google Calendar. Try again.")
+                              toast.error(
+                                "Couldn't sync with Google Calendar. Try again."
+                              )
                             }
                           },
                         })

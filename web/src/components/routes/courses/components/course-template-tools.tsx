@@ -59,7 +59,10 @@ export function CourseTemplateTools({
               },
               onError: (error) => {
                 toast.error(
-                  apiErrorMessage(error, "Couldn't share this setup. Try again.")
+                  apiErrorMessage(
+                    error,
+                    "Couldn't share this setup. Try again."
+                  )
                 )
               },
             }
@@ -204,7 +207,10 @@ export function CourseTemplateTools({
               },
               onError: (error) => {
                 toast.error(
-                  apiErrorMessage(error, "Couldn't import this setup. Try again.")
+                  apiErrorMessage(
+                    error,
+                    "Couldn't import this setup. Try again."
+                  )
                 )
               },
             }

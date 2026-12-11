@@ -63,9 +63,7 @@ export function CourseSummary({
       className="gap-3 rounded-md border border-border p-4 ring-0"
     >
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-meta font-medium text-muted-foreground">
-          Summary
-        </h2>
+        <h2 className="text-meta font-medium text-muted-foreground">Summary</h2>
         {isExcluded && (
           <span className="text-caption font-medium text-muted-foreground">
             Excluded from GPA
@@ -103,8 +101,8 @@ export function CourseSummary({
       </div>
       {isExcluded && (
         <p className="text-caption text-muted-foreground">
-          Left out of the GPA above until you include it again or reload.
-          This is not saved.
+          Left out of the GPA above until you include it again or reload. This
+          is not saved.
         </p>
       )}
 

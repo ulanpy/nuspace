@@ -189,7 +189,9 @@ function PlannerView({
       await navigator.clipboard.writeText(text)
       toast.success("Schedule copied")
     } catch {
-      toast.error("Couldn't copy to the clipboard. Check browser permissions and try again.")
+      toast.error(
+        "Couldn't copy to the clipboard. Check browser permissions and try again."
+      )
     }
   }
 
@@ -370,8 +372,8 @@ function PlannerView({
 
         {autoBuild.data && autoBuild.data.unscheduled_courses.length > 0 && (
           <p className="rounded-panel border border-warning bg-warning/10 p-3 text-body">
-            Couldn't fit {autoBuild.data.unscheduled_courses.join(", ")}{" "}
-            without an overlap. Choose their sections yourself.
+            Couldn't fit {autoBuild.data.unscheduled_courses.join(", ")} without
+            an overlap. Choose their sections yourself.
           </p>
         )}
 

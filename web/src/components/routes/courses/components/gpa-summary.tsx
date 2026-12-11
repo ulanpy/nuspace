@@ -59,8 +59,8 @@ export function GpaSummaryCard({ summary }: { summary: GpaSummary }) {
           <span>0.0</span>
           {excludedCount > 0 && (
             <span>
-              {excludedCount} {excludedCount === 1 ? "course" : "courses"}{" "}
-              left out
+              {excludedCount} {excludedCount === 1 ? "course" : "courses"} left
+              out
             </span>
           )}
           <span>4.0</span>
