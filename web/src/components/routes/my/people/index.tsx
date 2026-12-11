@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router"
 
 import type { PeopleSearch } from "@/routes/_app/_account/my/people"
 import { qk } from "@/api/query-keys"
-import { SearchFilter } from "@/components/shared/list-filters"
+import { SearchFilter, SortSelect } from "@/components/shared/list-filters"
 import { ResilientImage } from "@/components/shared/media/resilient-image"
 import { Page } from "@/components/shared/page"
 import { CardGrid, CardGridSkeleton } from "@/components/shared/page/card-grid"
@@ -12,7 +12,12 @@ import { InfiniteList } from "@/components/shared/query/infinite-list"
 import { Card } from "@/components/ui/card"
 import { useDebounced } from "@/hooks/use-debounced"
 import { useInfiniteList } from "@/hooks/use-infinite-list"
-import { fetchProfiles, type ProfileListItem } from "@/lib/profiles"
+import {
+  DEFAULT_PEOPLE_SORT,
+  PEOPLE_SORT_OPTIONS,
+  fetchProfiles,
+  type ProfileListItem,
+} from "@/lib/profiles"
 
 interface PeopleProps {
   search: PeopleSearch
@@ -72,9 +77,13 @@ function PersonCard({ person }: { person: ProfileListItem }) {
  */
 export function PeopleDirectoryScreen({ search, onSearchChange }: PeopleProps) {
   const { q } = search
+  const sort = search.sort ?? DEFAULT_PEOPLE_SORT
   const [searchInput, setSearchInput] = useState(q ?? "")
   const debouncedSearch = useDebounced(searchInput)
-  const filters = useMemo(() => ({ keyword: q }), [q])
+  const filters = useMemo(
+    () => ({ keyword: q, sort: sort === "newest" ? sort : undefined }),
+    [q, sort]
+  )
 
   const [previousQuery, setPreviousQuery] = useState(q)
   if (previousQuery !== q) {
@@ -104,6 +113,16 @@ export function PeopleDirectoryScreen({ search, onSearchChange }: PeopleProps) {
           onChange={setSearchInput}
           placeholder="Search people..."
           label="Search people"
+        />
+        <SortSelect
+          value={sort}
+          options={PEOPLE_SORT_OPTIONS}
+          onChange={(next) => {
+            onSearchChange((previous) => ({
+              ...previous,
+              sort: next === DEFAULT_PEOPLE_SORT ? undefined : next,
+            }))
+          }}
         />
       </div>
 

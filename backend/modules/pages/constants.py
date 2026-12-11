@@ -26,7 +26,7 @@ class PageRole(PyEnum):
 
 
 class PageSort(PyEnum):
-    """The columns `/pages/mine` may be ordered by.
+    """The columns `/pages` and `/pages/mine` may be ordered by.
 
     An enum, not a bare string, so that FastAPI rejects anything else with a
     422 and the OpenAPI doc lists the valid values — and so the repository's
@@ -36,7 +36,16 @@ class PageSort(PyEnum):
 
     name = "name"
     created_at = "created_at"
+    updated_at = "updated_at"
+    vote_score = "vote_score"
     visibility = "visibility"
+
+
+class SavedPageSort(PyEnum):
+    """The orders `/pages/saved` may use: when you saved it, or by name."""
+
+    saved_at = "saved_at"
+    name = "name"
 
 
 class PageAdminSort(PyEnum):

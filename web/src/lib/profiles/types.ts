@@ -16,3 +16,6 @@ export type ProfileListItem = components["schemas"]["ProfileListItem"]
 
 /** Which of the two profile uploads. */
 export type ProfileMediaSlot = "picture" | "banner"
+
+/** The People directory's orders: name A-Z (default) or newest members. */
+export type ProfileSort = components["schemas"]["ProfileSort"]

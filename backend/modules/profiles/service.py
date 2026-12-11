@@ -5,6 +5,7 @@ from backend.core.database.uow import UnitOfWork
 from backend.modules.auth.models import User
 from backend.modules.media.interfaces import ObjectStorage
 from backend.modules.profiles import schemas
+from backend.modules.profiles.constants import ProfileSort
 from backend.modules.profiles.interfaces import ProfilePagesReader
 from backend.modules.profiles.media import ProfileMediaSlot, is_own_upload
 from backend.modules.profiles.repository import ProfileRepository
@@ -128,12 +129,18 @@ class ProfileService:
         return response
 
     async def list_directory(
-        self, viewer: tuple[dict, dict], *, keyword: str | None, page: int, size: int
+        self,
+        viewer: tuple[dict, dict],
+        *,
+        keyword: str | None,
+        page: int,
+        size: int,
+        sort: ProfileSort | None = None,
     ) -> schemas.ProfileList:
         """The People directory: Profiles this viewer may open, and only those."""
         async with self.uow:
             users, total = await self.uow.get_repo(ProfileRepository).list_listed(
-                tiers=tiers_open_to(viewer), keyword=keyword, page=page, size=size
+                tiers=tiers_open_to(viewer), keyword=keyword, page=page, size=size, sort=sort
             )
             users = [
                 user

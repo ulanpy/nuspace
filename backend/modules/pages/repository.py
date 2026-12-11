@@ -2,7 +2,7 @@ from collections.abc import Collection
 from typing import List, Literal, Tuple
 
 from httpx import AsyncClient
-from sqlalchemy import and_, case, delete, exists, func, or_, select, text
+from sqlalchemy import and_, case, delete, func, or_, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute, selectinload
@@ -11,7 +11,7 @@ from backend.common.datetime_utils import utc_now
 from backend.common.utils import meilisearch
 from backend.modules.auth.models import User
 from backend.modules.media.models import EntityType, Media, MediaFormat
-from backend.modules.pages.constants import PageAdminSort, PageRole, PageSort
+from backend.modules.pages.constants import PageAdminSort, PageRole, PageSort, SavedPageSort
 from backend.modules.pages.models.page import (
     Page,
     PageAdmin,
@@ -30,6 +30,8 @@ from backend.modules.shared.visibility import ALL_TIERS
 _PAGE_SORT_COLUMNS: dict[PageSort, InstrumentedAttribute] = {
     PageSort.name: Page.name,
     PageSort.created_at: Page.created_at,
+    PageSort.updated_at: Page.updated_at,
+    PageSort.vote_score: Page.vote_score,
     PageSort.visibility: Page.visibility,
 }
 
@@ -239,14 +241,15 @@ class PageRepository:
         `_list_conditions` exists: the tests call this rather than restating
         it, so they cannot pass while the repository sorts something else.
 
-        The default chain is load-bearing and must not be touched. It is the
-        order the list has always had — the pages you own before the ones you
-        help run, then image-first, then by name — and defaulting `sort` to
-        `created_at` would silently reorder the table people already use, with
-        no diff to show for it. So `sort=None` returns exactly that, and an
-        explicit `sort` replaces the chain *including* the owner-first prefix:
-        prefixing it would make "sort by name" owner-grouped, which is not a
-        name sort.
+        Default order, documented per list (a product decision, not an accident
+        of history):
+
+        - `browsable` (the directory): most voted, then most recently updated.
+        - `mine`: recently updated (`updated_at desc, id`).
+
+        An explicit `sort` replaces the default entirely. Every order ends in
+        `Page.id` so OFFSET pagination is stable. The keyword path never reaches
+        here: Meilisearch ranks by relevance ("Best match") and ignores `sort`.
         """
         if sort is None:
             if scope == "browsable":
@@ -257,13 +260,7 @@ class PageRepository:
                     Page.name.asc(),
                     Page.slug.asc(),
                 ]
-            has_media = exists(
-                select(Media.id).where(
-                    Media.entity_id == Page.id,
-                    Media.entity_type == EntityType.pages,
-                )
-            )
-            return [(Page.owner == viewer_sub).desc(), has_media.desc(), Page.name.asc()]
+            return [Page.updated_at.desc(), Page.id.asc()]
         # `Page.id` is the tiebreaker for the same reason `PageAdmin.user_sub`
         # is one in `list_admins_page`: OFFSET pagination over a
         # non-deterministic order drops and repeats rows across page
@@ -552,6 +549,13 @@ class PageRepository:
             conditions.append(Page.visibility.in_(visibility))
         return conditions
 
+    @classmethod
+    def _saved_order_clauses(cls, sort: SavedPageSort | None) -> list:
+        """Recently saved by default; `name` is A-Z. `Page.id` breaks ties."""
+        if sort == SavedPageSort.name:
+            return [Page.name.asc(), Page.id.asc()]
+        return [PageSave.created_at.desc(), Page.id.desc()]
+
     async def list_saved_pages(
         self,
         *,
@@ -561,6 +565,7 @@ class PageRepository:
         tiers: Collection[PageVisibility],
         keyword: str | None = None,
         visibility: list[PageVisibility] | None = None,
+        sort: SavedPageSort | None = None,
     ) -> Tuple[List[Page], int]:
         conditions = self._saved_conditions(
             viewer_sub=viewer_sub, tiers=tiers, visibility=visibility
@@ -587,7 +592,7 @@ class PageRepository:
             .join(PageSave, join_clause)
             .where(*conditions)
             .options(selectinload(Page.owner_user))
-            .order_by(PageSave.created_at.desc(), Page.id.desc())
+            .order_by(*self._saved_order_clauses(sort))
             .offset((page_num - 1) * size)
             .limit(size)
         )

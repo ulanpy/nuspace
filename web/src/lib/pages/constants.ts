@@ -1,5 +1,6 @@
 import type {
   PageAdminSort,
+  PageListSort,
   PageOwnership,
   PageSort,
   PageVisibilityValue,
@@ -140,3 +141,44 @@ export const isPageAdminSort = (value: string): value is PageAdminSort =>
 
 /** The sections of a Page's settings, as its `?tab=` names them. */
 export const PAGE_SETTINGS_TABS = ["general", "admin-controls"] as const
+
+/**
+ * The orders the Pages lists offer, each list with its documented default
+ * first. The backend's defaults match (see `_page_order_clauses`), so the
+ * default is also "no `sort` param".
+ */
+export const DIRECTORY_SORT_OPTIONS = [
+  { value: "votes", label: "Most voted" },
+  { value: "updated", label: "Recently updated" },
+  { value: "newest", label: "Newest" },
+  { value: "name", label: "Name A–Z" },
+] as const satisfies readonly { value: PageListSort; label: string }[]
+
+export const MY_PAGES_SORT_OPTIONS = [
+  { value: "updated", label: "Recently updated" },
+  { value: "newest", label: "Newest" },
+  { value: "name", label: "Name A–Z" },
+] as const satisfies readonly { value: PageListSort; label: string }[]
+
+export const SAVED_PAGES_SORT_OPTIONS = [
+  { value: "saved", label: "Recently saved" },
+  { value: "name", label: "Name A–Z" },
+] as const satisfies readonly { value: PageListSort; label: string }[]
+
+export const DEFAULT_DIRECTORY_SORT = "votes" as const
+export const DEFAULT_MY_PAGES_SORT = "updated" as const
+export const DEFAULT_SAVED_PAGES_SORT = "saved" as const
+
+/** Runtime values for a route's zod enum. */
+export const PAGE_LIST_SORT_VALUES = [
+  "votes",
+  "updated",
+  "newest",
+  "name",
+  "saved",
+] as const satisfies readonly PageListSort[]
+
+/** Shown, disabled, while a keyword is set: the server ranks by relevance. */
+export const BEST_MATCH_SORT_OPTIONS = [
+  { value: "relevance", label: "Best match" },
+] as const

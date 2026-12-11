@@ -7,8 +7,10 @@ import {
   hasNonEmptyContent,
   mergeUniqueNonEmptyPages,
   pageAddress,
+  pageListSortParams,
   pageOwnership,
   pageStats,
+  savedPageSortParam,
   patchInfinitePageList,
   patchProfilePageList,
   sortingToSearch,
@@ -371,5 +373,35 @@ describe("page engagement optimistic helpers", () => {
       (item) => ({ ...item, is_saved: true })
     )
     assert.equal(patchedProfile.pages?.[0].is_saved, true)
+  })
+})
+
+describe("pageListSortParams", () => {
+  it("maps each sort word to the API's sort and order", () => {
+    assert.deepEqual(pageListSortParams("votes"), {
+      sort: "vote_score",
+      order: "desc",
+    })
+    assert.deepEqual(pageListSortParams("updated"), {
+      sort: "updated_at",
+      order: "desc",
+    })
+    assert.deepEqual(pageListSortParams("newest"), {
+      sort: "created_at",
+      order: "desc",
+    })
+    assert.deepEqual(pageListSortParams("name"), { sort: "name", order: "asc" })
+  })
+
+  it("sends nothing for the default (undefined), so the server decides", () => {
+    assert.deepEqual(pageListSortParams(undefined), {})
+  })
+})
+
+describe("savedPageSortParam", () => {
+  it("maps the Saved tab's two orders", () => {
+    assert.equal(savedPageSortParam("saved"), "saved_at")
+    assert.equal(savedPageSortParam("name"), "name")
+    assert.equal(savedPageSortParam(undefined), undefined)
   })
 })

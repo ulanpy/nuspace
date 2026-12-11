@@ -19,6 +19,7 @@ import {
 } from "./constants"
 import type {
   ProfileMediaSlot,
+  ProfileSort,
   ProfileSettings,
   ProfileSettingsUpdate,
 } from "./types"
@@ -100,11 +101,11 @@ export function myProfileQueryOptions() {
  * One page of the People directory.
  */
 export function fetchProfiles(
-  { keyword }: { keyword?: string },
+  { keyword, sort }: { keyword?: string; sort?: ProfileSort },
   { page, size }: { page: number; size: number }
 ) {
   return unwrap(
-    api.GET("/profiles", { params: { query: { page, size, keyword } } })
+    api.GET("/profiles", { params: { query: { page, size, keyword, sort } } })
   )
 }
 
