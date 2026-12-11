@@ -70,8 +70,8 @@ export function InfiniteList<T>({
       <div ref={sentinelRef} aria-hidden className="h-px" />
 
       {isFetchingNextPage && (
-        <output className="flex justify-center py-6" aria-label="Loading more">
-          <Loader2Icon className="size-5 animate-spin text-muted-foreground" />
+        <output className="flex justify-center py-6 text-meta text-muted-foreground" aria-label="Loading more">
+          <Loader2Icon className="size-4 animate-spin" aria-hidden />
         </output>
       )}
     </>

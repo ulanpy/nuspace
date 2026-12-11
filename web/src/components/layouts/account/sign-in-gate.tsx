@@ -1,35 +1,25 @@
 import type { ReactNode } from "react"
-import { LogInIcon } from "lucide-react"
+import { LockIcon, LogInIcon } from "lucide-react"
 
 import { useSignInHref } from "@/components/layouts/site/use-sign-in-href"
 import { PageAction } from "@/components/shared/page/action"
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-} from "@/components/ui/empty"
+import { EmptyState } from "@/components/shared/query/boundary"
 import { useSession } from "@/hooks/use-session"
 
 function SignInPrompt() {
   const href = useSignInHref()
 
   return (
-    <Empty className="border border-dashed">
-      <EmptyHeader>
-        <EmptyTitle>Sign in to see this</EmptyTitle>
-        <EmptyDescription>
-          Your account, the Pages you own or administer, and your profile
-          settings are yours alone. One Nuspace sign-in covers every site.
-        </EmptyDescription>
-      </EmptyHeader>
-      <EmptyContent>
+    <EmptyState
+      icon={LockIcon}
+      title="Sign in to see this"
+      description="One Nuspace sign-in covers every site."
+      action={
         <PageAction icon={LogInIcon} href={href}>
           Sign in
         </PageAction>
-      </EmptyContent>
-    </Empty>
+      }
+    />
   )
 }
 

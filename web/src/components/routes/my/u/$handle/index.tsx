@@ -36,14 +36,6 @@ import { EmptyState } from "@/components/shared/query/boundary"
 import { InfiniteList } from "@/components/shared/query/infinite-list"
 import { SettingsSection } from "@/components/shared/settings/settings-section"
 import { Button } from "@/components/ui/button"
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@/components/ui/empty"
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
@@ -225,26 +217,22 @@ export function ProfileScreen({
   if (isPrivate) {
     return (
       <Page title={fullName}>
-        <Empty className="border border-dashed">
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <LockIcon aria-hidden />
-            </EmptyMedia>
-            <EmptyTitle>This profile is private</EmptyTitle>
-            <EmptyDescription>
-              {session
-                ? "This person keeps their profile private."
-                : "This profile is private or restricted to signed-in members."}
-            </EmptyDescription>
-          </EmptyHeader>
-          {!session ? (
-            <EmptyContent>
+        <EmptyState
+          icon={LockIcon}
+          title="This profile is private"
+          description={
+            session
+              ? "This person keeps their profile private."
+              : "This profile is private or restricted to signed-in members."
+          }
+          action={
+            !session ? (
               <Button variant="outline" onClick={() => beginLogin()}>
                 Sign in
               </Button>
-            </EmptyContent>
-          ) : null}
-        </Empty>
+            ) : undefined
+          }
+        />
       </Page>
     )
   }
@@ -717,29 +705,27 @@ export function ProfileScreen({
                 void myPagesList.fetchNextPage()
               }}
               empty={
-                <Empty className="border border-dashed">
-                  <EmptyHeader>
-                    <EmptyTitle>
-                      {hasActiveFilters
-                        ? "No pages match your filters"
-                        : roleTab === "saved"
-                          ? "No saved Pages"
-                          : roleTab === "admin"
-                            ? "No shared Pages"
-                            : "No visible Pages"}
-                    </EmptyTitle>
-                    <EmptyDescription>
-                      {hasActiveFilters
-                        ? "Try a different tab, visibility filter, or search."
-                        : roleTab === "saved"
-                          ? "Bookmark Pages to find them quickly here."
-                          : roleTab === "admin"
-                            ? "Pages you administer appear here."
-                            : "Create your first Page to publish on my.nuspace.kz."}
-                    </EmptyDescription>
-                  </EmptyHeader>
-                  {hasActiveFilters ? (
-                    <EmptyContent>
+                <EmptyState
+                  title={
+                    hasActiveFilters
+                      ? "No pages match your filters"
+                      : roleTab === "saved"
+                        ? "No saved Pages"
+                        : roleTab === "admin"
+                          ? "No shared Pages"
+                          : "No visible Pages"
+                  }
+                  description={
+                    hasActiveFilters
+                      ? "Try a different tab, visibility filter, or search."
+                      : roleTab === "saved"
+                        ? "Bookmark Pages to find them quickly here."
+                        : roleTab === "admin"
+                          ? "Pages you administer appear here."
+                          : "Create your first Page to publish on my.nuspace.kz."
+                  }
+                  action={
+                    hasActiveFilters ? (
                       <Button
                         variant="outline"
                         onClick={() => {
@@ -753,9 +739,9 @@ export function ProfileScreen({
                       >
                         Clear filters
                       </Button>
-                    </EmptyContent>
-                  ) : null}
-                </Empty>
+                    ) : undefined
+                  }
+                />
               }
             >
               {(rendered) => <CardGrid columns={1}>{rendered}</CardGrid>}
