@@ -79,7 +79,7 @@ export function SearchField({
             placeholder={size === "bar" ? "Search" : undefined}
             autoComplete="off"
             enterKeyHint="search"
-            className="text-body [&::-webkit-search-cancel-button]:hidden"
+            className="text-title font-normal sm:text-body [&::-webkit-search-cancel-button]:hidden"
           />
           {size === "bar" && value ? (
             <InputGroupAddon align="inline-end">
