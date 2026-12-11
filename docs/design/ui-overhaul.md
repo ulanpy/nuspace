@@ -1,0 +1,111 @@
+# UI overhaul tracker
+
+Reusable across sessions. Start a new session with:
+"Continue the UI overhaul from `docs/design/ui-overhaul.md`."
+
+Status keys: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped
+
+## Context
+
+- Branch: `f/nuspace2.0`. Web app in `web/` (React 19, Tailwind v4, TanStack Router/Query, `@base-ui/react`).
+- Local hosts (nginx :80): `localhost` (Search), `courses.localhost`, `events.localhost`, `my.localhost`.
+- Verify: `cd web && pnpm test && pnpm test:workbench && pnpm build && pnpm vp lint <files>`; backend tests in `backend/`.
+- Off-limits: `web/src/components/shared/page-editor/` (another agent's work), `web/ui-workbench/`. No repo-wide destructive git.
+- Critique snapshots (baseline 2026-12-12, source-only): `.impeccable/critique/*__web-src-components-routes-{search,courses,events,my}.md`.
+  Baseline scores: Search 25/40 · Courses 26/40 · Events 22/40 · My 25/40.
+- Workflow: cheap subagents (sonnet/haiku) in git worktrees on `t/ui-<slug>` branches off `f/nuspace2.0`, commit only; orchestrator merges and runs the full test pass.
+
+## Decisions (2026-12-12)
+
+| Topic | Decision |
+|---|---|
+| Order of work | Base styles (tokens) first, then shared components, then per-surface. |
+| Sorting | Every record type has one documented default order. Lists that can exceed ~12 items get a visible sort control stored in the URL. |
+| Search results | Keep the Google-style result rows. Fix only copy, focus, ordering. |
+| Events board | Theme-invariant: daylight cork in both themes; only the frame adapts to dark. Distinct style stays. |
+| Design system home | Tokens in `web/src/index.css` (values) + `DESIGN.md` (rules) + shared components (enforcement). No token pipeline. |
+
+### Default sort orders (proposed, change here if needed)
+
+| List | Default | Other options |
+|---|---|---|
+| Pages directory `/pages` | Most voted | Recently updated · Newest · Name A–Z |
+| My Pages (Owned / Shared) | Recently updated | Newest · Name A–Z |
+| Saved Pages | Recently saved | Name A–Z |
+| Pages on someone's Profile | Recently updated (same as owner) | none |
+| Any keyword search | Best match (relevance) | none |
+| People | Name A–Z | Newest members |
+| My Courses | Course code A–Z | none |
+| Course catalog | Course code | Title A–Z |
+| Grade reports | Term, newest first | none |
+| Term pickers / filters | Newest term first | — |
+| Plans, templates (user-owned) | Newest first | none |
+| Events board | Soonest first, in-progress included | Past (newest first) |
+| Search results | Ranked by relevance (stated) | none |
+
+## Phases
+
+### 1. Base styles (`/impeccable shape` → new-work) — redesign
+- [x] Discovery interview (keep nothing; phone + laptop evenly; not trendy dark-neon; bar = Apple apps, GitHub, Linear, Google)
+- [x] Visual direction: **One colour per site** (round 2, calmer Campus signage). Sketch `.impeccable/mocks/decision/calm-accent.html`; contract in `.impeccable/surfaces/web-src-index-css.md`. User steer: remove redundant text/lines, use fitting icons.
+- [x] Palette, both themes: neutral grey/white/graphite + `--site` (Search blue, Courses green, Events orange, My violet) via `data-site` on <html> (`main.tsx`). Primary, ring, caret, selection follow the site. New `selected` / `selected-foreground` tokens for chosen states.
+- [~] Type scale as named utilities: `text-display/headline/title/body/meta/caption` defined. Not yet adopted; ban `text-[Npx]` pending.
+- [x] Radius: `rounded-tile` 4 · `rounded-control` 6 · `rounded-panel` 8; primitives' md/lg/xl map onto them.
+- [ ] Shadow/elevation levels (flat by default)
+- [ ] Spacing + page widths (reading / standard / wide)
+- [~] Font: Golos Text self-hosted (`web/src/assets/fonts/golos-text/`, Cyrillic + Kazakh). Events serif still undefined (phase 6). `@fontsource-variable/onest` dep now unused; remove once `package.json` is free of the page-editor agent's edits.
+- [ ] Lint: no raw palette classes, no arbitrary text sizes
+- [ ] Rewrite `DESIGN.md`
+
+### 2. Shared components (`/impeccable extract`)
+- [x] App shell (`t/ui-shell`): rail active = `selected` tint, hover = accent, footer links one line, header `bg-card` + one hairline, launcher shows each site's `SiteMark` in its colour
+- [x] Page header (`t/ui-page-header`): `SiteMark` tile + `text-display` title, description, actions; optional `back` link; `eyebrow` removed (about, legal). Screens with their own h1 (profile, events board, search front door, courses sr-only) still to move → phase 4
+- [x] Record card (`t/ui-record-card`): Pages row per sketch: neutral initials thumbnail, chevron votes `tabular-nums`, owner hidden when same as title, borderless save, "Members only" badge with lock, whole-row link, same-tab
+- [x] One empty state: `EmptyState` (+ `icon`), `ui/empty.tsx` deleted
+- [x] One error panel: `QueryError` shares the `EmptyState` frame, specific message + retry
+- [x] `SortSelect` in `shared/list-filters.tsx` (URL-driven) — built in phase 3 sorting work
+- [ ] Form pattern: one save model, labels, required marks, action order
+- [x] Badge (`t/ui-badges-links`): rectangular `rounded-tile` labels; variants default/secondary/outline/success/warning/destructive; caller overrides removed
+- [~] Link rule via `ExternalLink` (`shared/external-link.tsx`): applied to courses, markdown, about, legal, event dialog. Left: `routes/my/u/$handle` (line ~547), `routes/my/create` (other agent's file), `telegram-link` check
+
+### 3. Sorting (backend + frontend)
+- [x] Pages + People (`t/ui-sort-pages`): defaults above, `/pages` accepts sort, SortSelect on directory/My Pages/Saved/People, Profile tab/q/filters in URL
+- [x] Courses (`t/ui-sort-courses`): My Courses ORDER BY, catalog sort control, grade reports by term, term comparator, plans/templates newest first, assignments order
+- [x] Events + Search (`t/ui-sort-events`): verify in-progress events stay, Past option, state the order; Search "Ranked by relevance"
+
+- [ ] Leftover: Events "Past" empty state still says "Try a wider range." (`pinboard.tsx`)
+- Accepted deviation: `/pages` shows a disabled "Best match" while a keyword is set; other lists keep their sort (ILIKE search).
+- Assignments stay ordered by id (no due date on `CourseItem`).
+
+### 4. Page structure (`/impeccable layout`)
+- [ ] Courses visible title; Profile heading structure; breadcrumb vs back (keep one); About left-aligned; settings at prose width
+
+### 5. Copy (`/impeccable clarify`)
+- [ ] Sentence case everywhere; GLOSSARY terms ("Page", "Members only")
+- [ ] "About N Sources" → "About N results"; "AI Overview" vs glossary
+- [ ] One term formatter ("Fall 2026"); one date formatter for events
+- [ ] Replace personal Telegram support links with a shared help route
+
+### 6. Events (`typeset` + `polish`, events only)
+- [ ] Define + load display serif
+- [ ] Paper-styled create/edit form + delete confirm; carousel in paper style
+- [ ] Board tokens instead of raw stone/emerald/red/hex
+- [ ] Status on posters (live / ended / closes soon); split the "stamp" into badges
+- [ ] Theme-invariant board (remove brightness filter approach)
+- [ ] Organiser → Page link; card date ranges; zone label
+
+### 7. States (`/impeccable harden`)
+- [ ] Loading/empty/error/denied consistent; vote/save failure rollback + toast; event 404 vs network error
+
+### 8. Accessibility (`/impeccable audit`, browser)
+- [ ] Touch targets ≥ 40px; heading order (h1→h2→h3); focus contrast; dark-mode check
+
+### 9. Final `/impeccable polish` + re-run critiques
+
+## Log
+
+- 2026-12-12 — Four critiques run (source-only). Decisions recorded. Tracker created. Sorting agents started; shape interview started.
+- 2026-12-12 — Sorting merged (3 branches) + type fixes (`1c0873ad`) + backend formatting (`d421e436`). Pulled `upstream/f/nuspace2.0` (AI Overview streaming; there is no `dev2.0` branch). Web 261/261, tsc OK, backend 746 passed. Sort control checked in browser on my.localhost/pages.
+- 2026-12-12 — Phase 1 direction round served (concept-seed `a3c7bc7c41a0cf4d65f7288e4768a189`). Restart the page with `impeccable serve-question --start --payload .impeccable/mocks/decision/payload.json`.
+- 2026-12-12 — Direction picked (One colour per site). Base tokens shipped: `7ad97579` (palette, Golos Text, type scale, site colour), radius map commit after it. Web 261 + workbench 55 pass, build OK, checked on all four hosts.
+- 2026-12-12 — Phase 2 batch 1 merged (shell, page header, states, record card, badges+links) + `SiteMark`/`ExternalLink` (`0b8d02a0`), lint/format `aa7ea613`. Web 261 + workbench 55 pass, build OK, browser-checked my/pages, about. Left in phase 2: form pattern; adopt type scale + ban `text-[Npx]`; `event-dialog.tsx` raw `stone-*` buttons (phase 6).
