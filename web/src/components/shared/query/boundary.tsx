@@ -1,10 +1,11 @@
 import type { ReactNode } from "react"
 import type { UseQueryResult } from "@tanstack/react-query"
-import { AlertTriangleIcon, RefreshCwIcon } from "lucide-react"
+import { AlertTriangleIcon, RefreshCwIcon, type LucideIcon } from "lucide-react"
 
 import { ApiError } from "@/api/client"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
+import { cn } from "@/lib/utils"
 
 /**
  * One place that renders loading, error and empty states for a query.
@@ -62,8 +63,49 @@ export function SkeletonLines({ count = 3 }: { count?: number }) {
   return (
     <div className="space-y-3" aria-busy="true" aria-live="polite">
       {Array.from({ length: count }, (_, i) => (
-        <Skeleton key={i} className="h-20 w-full" />
+        <Skeleton key={i} className="h-20 w-full rounded-panel" />
       ))}
+    </div>
+  )
+}
+
+function StateFrame({
+  icon: Icon,
+  title,
+  description,
+  action,
+  className,
+  role,
+}: {
+  icon?: LucideIcon
+  title: string
+  description?: string
+  action?: ReactNode
+  className?: string
+  role?: "alert"
+}) {
+  return (
+    <div
+      role={role}
+      className={cn(
+        "flex flex-col items-center gap-4 rounded-panel border bg-card px-6 py-10 text-center",
+        className
+      )}
+    >
+      {Icon && (
+        <div className="flex size-10 items-center justify-center rounded-control bg-muted text-muted-foreground">
+          <Icon className="size-5" aria-hidden />
+        </div>
+      )}
+      <div className="space-y-1">
+        <p className="text-title">{title}</p>
+        {description && (
+          <p className="max-w-sm text-body text-muted-foreground">
+            {description}
+          </p>
+        )}
+      </div>
+      {action}
     </div>
   )
 }
@@ -71,27 +113,28 @@ export function SkeletonLines({ count = 3 }: { count?: number }) {
 export function QueryError({
   error,
   onRetry,
+  className,
 }: {
   error: unknown
   onRetry?: () => void
+  className?: string
 }) {
   return (
-    <div
+    <StateFrame
       role="alert"
-      className="flex flex-col items-center gap-3 rounded-lg border p-8 text-center"
-    >
-      <AlertTriangleIcon className="size-6 text-muted-foreground" />
-      <div className="space-y-1">
-        <p className="font-medium">Something went wrong</p>
-        <p className="text-sm text-muted-foreground">{describeError(error)}</p>
-      </div>
-      {onRetry && (
-        <Button variant="outline" size="sm" onClick={onRetry}>
-          <RefreshCwIcon className="size-4" />
-          Try again
-        </Button>
-      )}
-    </div>
+      icon={AlertTriangleIcon}
+      title="Something went wrong"
+      description={describeError(error)}
+      className={className}
+      action={
+        onRetry && (
+          <Button variant="outline" size="sm" onClick={onRetry}>
+            <RefreshCwIcon className="size-4" aria-hidden />
+            Try again
+          </Button>
+        )
+      }
+    />
   )
 }
 
@@ -99,7 +142,7 @@ function describeError(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.isForbidden) return "You do not have access to this."
     if (error.status === 404) return "This no longer exists."
-    if (error.status >= 500) return "The server is having trouble right now."
+    if (error.status >= 500) return "The server is having trouble. Try again in a moment."
     return typeof error.detail === "string" ? error.detail : error.message
   }
   return "Check your connection and try again."
@@ -109,20 +152,22 @@ export function EmptyState({
   title,
   description,
   action,
+  icon,
+  className,
 }: {
   title: string
   description?: string
   action?: ReactNode
+  icon?: LucideIcon
+  className?: string
 }) {
   return (
-    <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed p-8 text-center">
-      <div className="space-y-1">
-        <p className="font-medium">{title}</p>
-        {description && (
-          <p className="text-sm text-muted-foreground">{description}</p>
-        )}
-      </div>
-      {action}
-    </div>
+    <StateFrame
+      icon={icon}
+      title={title}
+      description={description}
+      action={action}
+      className={className}
+    />
   )
 }
