@@ -25,8 +25,8 @@ from backend.modules.search.records import Principal
 from backend.modules.search.schemas import SearchKind, SearchResponse, SearchResult
 
 TOOL_NAME = "search_nuspace"
-MAX_ROUNDS = 2
-MAX_SEARCHES = 4
+MAX_ROUNDS = 3
+MAX_TOOL_CALLS_PER_ROUND = 4
 SEARCH_LIMIT = 3
 AGENT_TIMEOUT_SECONDS = 18
 
@@ -40,6 +40,16 @@ class SearchCall(BaseModel, extra="forbid"):
     queries: list[SearchQuery] = Field(min_length=1, max_length=2)
 
 
+def _tool_schema(request: type[BaseModel]) -> dict:
+    schema = request.model_json_schema()
+    schema["properties"]["progress_title"] = {
+        "type": "string",
+        "maxLength": 100,
+        "description": "Short user-visible description of this action in the user's language.",
+    }
+    return schema
+
+
 OVERVIEW_TOOLS = types.Tool(
     function_declarations=[
         types.FunctionDeclaration(
@@ -47,7 +57,7 @@ OVERVIEW_TOOLS = types.Tool(
             description=(
                 "Search Nuspace as the current viewer. Use two focused queries for comparisons."
             ),
-            parameters_json_schema=SearchCall.model_json_schema(),
+            parameters_json_schema=_tool_schema(SearchCall),
         ),
         types.FunctionDeclaration(
             name=EVENTS_TOOL_NAME,
@@ -56,7 +66,7 @@ OVERVIEW_TOOLS = types.Tool(
                 "event IDs alone, or list events by filters such as date range and type. "
                 "Use explicit timezone offsets in date filters. Results follow viewer access."
             ),
-            parameters_json_schema=EventsQuery.model_json_schema(),
+            parameters_json_schema=_tool_schema(EventsQuery),
         ),
         types.FunctionDeclaration(
             name=PAGES_TOOL_NAME,
@@ -65,7 +75,7 @@ OVERVIEW_TOOLS = types.Tool(
                 "keyword and has_content. Use the slug in a search result's /p/<slug> path. "
                 "List filters return summaries; pass exact slugs to read page text."
             ),
-            parameters_json_schema=PagesQuery.model_json_schema(),
+            parameters_json_schema=_tool_schema(PagesQuery),
         ),
         types.FunctionDeclaration(
             name=GRADE_REPORTS_TOOL_NAME,
@@ -76,7 +86,7 @@ OVERVIEW_TOOLS = types.Tool(
                 "For each course's latest available grade reports, use latest_per_course. "
                 "This tool cannot establish when a course was last offered."
             ),
-            parameters_json_schema=GradeReportsQuery.model_json_schema(),
+            parameters_json_schema=_tool_schema(GradeReportsQuery),
         ),
     ]
 )
@@ -96,6 +106,7 @@ class OverviewModel(Protocol):
 
 ViewerSearch = Callable[[Principal, SearchQuery], Awaitable[SearchResponse]]
 GradeLookup = Callable[[GradeReportsQuery], Awaitable[GradeReportsResult]]
+ProgressCallback = Callable[[str], None]
 
 
 @dataclass(frozen=True)
@@ -135,7 +146,13 @@ class OverviewSearchAgent:
         self.content = content
 
     async def run(
-        self, viewer: Principal, *, query: str, prompt: str, sources: list[SearchResult]
+        self,
+        viewer: Principal,
+        *,
+        query: str,
+        prompt: str,
+        sources: list[SearchResult],
+        on_progress: ProgressCallback | None = None,
     ) -> OverviewRun:
         history = [types.Content(role="user", parts=[types.Part.from_text(text=prompt)])]
         evidence = list(sources)
@@ -155,11 +172,10 @@ class OverviewSearchAgent:
         seen = {(query.casefold(), None)}
         seen_grades: set[str] = set()
         seen_content: set[tuple[str, str]] = set()
-        remaining = MAX_SEARCHES
         input_tokens = output_tokens = 0
         async with asyncio.timeout(AGENT_TIMEOUT_SECONDS):
             for round_index in range(MAX_ROUNDS + 1):
-                allow_search = bool(remaining) and round_index < MAX_ROUNDS
+                allow_search = round_index < MAX_ROUNDS
                 reply = await self.model.turn(history, allow_search=allow_search)
                 input_tokens += reply.input_tokens
                 output_tokens += reply.output_tokens
@@ -179,22 +195,33 @@ class OverviewSearchAgent:
                     break
                 history.append(reply.content)
                 tool_results = []
-                for call in calls:
-                    if (
-                        call.name in (EVENTS_TOOL_NAME, PAGES_TOOL_NAME)
-                        and self.content
-                        and remaining
-                    ):
+                for call_index, call in enumerate(calls):
+                    if call_index >= MAX_TOOL_CALLS_PER_ROUND:
+                        tool_results.append(
+                            types.Part(
+                                function_response=types.FunctionResponse(
+                                    name=call.name,
+                                    id=call.id,
+                                    response={"error": "Tool call limit reached for this round."},
+                                )
+                            )
+                        )
+                        continue
+                    args = dict(call.args or {})
+                    raw_title = args.pop("progress_title", None)
+                    title = " ".join(raw_title.split())[:100] if isinstance(raw_title, str) else ""
+                    if call.name in (EVENTS_TOOL_NAME, PAGES_TOOL_NAME) and self.content:
                         data: dict = {"error": "Use new filters or IDs and the declared schema."}
                         try:
                             request_type = (
                                 EventsQuery if call.name == EVENTS_TOOL_NAME else PagesQuery
                             )
-                            content_request = request_type.model_validate(call.args or {})
+                            content_request = request_type.model_validate(args)
                             key = (call.name, content_request.model_dump_json())
                             if key not in seen_content:
                                 seen_content.add(key)
-                                remaining -= 1
+                                if on_progress and title:
+                                    on_progress(title)
                                 if isinstance(content_request, EventsQuery):
                                     details = await self.content.get_events(viewer, content_request)
                                 else:
@@ -222,16 +249,17 @@ class OverviewSearchAgent:
                             )
                         )
                         continue
-                    if call.name == GRADE_REPORTS_TOOL_NAME and self.grades and remaining:
+                    if call.name == GRADE_REPORTS_TOOL_NAME and self.grades:
                         data: dict = {"error": "Use new course codes and the declared schema."}
                         try:
-                            request = GradeReportsQuery.model_validate(call.args or {})
+                            request = GradeReportsQuery.model_validate(args)
                             key = request.model_copy(
                                 update={"codes": sorted(code.upper() for code in request.codes)}
                             ).model_dump_json()
                             if key not in seen_grades:
                                 seen_grades.add(key)
-                                remaining -= 1
+                                if on_progress and title:
+                                    on_progress(title)
                                 grades = await self.grades(request)
                                 data = {
                                     "courses": [
@@ -256,19 +284,18 @@ class OverviewSearchAgent:
                         continue
                     try:
                         payload = (
-                            SearchCall.model_validate(call.args or {})
-                            if call.name == TOOL_NAME
-                            else None
+                            SearchCall.model_validate(args) if call.name == TOOL_NAME else None
                         )
                     except ValidationError:
                         payload = None
                     queries = []
                     for item in payload.queries if payload else []:
                         key = (item.query.casefold(), item.kind)
-                        if remaining and key not in seen:
+                        if key not in seen:
                             seen.add(key)
                             queries.append(item)
-                            remaining -= 1
+                    if queries and on_progress and title:
+                        on_progress(title)
                     rows = await asyncio.gather(
                         *(self.search(viewer, item) for item in queries), return_exceptions=True
                     )

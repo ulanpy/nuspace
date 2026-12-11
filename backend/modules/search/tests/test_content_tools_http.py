@@ -29,6 +29,7 @@ def _tool_calls(*calls) -> ModelReply:
     )
 
 
+@pytest.mark.parametrize("stream", [False, True])
 @pytest.mark.asyncio
 async def test_content_tools_filter_lists_read_details_and_enforce_viewer_access(
     app,
@@ -37,6 +38,7 @@ async def test_content_tools_filter_lists_read_details_and_enforce_viewer_access
     owner,
     monkeypatch,
     search_settled,
+    stream,
 ) -> None:
     monkeypatch.setattr(app.state, "embeddings", None)
 
@@ -85,7 +87,13 @@ async def test_content_tools_filter_lists_read_details_and_enforce_viewer_access
             if len(history) == 1:
                 assert "Asia/Almaty" in history[0].parts[0].text
                 return _tool_calls(
-                    (EVENTS_TOOL_NAME, {"ids": [events[0].id, events[1].id]}),
+                    (
+                        EVENTS_TOOL_NAME,
+                        {
+                            "ids": [events[0].id, events[1].id],
+                            "progress_title": "Checking the fair location",
+                        },
+                    ),
                     (PAGES_TOOL_NAME, {"slugs": ["robotics-club", "robotics-draft"]}),
                 )
             event_results, page_results = [
@@ -108,7 +116,6 @@ async def test_content_tools_filter_lists_read_details_and_enforce_viewer_access
                     ),
                     (PAGES_TOOL_NAME, {"keyword": "Robotics"}),
                 )
-            assert not allow_search
             event_results, page_results = [
                 part.function_response.response for part in history[4].parts
             ]
@@ -120,10 +127,27 @@ async def test_content_tools_filter_lists_read_details_and_enforce_viewer_access
             )
 
     monkeypatch.setitem(app.dependency_overrides, get_overview_model, Model)
-    response = await member.client.get("/api/search/overview", params={"q": "Find campus details"})
+    response = await member.client.get(
+        "/api/search/overview",
+        params={"q": "Find campus details"},
+        headers={"Accept": "text/event-stream"} if stream else {},
+    )
     assert response.status_code == 200, response.text
-    assert response.json()["answer"] == "The fair is in the Atrium."
-    assert [source["id"] for source in response.json()["sources"]] == [
+    if stream:
+        assert response.headers["content-type"].startswith("text/event-stream")
+        assert response.headers["x-accel-buffering"] == "no"
+        connected, progress, final = response.text.strip().split("\n\n")
+        assert connected == ": connected"
+        assert progress.startswith("event: progress\n")
+        assert json.loads(progress.partition("data: ")[2]) == {
+            "title": "Checking the fair location"
+        }
+        assert final.startswith("event: result\n")
+        result = json.loads(final.partition("data: ")[2])
+    else:
+        result = response.json()
+    assert result["answer"] == "The fair is in the Atrium."
+    assert [source["id"] for source in result["sources"]] == [
         f"event:{events[0].id}",
         f"page:{pages[0].id}",
     ]

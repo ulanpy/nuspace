@@ -1,6 +1,10 @@
+import asyncio
+import json
+from contextlib import suppress
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi.responses import StreamingResponse
 
 from backend.modules.auth.dependencies import get_creds_or_401, get_creds_or_guest, is_guest
 from backend.modules.search.dependencies import (
@@ -12,6 +16,7 @@ from backend.modules.search.overview import OverviewResponse, OverviewService
 from backend.modules.search.overview_seed import OverviewSeedStore
 from backend.modules.search.retrieval import SearchUnavailable
 from backend.modules.search.schemas import SearchKind, SearchResponse
+from backend.modules.search.search_agent import ProgressCallback
 from backend.modules.search.service import SearchService
 
 router = APIRouter(prefix="/search", tags=["Search"])
@@ -46,27 +51,63 @@ async def search_results(
 
 @router.get("/overview", response_model=OverviewResponse)
 async def search_overview(
+    request: Request,
     viewer: Annotated[tuple[dict, dict], Depends(get_creds_or_401)],
     service: Annotated[OverviewService, Depends(get_overview_service)],
     seeds: Annotated[OverviewSeedStore, Depends(get_overview_seed_store)],
     q: Annotated[str, Query(max_length=256, description="What to search for.")],
     kind: SearchKind | None = None,
     seed: Annotated[str | None, Query(pattern="^[0-9a-f]{32}$")] = None,
-) -> OverviewResponse:
+) -> OverviewResponse | StreamingResponse:
     """A short cited answer over the top Sources this viewer may open (signed in only).
 
     The server can reuse the first page of results as evidence. The model may
     answer immediately or search again. `answer` is null on insufficient
     evidence, abstention, or failure.
     """
-    try:
-        initial = (
-            await seeds.read(seed, viewer_sub=viewer[0]["sub"], query=q.strip(), kind=kind)
-            if seed
-            else None
-        )
-        if initial is not None:
-            initial = await service.search.recheck_overview_sources(viewer, initial)
-        return await service.overview(viewer, query=q, kind=kind, initial=initial)
-    except SearchUnavailable:
-        return OverviewResponse(answer=None)
+
+    async def answer(on_progress: ProgressCallback | None = None) -> OverviewResponse:
+        try:
+            initial = (
+                await seeds.read(seed, viewer_sub=viewer[0]["sub"], query=q.strip(), kind=kind)
+                if seed
+                else None
+            )
+            if initial is not None:
+                initial = await service.search.recheck_overview_sources(viewer, initial)
+            return await service.overview(
+                viewer, query=q, kind=kind, initial=initial, on_progress=on_progress
+            )
+        except SearchUnavailable:
+            return OverviewResponse(answer=None)
+
+    if "text/event-stream" not in request.headers.get("accept", ""):
+        return await answer()
+
+    async def stream():
+        titles: asyncio.Queue[str | None] = asyncio.Queue()
+
+        async def generate() -> OverviewResponse:
+            try:
+                return await answer(titles.put_nowait)
+            finally:
+                titles.put_nowait(None)
+
+        task = asyncio.create_task(generate())
+        try:
+            yield ": connected\n\n"
+            while (title := await titles.get()) is not None:
+                yield f"event: progress\ndata: {json.dumps({'title': title})}\n\n"
+            result = await task
+            yield f"event: result\ndata: {result.model_dump_json()}\n\n"
+        finally:
+            if not task.done():
+                task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await task
+
+    return StreamingResponse(
+        stream(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+    )

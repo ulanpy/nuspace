@@ -71,9 +71,12 @@ function Frame({
   )
 }
 
-function Pending() {
+function Pending({ title }: { title?: string }) {
   return (
-    <Frame busy>
+    <Frame busy={!title}>
+      <output className="block px-4 pt-3 text-sm text-muted-foreground empty:hidden">
+        {title}
+      </output>
       <div className="space-y-2.5 px-4 py-3" aria-hidden>
         <Skeleton className="h-3.5 w-full bg-foreground/12 motion-reduce:animate-none" />
         <Skeleton className="h-3.5 w-11/12 bg-foreground/12 motion-reduce:animate-none" />
@@ -208,13 +211,22 @@ export function Overview({
   const overview = useQuery(overviewQueryOptions({ q, viewerSub, seed }))
 
   if (viewerSub === undefined || overview.isError) return fallback
-  if (overview.isPending) return <Pending />
-  if (!overview.data?.answer) return fallback
+  const update = overview.data
+  if (
+    overview.isPending ||
+    (overview.isFetching && update && "title" in update)
+  ) {
+    return (
+      <Pending title={update && "title" in update ? update.title : undefined} />
+    )
+  }
+  const result = update && "result" in update ? update.result : null
+  if (!result?.answer) return fallback
   return (
     <Answered
-      key={overview.data.answer}
-      answer={overview.data.answer}
-      sources={overview.data.sources}
+      key={result.answer}
+      answer={result.answer}
+      sources={result.sources}
       results={results}
     />
   )

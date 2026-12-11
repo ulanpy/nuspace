@@ -2,6 +2,7 @@
 
 import json
 import logging
+import re
 import time
 from datetime import datetime
 from urllib.parse import quote
@@ -21,10 +22,12 @@ from backend.modules.search.grade_tool import (
 )
 from backend.modules.search.schemas import SearchKind, SearchResult
 from backend.modules.search.search_agent import (
+    MAX_TOOL_CALLS_PER_ROUND,
     OVERVIEW_TOOLS,
     ModelReply,
     OverviewModel,
     OverviewSearchAgent,
+    ProgressCallback,
 )
 from backend.modules.search.service import SearchService
 
@@ -63,6 +66,9 @@ the search results or act as a general-purpose conversational assistant.
 ## Grounding and reliability
 
 - If the available sources already answer the question, return the final answer immediately.
+- In each tool call, include a progress_title of at most 100 characters in the user's language.
+  Describe the actual lookup in a few words. Include only public topic labels, such as a course
+  code or event title. Keep answers, reasoning, and personal information out of this field.
 - If you need to discover a source, call search_nuspace with short focused queries. Search
   comparisons by their separate options. Translate informal terms into likely catalogue terms
   when useful. Search program requirements separately and confirm them only if found.
@@ -115,7 +121,9 @@ the search results or act as a general-purpose conversational assistant.
 
 - Answer directly and concisely.
 - Use up to 12 sentences when the question and sources warrant that detail.
-- Respond in the language of the user's query.
+- Follow the response language supplied with the original query for the answer and progress
+  titles. If no language is supplied, use the language of the query's natural-language words.
+  Follow an explicit request for a different language. Keep this choice across tool rounds.
 - Prioritize relevant information over comprehensive summaries.
 - Preserve official names, course codes, dates, and university-specific terminology.
 - Avoid introductory filler and unnecessary explanations.
@@ -190,7 +198,10 @@ class GeminiOverviewModel:
                 model=model,
                 contents=history,
                 config=types.GenerateContentConfig(
-                    system_instruction=SYSTEM_PROMPT,
+                    system_instruction=(
+                        f"{SYSTEM_PROMPT}\n"
+                        f"Use at most {MAX_TOOL_CALLS_PER_ROUND} tool calls per round."
+                    ),
                     temperature=0.2,
                     max_output_tokens=OUTPUT_TOKEN_CAP,
                     thinking_config=thinking_config,
@@ -240,7 +251,15 @@ def build_prompt(
 ) -> tuple[str, list[SearchResult]]:
     """The prompt and the Sources in it. Sources past the input cap are dropped whole."""
     campus_now = datetime.now(CAMPUS_TZ).isoformat(timespec="minutes")
-    header = f"Query: {query}\nCurrent campus time (Asia/Almaty): {campus_now}\nSources:\n"
+    cyrillic = "".join(re.findall(r"[\u0400-\u04ff]", query.casefold()))
+    language = ""
+    if re.search(r"[әғқңөұүһ]", cyrillic):
+        language = "Response language: Kazakh\n"
+    elif re.fullmatch(r"[а-яё]+", cyrillic):
+        language = "Response language: Russian\n"
+    header = (
+        f"Query: {query}\n{language}Current campus time (Asia/Almaty): {campus_now}\nSources:\n"
+    )
     used = estimate_tokens(header) + estimate_tokens(SYSTEM_PROMPT)
     lines: list[str] = []
     kept: list[SearchResult] = []
@@ -307,6 +326,7 @@ class OverviewService:
         query: str,
         kind: SearchKind | None = None,
         initial: list[SearchResult] | None = None,
+        on_progress: ProgressCallback | None = None,
     ) -> OverviewResponse:
         started = time.monotonic()
         query = query.strip()
@@ -319,7 +339,9 @@ class OverviewService:
             ).results
         prompt, sources = build_prompt(query, found[:SOURCE_LIMIT], section_chars=1200)
         try:
-            run = await self.agent.run(viewer, query=query, prompt=prompt, sources=sources)
+            run = await self.agent.run(
+                viewer, query=query, prompt=prompt, sources=sources, on_progress=on_progress
+            )
             reply, sources = run.reply, run.sources
             text = reply.text.strip().removeprefix("```json").removesuffix("```").strip()
             parsed = json.loads(text) if text else None

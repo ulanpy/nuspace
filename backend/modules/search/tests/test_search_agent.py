@@ -102,7 +102,6 @@ async def test_comparison_looks_up_both_sides_and_cites_only_found_sources() -> 
                 return ModelReply(
                     content=_call(" linear algebra ", "Computer Engineering curriculum")
                 )
-            assert not allow_search
             assert (
                 history[4].parts[0].function_response.response["results"][0]["sources"][0]["title"]
                 == curriculum.title
@@ -151,3 +150,43 @@ async def test_invalid_tool_names_and_arguments_do_not_start_search() -> None:
         VIEWER, query=QUESTION, prompt=QUESTION, sources=[]
     )
     assert run.sources == []
+
+
+@pytest.mark.asyncio
+async def test_tool_call_limit_resets_for_each_of_three_rounds() -> None:
+    issued = []
+    turns = []
+
+    class Model:
+        async def turn(self, history, *, allow_search):
+            round_index = len(turns)
+            turns.append(allow_search)
+            if round_index:
+                responses = history[-1].parts
+                assert len(responses) == 5
+                assert responses[-1].function_response.response == {
+                    "error": "Tool call limit reached for this round."
+                }
+            if not allow_search:
+                return ModelReply('{"answer":null,"sources":[]}')
+            parts = []
+            for i in range(5):
+                part = _call(f"{round_index}:{i} first", f"{round_index}:{i} second").parts[0]
+                part.function_call.id = f"{round_index}:{i}"
+                parts.append(part)
+            return ModelReply(content=types.Content(role="model", parts=parts))
+
+    async def lookup(viewer, item):
+        issued.append(item.query)
+
+    await OverviewSearchAgent(lookup, Model()).run(
+        VIEWER, query=QUESTION, prompt=QUESTION, sources=[]
+    )
+
+    assert turns == [True, True, True, False]
+    assert issued == [
+        f"{round_index}:{call_index} {query}"
+        for round_index in range(3)
+        for call_index in range(4)
+        for query in ("first", "second")
+    ]
