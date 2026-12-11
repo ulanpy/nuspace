@@ -53,8 +53,7 @@ TEST_ENV = {
     "SESSION_MIDDLEWARE_KEY": "test-session-middleware-key",
     "APP_JWT_SECRET_256": "test-app-jwt-secret-of-at-least-32-bytes",
     # Telemetry off
-    "TRACING_ENABLED": "false",
-    "OTEL_EXPORTER_OTLP_ENDPOINT": "",
+    "OBSERVABILITY_ENABLED": "false",
 }
 
 os.environ.update(TEST_ENV)
