@@ -74,8 +74,8 @@ export function AssignmentEditor({
               {editing === "new" ? "Add assignment" : "Edit assignment"}
             </DialogTitle>
             <DialogDescription>
-              {registered.course.course_code} · scores can stay blank until work
-              is graded.
+              {registered.course.course_code} · leave a score blank until the work is
+              graded; a blank is not a zero.
             </DialogDescription>
           </DialogHeader>
           {editing !== null && (

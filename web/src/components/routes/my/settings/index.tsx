@@ -1,11 +1,13 @@
 import { useState } from "react"
 import { Link, useNavigate } from "@tanstack/react-router"
 import { useQuery } from "@tanstack/react-query"
-import { ArrowLeftIcon, CheckIcon } from "lucide-react"
+import { ArrowLeftIcon, Loader2Icon } from "lucide-react"
 import { toast } from "sonner"
 
 import { apiErrorMessage } from "@/api/errors"
 import { EventNotificationsItem } from "@/components/routes/my/settings/event-notifications"
+import { FormActions } from "@/components/shared/form/form-actions"
+import { FormField } from "@/components/shared/form/form-field"
 import { Page } from "@/components/shared/page"
 import { PageAction } from "@/components/shared/page/action"
 import { VisibilityPicker } from "@/components/shared/pages/visibility-picker"
@@ -56,6 +58,9 @@ function ProfileSettingsBody({ settings }: { settings: ProfileSettings }) {
   const [visibility, setVisibility] = useState<PageVisibilityValue>(
     settings.visibility
   )
+  const [savedVisibility, setSavedVisibility] = useState<PageVisibilityValue>(
+    settings.visibility
+  )
 
   const cleanHandle = handle.trim().toLowerCase()
   const parsedHandle = handleSchema().safeParse(cleanHandle)
@@ -65,43 +70,32 @@ function ProfileSettingsBody({ settings }: { settings: ProfileSettings }) {
       ? "Handle cannot be empty."
       : (parsedHandle.error.issues[0]?.message ?? "That handle can't be used.")
 
-  const saveHandle = async () => {
-    if (!parsedHandle.success) return
+  const handleChanged = cleanHandle !== savedHandle
+  const isDirty = handleChanged || visibility !== savedVisibility
+
+  const save = async () => {
+    if (!parsedHandle.success || !isDirty) return
     setHandleServerError(null)
     try {
-      const next = await updateProfile.mutateAsync({ handle: parsedHandle.data })
+      const next = await updateProfile.mutateAsync({
+        ...(handleChanged ? { handle: parsedHandle.data } : {}),
+        ...(visibility !== savedVisibility ? { visibility } : {}),
+      })
       setSavedHandle(next.handle)
       setHandle(next.handle)
-      toast.success("Handle saved.")
-      void navigate({
-        to: "/my/u/$handle",
-        params: { handle: next.handle },
-      })
-    } catch (error) {
-      setHandleServerError(
-        apiErrorMessage(error, "Could not update handle. Try again.")
-      )
-    }
-  }
-
-  const saveVisibility = (next: PageVisibilityValue) => {
-    if (next === visibility) return
-    const previous = visibility
-    setVisibility(next)
-    updateProfile.mutate(
-      { visibility: next },
-      {
-        onSuccess: () => {
-          toast.success("Visibility updated.")
-        },
-        onError: (error) => {
-          setVisibility(previous)
-          toast.error(
-            apiErrorMessage(error, "Could not update visibility. Try again.")
-          )
-        },
+      setSavedVisibility(visibility)
+      toast.success("Changes saved.")
+      if (handleChanged) {
+        void navigate({
+          to: "/my/u/$handle",
+          params: { handle: next.handle },
+        })
       }
-    )
+    } catch (error) {
+      const message = apiErrorMessage(error, "Could not save changes. Try again.")
+      if (handleChanged) setHandleServerError(message)
+      else toast.error(message)
+    }
   }
 
   return (
@@ -117,13 +111,13 @@ function ProfileSettingsBody({ settings }: { settings: ProfileSettings }) {
           </BreadcrumbItem>
           <BreadcrumbSeparator />
           <BreadcrumbItem>
-            <BreadcrumbPage>Profile Settings</BreadcrumbPage>
+            <BreadcrumbPage>Profile settings</BreadcrumbPage>
           </BreadcrumbItem>
         </BreadcrumbList>
       </Breadcrumb>
 
       <Page
-        title="Profile Settings"
+        title="Profile settings"
         description={`${me.name} · ${me.email}`}
         actions={
           <PageAction
@@ -132,77 +126,71 @@ function ProfileSettingsBody({ settings }: { settings: ProfileSettings }) {
             to="/my/u/$handle"
             params={{ handle: savedHandle }}
           >
-            Back to Profile
+            Back to profile
           </PageAction>
         }
       >
         <SettingsSection title="Profile">
-          <ItemGroup>
-            <Item variant="muted">
-              <ItemContent>
-                <ItemTitle>Handle</ItemTitle>
-                <ItemDescription className="line-clamp-none">
-                  Your Profile address at{" "}
-                  {profileAddress(cleanHandle || "...", window.location.hostname)}
-                </ItemDescription>
+          <form
+            className="space-y-5 rounded-panel border bg-card p-4"
+            onSubmit={(event) => {
+              event.preventDefault()
+              void save()
+            }}
+          >
+            <FormField
+              label="Handle"
+              htmlFor="profile-handle"
+              helper={`Your Profile address: ${profileAddress(cleanHandle || "...", window.location.hostname)}`}
+              error={handleError}
+            >
+              <Input
+                id="profile-handle"
+                value={handle}
+                aria-invalid={Boolean(handleError)}
+                autoComplete="off"
+                spellCheck={false}
+                className="max-w-60"
+                onChange={(event) => {
+                  setHandle(event.target.value.toLowerCase())
+                  setHandleServerError(null)
+                }}
+              />
+            </FormField>
 
-                <Input
-                  value={handle}
-                  aria-label="Profile handle"
-                  aria-invalid={Boolean(handleError)}
-                  autoComplete="off"
-                  spellCheck={false}
-                  className="mt-2 max-w-60 bg-background"
-                  onChange={(event) => {
-                    setHandle(event.target.value.toLowerCase())
-                    setHandleServerError(null)
-                  }}
-                />
+            <FormField
+              label="Visibility"
+              htmlFor="profile-visibility"
+              helper={
+                visibility === "private"
+                  ? `Hidden from People and returns 404 at /u/${savedHandle}.`
+                  : PROFILE_VISIBILITY_COPY[visibility]
+              }
+            >
+              <VisibilityPicker
+                value={visibility}
+                onValueChange={setVisibility}
+                disabled={updateProfile.isPending}
+                idPrefix="profile-visibility"
+              />
+            </FormField>
 
-                {handleError ? (
-                  <p className="mt-1.5 text-xs text-destructive">
-                    {handleError}
-                  </p>
+            <FormActions>
+              <Button
+                type="submit"
+                disabled={
+                  !isDirty ||
+                  Boolean(handleError) ||
+                  updateProfile.isPending
+                }
+              >
+                {updateProfile.isPending ? (
+                  <Loader2Icon className="animate-spin" aria-hidden />
                 ) : null}
-              </ItemContent>
-              <ItemActions className="ml-auto">
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={
-                    Boolean(handleError) ||
-                    cleanHandle === savedHandle ||
-                    updateProfile.isPending
-                  }
-                  onClick={() => {
-                    void saveHandle()
-                  }}
-                >
-                  <CheckIcon aria-hidden />
-                  Save
-                </Button>
-              </ItemActions>
-            </Item>
-
-            <Item variant="muted">
-              <ItemContent>
-                <ItemTitle id="profile-visibility-label">Visibility</ItemTitle>
-                <ItemDescription className="line-clamp-none">
-                  {visibility === "private"
-                    ? `Hidden from People and returns 404 at /u/${savedHandle}.`
-                    : PROFILE_VISIBILITY_COPY[visibility]}
-                </ItemDescription>
-              </ItemContent>
-              <ItemActions className="ml-auto">
-                <VisibilityPicker
-                  value={visibility}
-                  onValueChange={saveVisibility}
-                  disabled={updateProfile.isPending}
-                  idPrefix="profile-visibility-label"
-                />
-              </ItemActions>
-            </Item>
-          </ItemGroup>
+                Save changes
+              </Button>
+            </FormActions>
+          </form>
         </SettingsSection>
 
         <SettingsSection title="Notifications">
@@ -232,10 +220,10 @@ export function ProfileSettingsScreen() {
 
   if (settingsQuery.isPending) {
     return (
-      <Page title="Profile Settings">
+      <Page title="Profile settings">
         <div className="space-y-4">
-          <Skeleton className="h-28 w-full rounded-xl" />
-          <Skeleton className="h-24 w-full rounded-xl" />
+          <Skeleton className="h-28 w-full rounded-panel" />
+          <Skeleton className="h-24 w-full rounded-panel" />
         </div>
       </Page>
     )
@@ -243,8 +231,8 @@ export function ProfileSettingsScreen() {
 
   if (settingsQuery.isError || !settingsQuery.data) {
     return (
-      <Page title="Profile Settings">
-        <p className="text-sm text-destructive">
+      <Page title="Profile settings">
+        <p className="text-body text-destructive">
           Could not load your profile settings. Try refreshing the page.
         </p>
       </Page>

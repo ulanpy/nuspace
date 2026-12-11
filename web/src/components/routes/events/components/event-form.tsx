@@ -1,13 +1,15 @@
 import { useRef, useState } from "react"
 import { Controller, useForm, useWatch } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
+import { Loader2Icon } from "lucide-react"
 import { z } from "zod"
 
 import { toCampusInputValue, toCampusNaiveDateTime } from "@/lib/utils"
 import { MarkdownToolbar } from "@/components/shared/markdown/toolbar"
+import { FormActions } from "@/components/shared/form/form-actions"
+import { FormField } from "@/components/shared/form/form-field"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import {
   Select,
   SelectContent,
@@ -209,34 +211,36 @@ export function EventForm({
       className="space-y-5"
     >
       <div className="grid gap-4 sm:grid-cols-2">
-        <div className="space-y-1">
-          <div className="flex items-baseline justify-between gap-2">
-            <Label htmlFor="event-name">Name</Label>
-            <CharacterCount value={name} max={MAX_NAME} />
-          </div>
+        <FormField
+          label="Name"
+          htmlFor="event-name"
+          aside={count(name, MAX_NAME)}
+          error={errors.name?.message}
+        >
           <Input
             id="event-name"
             maxLength={MAX_NAME}
+            aria-invalid={Boolean(errors.name)}
             disabled={isPending || !editable("name")}
             {...form.register("name")}
           />
-          <FieldError message={errors.name?.message} />
-        </div>
+        </FormField>
 
-        <div className="space-y-1">
-          <div className="flex items-baseline justify-between gap-2">
-            <Label htmlFor="event-place">Place</Label>
-            <CharacterCount value={place} max={MAX_PLACE} />
-          </div>
+        <FormField
+          label="Place"
+          htmlFor="event-place"
+          aside={count(place, MAX_PLACE)}
+          error={errors.place?.message}
+        >
           <Input
             id="event-place"
             placeholder="Block 7, room 7.202"
             maxLength={MAX_PLACE}
+            aria-invalid={Boolean(errors.place)}
             disabled={isPending || !editable("place")}
             {...form.register("place")}
           />
-          <FieldError message={errors.place?.message} />
-        </div>
+        </FormField>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
@@ -244,7 +248,7 @@ export function EventForm({
           className="space-y-2"
           disabled={isPending || !editable("start_datetime")}
         >
-          <legend className="text-sm font-medium">
+          <legend className="text-body font-medium">
             {isRecruitment ? "Opens" : "Starts"}
           </legend>
           <div className="grid gap-2 sm:grid-cols-2">
@@ -274,7 +278,7 @@ export function EventForm({
           className="space-y-2"
           disabled={isPending || !editable("end_datetime")}
         >
-          <legend className="text-sm font-medium">
+          <legend className="text-body font-medium">
             {isRecruitment ? "Deadline" : "Ends"}
           </legend>
           <div className="grid gap-2 sm:grid-cols-2">
@@ -301,15 +305,15 @@ export function EventForm({
         </fieldset>
       </div>
 
-      <p className="text-xs text-muted-foreground">
+      <p className="text-meta text-muted-foreground">
         Times are campus time (Almaty), whatever timezone your device is in.
       </p>
 
-      <div className="space-y-2">
-        <div className="flex items-baseline justify-between gap-2">
-          <Label htmlFor="event-description">Description</Label>
-        </div>
-
+      <FormField
+        label="Description"
+        htmlFor="event-description"
+        error={errors.description?.message}
+      >
         <MarkdownToolbar
           textareaRef={descriptionRef}
           value={description}
@@ -323,6 +327,7 @@ export function EventForm({
           id="event-description"
           placeholder="What is happening, who it is for, and anything people should bring."
           className="min-h-30"
+          aria-invalid={Boolean(errors.description)}
           disabled={isPending || !editable("description")}
           {...descriptionField}
           ref={(element) => {
@@ -330,12 +335,10 @@ export function EventForm({
             descriptionRef.current = element
           }}
         />
-        <FieldError message={errors.description?.message} />
-      </div>
+      </FormField>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <div className="space-y-1">
-          <Label htmlFor="event-type">Type</Label>
+        <FormField label="Type" htmlFor="event-type">
           <Controller
             control={form.control}
             name="type"
@@ -360,10 +363,17 @@ export function EventForm({
               </Select>
             )}
           />
-        </div>
+        </FormField>
 
-        <div className="space-y-1">
-          <Label htmlFor="event-policy">How people join</Label>
+        <FormField
+          label="How people join"
+          htmlFor="event-policy"
+          helper={
+            policy === "open"
+              ? "Anyone can join from the event page."
+              : "Students will be sent to your external registration form."
+          }
+        >
           <Controller
             control={form.control}
             name="policy"
@@ -391,36 +401,35 @@ export function EventForm({
               </Select>
             )}
           />
-          <p className="text-xs text-muted-foreground">
-            {policy === "open"
-              ? "Anyone can join from the event page."
-              : "Students will be sent to your external registration form."}
-          </p>
-        </div>
+        </FormField>
       </div>
 
       {policy === "registration" && (
-        <div className="space-y-1">
-          <Label htmlFor="event-registration-link">Registration link</Label>
+        <FormField
+          label="Registration link"
+          htmlFor="event-registration-link"
+          helper="Paste the form URL students should complete to sign up."
+          error={errors.registrationLink?.message}
+        >
           <Input
             id="event-registration-link"
             inputMode="url"
             placeholder="https://forms.gle/…"
+            aria-invalid={Boolean(errors.registrationLink)}
             disabled={isPending || !editable("registration_link")}
             {...form.register("registrationLink")}
           />
-          <p className="text-xs text-muted-foreground">
-            Paste the form URL students should complete to sign up.
-          </p>
-          <FieldError message={errors.registrationLink?.message} />
-        </div>
+        </FormField>
       )}
 
       {/* Tag exists on every event but is admin-only, and there is nothing
           sensible for a creator to set it to at creation time. */}
       {event && canEditField(event, "tag") && (
-        <div className="space-y-1">
-          <Label htmlFor="event-tag">Tag</Label>
+        <FormField
+          label="Tag"
+          htmlFor="event-tag"
+          helper="Admin only. “Featured” promotes the event on the landing page."
+        >
           <Controller
             control={form.control}
             name="tag"
@@ -445,10 +454,7 @@ export function EventForm({
               </Select>
             )}
           />
-          <p className="text-xs text-muted-foreground">
-            Admin only. “Featured” promotes the event on the landing page.
-          </p>
-        </div>
+        </FormField>
       )}
 
       <MediaPicker
@@ -471,37 +477,34 @@ export function EventForm({
       />
 
       {submitError && (
-        <p className="text-sm text-destructive" role="alert">
+        <p className="text-body text-destructive" role="alert">
           {submitError}
         </p>
       )}
 
-      <div className="flex flex-wrap justify-end gap-2">
+      <FormActions>
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
           onClick={onCancel}
           disabled={isPending}
         >
           Cancel
         </Button>
         <Button type="submit" disabled={isPending}>
-          {event ? "Save" : "Create event"}
+          {isPending ? <Loader2Icon className="animate-spin" aria-hidden /> : null}
+          {event ? "Save event" : "Create event"}
         </Button>
-      </div>
+      </FormActions>
     </form>
   )
 }
 
-function CharacterCount({ value, max }: { value: string; max: number }) {
-  return (
-    <span className="text-xs text-muted-foreground">
-      {String(value.length)} / {String(max)}
-    </span>
-  )
+function count(value: string, max: number) {
+  return `${String(value.length)} / ${String(max)}`
 }
 
 function FieldError({ message }: { message?: string }) {
   if (!message) return null
-  return <p className="text-xs text-destructive">{message}</p>
+  return <p role="alert" className="text-meta text-destructive">{message}</p>
 }
