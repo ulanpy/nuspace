@@ -49,12 +49,12 @@ Status keys: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped
 - [x] Discovery interview (keep nothing; phone + laptop evenly; not trendy dark-neon; bar = Apple apps, GitHub, Linear, Google)
 - [x] Visual direction: **One colour per site** (round 2, calmer Campus signage). Sketch `.impeccable/mocks/decision/calm-accent.html`; contract in `.impeccable/surfaces/web-src-index-css.md`. User steer: remove redundant text/lines, use fitting icons.
 - [x] Palette, both themes: neutral grey/white/graphite + `--site` (Search blue, Courses green, Events orange, My violet) via `data-site` on <html> (`main.tsx`). Primary, ring, caret, selection follow the site. New `selected` / `selected-foreground` tokens for chosen states.
-- [~] Type scale as named utilities: `text-display/headline/title/body/meta/caption` defined. Not yet adopted; ban `text-[Npx]` pending.
+- [x] Type scale as named utilities: `text-hero` (Search wordmark only) / `display` / `headline` / `title` / `body` / `meta` / `caption`, adopted across all screens. `ui/` primitives still use Tailwind sizes (exempt; convert `field`/`label`/`button` so `FormField` can use `FieldLabel`).
 - [x] Radius: `rounded-tile` 4 · `rounded-control` 6 · `rounded-panel` 8; primitives' md/lg/xl map onto them.
 - [ ] Shadow/elevation levels (flat by default)
 - [ ] Spacing + page widths (reading / standard / wide)
 - [~] Font: Golos Text self-hosted (`web/src/assets/fonts/golos-text/`, Cyrillic + Kazakh). Events serif still undefined (phase 6). `@fontsource-variable/onest` dep now unused; remove once `package.json` is free of the page-editor agent's edits.
-- [ ] Lint: no raw palette classes, no arbitrary text sizes
+- [x] Lint (`no-restricted-classes` in `web/vite.config.ts`): no Tailwind/arbitrary text sizes, no raw palette colours. Exempt: `ui/**`, page-editor; temporarily the Events board files (`poster`, `pinboard`, `event-dialog` → phase 6) and `my/create` + `create-page-dialog` (other agent's).
 - [ ] Rewrite `DESIGN.md`
 
 ### 2. Shared components (`/impeccable extract`)
@@ -64,9 +64,9 @@ Status keys: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped
 - [x] One empty state: `EmptyState` (+ `icon`), `ui/empty.tsx` deleted
 - [x] One error panel: `QueryError` shares the `EmptyState` frame, specific message + retry
 - [x] `SortSelect` in `shared/list-filters.tsx` (URL-driven) — built in phase 3 sorting work
-- [ ] Form pattern: one save model, labels, required marks, action order
+- [x] Form pattern (`t/ui-forms`): `shared/form/` `FormField` (label above, helper/error below, `aria-invalid`), `OptionalMark` (mark the minority, no asterisks), `FormActions` (right-aligned, primary last, stacks on mobile, destructive in `start` slot + `ConfirmDialog`). Settings: one staged "Save changes" per section, disabled until dirty, toast. Dialogs: primary names the result. Left: `my/create` + `create-page-dialog` (other agent); profile settings section "Profile" under page "Profile settings" is redundant (phase 5).
 - [x] Badge (`t/ui-badges-links`): rectangular `rounded-tile` labels; variants default/secondary/outline/success/warning/destructive; caller overrides removed
-- [~] Link rule via `ExternalLink` (`shared/external-link.tsx`): applied to courses, markdown, about, legal, event dialog. Left: `routes/my/u/$handle` (line ~547), `routes/my/create` (other agent's file), `telegram-link` check
+- [~] Link rule via `ExternalLink` (`shared/external-link.tsx`): applied to courses, markdown, about, legal, event dialog. Profile link chips done (`t/ui-type-rest`). Left: `routes/my/create` (other agent's file), `telegram-link` check
 
 ### 3. Sorting (backend + frontend)
 - [x] Pages + People (`t/ui-sort-pages`): defaults above, `/pages` accepts sort, SortSelect on directory/My Pages/Saved/People, Profile tab/q/filters in URL
@@ -109,3 +109,4 @@ Status keys: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped
 - 2026-12-12 — Phase 1 direction round served (concept-seed `a3c7bc7c41a0cf4d65f7288e4768a189`). Restart the page with `impeccable serve-question --start --payload .impeccable/mocks/decision/payload.json`.
 - 2026-12-12 — Direction picked (One colour per site). Base tokens shipped: `7ad97579` (palette, Golos Text, type scale, site colour), radius map commit after it. Web 261 + workbench 55 pass, build OK, checked on all four hosts.
 - 2026-12-12 — Phase 2 batch 1 merged (shell, page header, states, record card, badges+links) + `SiteMark`/`ExternalLink` (`0b8d02a0`), lint/format `aa7ea613`. Web 261 + workbench 55 pass, build OK, browser-checked my/pages, about. Left in phase 2: form pattern; adopt type scale + ban `text-[Npx]`; `event-dialog.tsx` raw `stone-*` buttons (phase 6).
+- 2026-12-12 — Phase 2 batch 2 merged: type scale sweep (`t/ui-type-courses-a`, `-courses-b`, `-rest`), form pattern (`t/ui-forms`), lint rule `a1ac2234`, search input 16px on mobile + exemptions `b1788358`, format `a4a0d33b`. Web 261 + workbench 55 pass, build OK, lint clean except two older errors (`ui/pagination.tsx` anchor content; `event-form.tsx` `form.watch` vs React Compiler). Browser-checked search, courses, my/settings, events. Check later: 12px grade-bar labels and avatar initials in Courses; event-dialog action bar contrast on cork; poster initials watermark uses `text-hero`.
