@@ -64,7 +64,11 @@ import {
   PAGE_VISIBILITY_FILTERS,
   SAVED_PAGES_SORT_OPTIONS,
 } from "@/lib/pages/constants"
-import type { PageListSort, PageVisibilityValue } from "@/lib/pages/types"
+import type {
+  PageListSort,
+  PageOwnership,
+  PageVisibilityValue,
+} from "@/lib/pages/types"
 import { beginLogin } from "@/lib/user"
 import {
   MAX_BIO,
@@ -147,7 +151,7 @@ export function ProfileScreen({
 
   // Tab, search, visibility and sort live in the URL (see the route's search
   // schema). Only the text box keeps local state, debounced into `q`.
-  const roleTab = search.tab ?? "owner"
+  const roleTab: PageOwnership | "saved" = search.tab ?? "owner"
   const q = search.q
   const visibilities = useMemo<PageVisibilityValue[]>(
     () => search.visibility ?? [],

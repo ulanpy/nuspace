@@ -18,7 +18,7 @@ import { fetchCourseInfoPage, type CourseInfoSummary } from "@/lib/courses"
 import { normalizeKeyword } from "@/lib/courses/grades"
 import { shortCourseDescription } from "@/lib/courses/syllabus"
 
-const SORT_OPTIONS: SortOption[] = [
+const SORT_OPTIONS: SortOption<"code" | "title">[] = [
   { value: "code", label: "Course code" },
   { value: "title", label: "Title A–Z" },
 ]
@@ -118,7 +118,7 @@ export function CourseDirectoryScreen({
             onSearchChange(
               (previous) => ({
                 ...previous,
-                sort: next === "code" ? undefined : (next as "title"),
+                sort: next === "code" ? undefined : next,
               }),
               true
             )
