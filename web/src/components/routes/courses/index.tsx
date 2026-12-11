@@ -15,6 +15,7 @@ import { RegistrarSync } from "@/components/routes/courses/components/registrar-
 import { RegisteredScheduleDialog } from "@/components/routes/courses/components/registered-schedule-dialog"
 import { CoursePrompt, CourseSignIn } from "./components/course-prompt"
 import { useSession } from "@/hooks/use-session"
+import { ExternalLink } from "@/components/shared/external-link"
 import { QueryBoundary } from "@/components/shared/query/boundary"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -159,16 +160,14 @@ export function MyCoursesScreen({
                       className="size-4 text-muted-foreground"
                       aria-hidden
                     />
-                    <h2 className="text-[13px] font-medium">Need help?</h2>
+                    <h2 className="text-meta font-medium">Need help?</h2>
                   </div>
-                  <a
+                  <ExternalLink
                     href="https://t.me/kamikadze24"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-[13px] text-muted-foreground hover:underline"
+                    className="gap-1 text-meta text-muted-foreground hover:underline"
                   >
-                    Contact Support
-                  </a>
+                    Contact support
+                  </ExternalLink>
                 </Card>
               </aside>
             </div>

@@ -23,6 +23,7 @@ import {
 } from "@/lib/events"
 import { selectMedia } from "@/lib/media/functions"
 import { cn, formatCampusDate, formatCampusTime } from "@/lib/utils"
+import { ExternalLink } from "@/components/shared/external-link"
 import { Markdown } from "@/components/shared/markdown/renderer"
 import { ResilientImage } from "@/components/shared/media/resilient-image"
 import { Button } from "@/components/ui/button"
@@ -342,14 +343,10 @@ export function EventDialog({
                 nativeButton={false}
                 className="h-11 w-full bg-stone-50 text-stone-900 hover:bg-white sm:w-auto"
                 render={
-                  <a
-                    href={actions.registerAt}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
+                  <ExternalLink href={actions.registerAt} hideIcon>
                     <ExternalLinkIcon aria-hidden />
                     Register
-                  </a>
+                  </ExternalLink>
                 }
               />
             )}
@@ -359,14 +356,10 @@ export function EventDialog({
                 variant="outline"
                 className="h-11 w-full border-stone-100/30 bg-transparent text-stone-100 hover:bg-white/10 hover:text-white sm:w-auto"
                 render={
-                  <a
-                    href={eventGoogleCalendarUrl(event)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
+                  <ExternalLink href={eventGoogleCalendarUrl(event)} hideIcon>
                     <CalendarPlusIcon aria-hidden />
                     Add to calendar
-                  </a>
+                  </ExternalLink>
                 }
               />
             )}

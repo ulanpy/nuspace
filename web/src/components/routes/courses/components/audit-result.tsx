@@ -20,7 +20,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { cn } from "@/lib/utils"
 
 import { degreeRequirementsQueryOptions } from "@/lib/courses"
 import { nextStatusSort, sortRequirements } from "@/lib/courses/audit"
@@ -94,10 +93,7 @@ function StatusBadge({ status }: { status: AuditRequirement["status"] }) {
   const satisfied = status === "Satisfied"
 
   return (
-    <Badge
-      variant={satisfied ? "outline" : "destructive"}
-      className={cn(satisfied && "border-success/50 text-success")}
-    >
+    <Badge variant={satisfied ? "success" : "destructive"}>
       {status}
     </Badge>
   )

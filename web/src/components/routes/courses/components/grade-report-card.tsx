@@ -14,11 +14,14 @@ import { difficultyLabel, gradeBands } from "@/lib/courses/grades"
 import { formatGpa, formatPoints } from "@/lib/courses/gpa"
 import type { GradeReport } from "@/lib/courses"
 
-const DIFFICULTY_TONE: Record<string, string> = {
-  Easy: "text-success",
-  Moderate: "text-primary",
-  Hard: "text-warning",
-  "Very Hard": "text-destructive",
+const DIFFICULTY_VARIANT: Record<
+  string,
+  "success" | "secondary" | "warning" | "destructive"
+> = {
+  Easy: "success",
+  Moderate: "secondary",
+  Hard: "warning",
+  "Very Hard": "destructive",
 }
 
 const LETTER_BANDS = [
@@ -210,16 +213,13 @@ export function GradeReportCard({
                 : "Section statistics"}
             </h4>
             {report.term && (
-              <Badge variant="secondary" className="shrink-0 text-[11px]">
+              <Badge variant="secondary" className="shrink-0">
                 {report.term}
               </Badge>
             )}
             <Badge
-              variant="outline"
-              className={cn(
-                "shrink-0 text-[11px]",
-                DIFFICULTY_TONE[level] ?? "text-muted-foreground"
-              )}
+              variant={DIFFICULTY_VARIANT[level] ?? "outline"}
+              className="shrink-0"
             >
               {level}
             </Badge>

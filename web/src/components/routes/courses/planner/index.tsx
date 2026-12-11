@@ -322,10 +322,7 @@ function PlannerView({
             {planSwitcher}
 
             {events.length > 0 && (
-              <Badge
-                variant={clashes.size > 0 ? "destructive" : "secondary"}
-                className="h-6 px-1.5 text-[11px] font-semibold"
-              >
+              <Badge variant={clashes.size > 0 ? "destructive" : "secondary"}>
                 {clashes.size > 0 ? "Conflicts" : "No conflicts"}
               </Badge>
             )}
