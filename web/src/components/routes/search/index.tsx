@@ -2,7 +2,7 @@ import { useState } from "react"
 import { useSearch } from "@tanstack/react-router"
 
 import { Page } from "@/components/shared/page"
-import type { SearchKind } from "@/lib/search"
+import type { SearchFilter } from "@/lib/search"
 
 import { FrontDoor } from "./front-door"
 import { Results } from "./results"
@@ -15,7 +15,7 @@ import { SearchField } from "./search-field"
  * they line up under the header's field: the header's mark is `xl:w-44` after
  * its 12px gutter, which puts the field 164px past this column's own gutter.
  */
-export function SearchScreen({ q, kind }: { q?: string; kind?: SearchKind }) {
+export function SearchScreen({ q, kind }: { q?: string; kind?: SearchFilter }) {
   const term = q?.trim()
 
   if (!term) {

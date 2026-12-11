@@ -3,10 +3,13 @@ import { format, isValid, parseISO } from "date-fns"
 
 import { api, unwrap } from "@/api/client"
 import { qk } from "@/api/query-keys"
-import { PAGE_SIZE, SEARCH_KINDS, SUGGESTED_TERMS } from "./constants"
+import {
+  PAGE_SIZE,
+  SEARCH_KINDS,
+  SUGGESTED_TERMS,
+  type SearchFilter,
+} from "./constants"
 import type {
-  SearchKind,
-  SearchParams,
   SearchResponse,
   SearchOverview,
   SearchResult,
@@ -15,7 +18,7 @@ import type {
   SourceDate,
 } from "./types"
 
-export function isSearchKind(value: unknown): value is SearchKind {
+export function isSearchFilter(value: unknown): value is SearchFilter {
   return SEARCH_KINDS.some((kind) => kind === value)
 }
 
@@ -32,7 +35,7 @@ export function searchResultsQueryOptions({
   kind,
 }: {
   q: string
-  kind?: SearchKind
+  kind?: SearchFilter
 }) {
   return infiniteQueryOptions({
     queryKey: qk.search.results({ q, kind }),
@@ -182,10 +185,7 @@ export function sourceDateLabel(date: SourceDate | null | undefined): string {
  * What the empty state offers instead: every kind if a kind was picked, else
  * the query without its last word, else a suggested term.
  */
-export function emptySuggestion(
-  q: string,
-  kind: SearchKind | undefined
-): { label: string; search: SearchParams } {
+export function emptySuggestion(q: string, kind: SearchFilter | undefined) {
   const query = q.trim()
   if (kind) {
     return {

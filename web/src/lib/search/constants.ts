@@ -8,6 +8,8 @@ export const SEARCH_KINDS = [
   "profile",
 ] as const satisfies readonly SearchKind[]
 
+export type SearchFilter = (typeof SEARCH_KINDS)[number]
+
 export const KIND_LABELS: Record<SearchKind, string> = {
   message: "Channel messages",
   page: "Pages",

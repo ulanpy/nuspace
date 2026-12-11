@@ -17,9 +17,9 @@ import {
   countLine,
   dedupeResults,
   emptySuggestion,
-  isSearchKind,
+  isSearchFilter,
   searchResultsQueryOptions,
-  type SearchKind,
+  type SearchFilter,
   type SearchResponse,
 } from "@/lib/search"
 
@@ -41,7 +41,7 @@ function KindChips({
   counts,
 }: {
   q: string
-  kind: SearchKind | undefined
+  kind: SearchFilter | undefined
   counts: SearchResponse["counts"] | undefined
 }) {
   const navigate = useNavigate()
@@ -52,7 +52,7 @@ function KindChips({
         value={[kind ?? ALL]}
         onValueChange={(next) => {
           const picked: unknown = next[0]
-          if (picked !== ALL && !isSearchKind(picked)) return
+          if (picked !== ALL && !isSearchFilter(picked)) return
           void navigate({
             to: "/",
             search: { q, kind: picked === ALL ? undefined : picked },
@@ -144,7 +144,7 @@ function DestinationCard({ destination }: { destination: Destination }) {
   )
 }
 
-function NothingFound({ q, kind }: { q: string; kind?: SearchKind }) {
+function NothingFound({ q, kind }: { q: string; kind?: SearchFilter }) {
   const suggestion = emptySuggestion(q, kind)
   return (
     <EmptyState
@@ -171,7 +171,7 @@ function NothingFound({ q, kind }: { q: string; kind?: SearchKind }) {
  * the next ten and appends them, and `dedupeResults` drops any Source an
  * earlier page already showed, in case the ranking shifted in between.
  */
-export function Results({ q, kind }: { q: string; kind?: SearchKind }) {
+export function Results({ q, kind }: { q: string; kind?: SearchFilter }) {
   const { data: session } = useQuery(sessionQueryOptions)
   const viewerSub = session?.user.sub
   const query = useInfiniteQuery(searchResultsQueryOptions({ q, kind }))

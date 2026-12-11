@@ -6,7 +6,7 @@ import {
   countLine,
   dedupeResults,
   emptySuggestion,
-  isSearchKind,
+  isSearchFilter,
   overviewPreview,
   overviewQueryOptions,
   snippetSegments,
@@ -255,10 +255,11 @@ describe("emptySuggestion", () => {
   })
 })
 
-describe("isSearchKind", () => {
-  it("accepts the backend's kinds and nothing else", () => {
-    assert.equal(isSearchKind("event"), true)
-    assert.equal(isSearchKind("all"), false)
-    assert.equal(isSearchKind(undefined), false)
+describe("isSearchFilter", () => {
+  it("accepts visible filters and rejects hidden result kinds", () => {
+    assert.equal(isSearchFilter("event"), true)
+    assert.equal(isSearchFilter("message"), false)
+    assert.equal(isSearchFilter("all"), false)
+    assert.equal(isSearchFilter(undefined), false)
   })
 })
