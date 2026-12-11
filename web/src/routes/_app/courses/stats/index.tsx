@@ -23,6 +23,8 @@ const courseInfoSearchSchema = z.object({
   faculty: z.string().optional(),
   section: z.union([z.string(), z.number()]).transform(String).optional(),
   syllabusSection: z.string().optional(),
+  /** Catalog order; absent means course code. */
+  sort: z.enum(["code", "title"]).optional(),
 })
 
 export type CourseInfoSearch = z.infer<typeof courseInfoSearchSchema>
@@ -56,9 +58,6 @@ function CourseInfoRoute() {
         <CourseInfoScreen
           key={JSON.stringify([
             search.course,
-            search.term,
-            search.faculty,
-            search.section,
             search.syllabusSection,
           ])}
           code={search.course}
@@ -67,6 +66,12 @@ function CourseInfoRoute() {
           faculty={search.faculty}
           section={search.section}
           syllabusSection={search.syllabusSection}
+          onFilterChange={(key, value) =>
+            onSearchChange(
+              (previous) => ({ ...previous, [key]: value || undefined }),
+              true
+            )
+          }
         />
       ) : (
         <CourseDirectoryScreen

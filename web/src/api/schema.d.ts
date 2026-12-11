@@ -7315,7 +7315,7 @@ export interface operations {
                 keyword?: string | null;
                 page?: number;
                 size?: number;
-                sort?: components["schemas"]["ProfileSort"] | null;
+                sort?: "code" | "title";
             };
             header?: never;
             path?: never;

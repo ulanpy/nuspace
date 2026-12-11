@@ -52,6 +52,9 @@ class CourseRepository:
                 selectinload(StudentCourse.course),
                 selectinload(StudentCourse.items),
             )
+            # Course code A-Z; id keeps ties (same code, two terms) stable.
+            .join(StudentCourse.course)
+            .order_by(Course.course_code.asc(), StudentCourse.id.asc())
         )
         result = await self.db_session.execute(stmt)
         return list(result.scalars().all())
