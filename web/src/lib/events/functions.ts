@@ -20,7 +20,7 @@ import type {
   RegistrationPolicy,
 } from "@/lib/events/types"
 
-export type TimeFilter = "upcoming" | "today" | "week" | "month"
+export type TimeFilter = "upcoming" | "today" | "week" | "month" | "past"
 
 export interface EventFilters {
   from_datetime?: string
@@ -28,12 +28,17 @@ export interface EventFilters {
   event_type?: EventType
   registration_policy?: RegistrationPolicy
   event_status?: EventStatus
+  /** Already ended, newest first. */
+  past?: boolean
   keyword?: string
 }
 
 /** A campus-time range matching the public events filters. */
 export function getEventTimeRange(time: TimeFilter): EventFilters {
+  // "upcoming" is anything not yet over, so events in progress stay on the
+  // board: the backend matches `end_datetime > from_datetime`.
   if (time === "upcoming") return { from_datetime: new Date().toISOString() }
+  if (time === "past") return { past: true }
 
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Almaty",

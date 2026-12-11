@@ -59,9 +59,7 @@ export function EventsScreen({
         subtitle={
           list.isPending
             ? undefined
-            : list.total === 1
-              ? "1 on the board"
-              : `${list.total} on the board`
+            : `${list.total === 1 ? "1 on the board" : `${list.total} on the board`} · ${time === "past" ? "most recent first" : "soonest first"}`
         }
         time={time}
         timeOptions={TIME_OPTIONS}
@@ -106,4 +104,5 @@ const TIME_OPTIONS = [
   { value: "today", label: "Today" },
   { value: "week", label: "This week" },
   { value: "month", label: "This month" },
+  { value: "past", label: "Past" },
 ] satisfies BoardFilterOption<NonNullable<EventsListSearch["time"]>>[]

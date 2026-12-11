@@ -161,8 +161,8 @@ export function snippetSegments(snippet: Snippet): SnippetSegment[] {
 
 /** Every count is an estimate, so it always reads "About N". */
 export function countLine(total: number): string {
-  if (total === 0) return "No Sources"
-  return `About ${total.toLocaleString("en-US")} ${total === 1 ? "Source" : "Sources"}`
+  if (total === 0) return "No results"
+  return `About ${total.toLocaleString("en-US")} ${total === 1 ? "result" : "results"} · ranked by relevance`
 }
 
 const DATE_PREFIX: Record<SourceDate["role"], string> = {

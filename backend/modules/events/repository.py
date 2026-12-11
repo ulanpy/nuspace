@@ -1,5 +1,5 @@
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 from functools import lru_cache
 from typing import List, Tuple
 
@@ -48,6 +48,7 @@ class _EventScreenQueryShape:
     has_to_datetime: bool
     has_viewer: bool
     is_keyword_search: bool
+    is_past: bool
 
 
 def _build_event_screen_statement(
@@ -56,16 +57,18 @@ def _build_event_screen_statement(
     viewer_sub: str | None | object,
     offset: int | object | None,
     limit: int | object | None,
+    newest_first: bool = False,
 ):
     """Build the shared one-round-trip statement from already-shaped filters."""
     sort_datetime = case(
         (Event.type == EventType.recruitment, Event.end_datetime),
         else_=Event.start_datetime,
     )
+    direction = (lambda column: column.desc()) if newest_first else (lambda column: column.asc())
     page_query = (
         select(Event, func.count().over().label("total"))
         .where(*filters)
-        .order_by(sort_datetime.asc(), Event.id.asc())
+        .order_by(direction(sort_datetime), direction(Event.id))
     )
     if offset is not None and limit is not None:
         page_query = page_query.offset(offset).limit(limit)
@@ -131,7 +134,7 @@ def _build_event_screen_statement(
             viewer_events, viewer_events.c.event_id == Event.id
         )
     return stmt.order_by(
-        sort_datetime.asc(), Event.id.asc(), Media.media_order.asc(), Media.id.asc()
+        direction(sort_datetime), direction(Event.id), Media.media_order.asc(), Media.id.asc()
     )
 
 
@@ -155,6 +158,10 @@ def _cached_event_screen_statement(shape: _EventScreenQueryShape):
     if shape.has_creator_sub:
         filters.append(Event.creator_sub == bindparam("creator_sub"))
 
+    if shape.is_past:
+        # Already over: the end, not the start, is what has passed.
+        filters.append(Event.end_datetime < bindparam("ended_before"))
+
     if shape.has_from_datetime or shape.has_to_datetime:
         recruitment_filters = [Event.type == EventType.recruitment]
         event_filters = [Event.type != EventType.recruitment]
@@ -171,6 +178,7 @@ def _cached_event_screen_statement(shape: _EventScreenQueryShape):
         viewer_sub=bindparam("viewer_sub") if shape.has_viewer else None,
         offset=None if shape.is_keyword_search else bindparam("offset"),
         limit=None if shape.is_keyword_search else bindparam("limit"),
+        newest_first=shape.is_past,
     )
 
 
@@ -278,6 +286,7 @@ class EventRepository:
             has_to_datetime=event_filter.to_datetime is not None,
             has_viewer=viewer_sub is not None,
             is_keyword_search=event_filter.keyword is not None,
+            is_past=event_filter.past,
         )
         execute_parameters: dict[str, object] = {}
         if shape.has_registration_policy:
@@ -294,6 +303,8 @@ class EventRepository:
             execute_parameters["from_datetime"] = event_filter.from_datetime
         if shape.has_to_datetime:
             execute_parameters["to_datetime"] = event_filter.to_datetime
+        if shape.is_past:
+            execute_parameters["ended_before"] = datetime.now(timezone.utc)
         if shape.has_viewer:
             execute_parameters["viewer_sub"] = viewer_sub
         if not shape.is_keyword_search:

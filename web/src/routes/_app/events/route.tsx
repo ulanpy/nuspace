@@ -9,7 +9,7 @@ import { z } from "zod"
 import { EventsScreen } from "@/components/routes/events"
 
 const eventsSearchSchema = z.object({
-  time: z.enum(["upcoming", "today", "week", "month"]).default("upcoming"),
+  time: z.enum(["upcoming", "today", "week", "month", "past"]).default("upcoming"),
   type: z
     .enum([
       "academic",
@@ -22,7 +22,6 @@ const eventsSearchSchema = z.object({
       "recruitment",
     ])
     .optional(),
-  q: z.string().optional(),
 })
 
 export type EventsListSearch = z.infer<typeof eventsSearchSchema>

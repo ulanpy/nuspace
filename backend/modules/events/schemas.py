@@ -259,6 +259,10 @@ class EventFilter(BaseModel):
         default=None,
         description="Exclusive ISO-8601 range end with an explicit timezone, normalized to UTC",
     )
+    past: bool = Field(
+        default=False,
+        description="Only events that have already ended, newest first. Default order is soonest first",
+    )
     creator_sub: Optional[str] = Field(
         default=None, description="Filter by event creator. Use 'me' for current user's events"
     )
