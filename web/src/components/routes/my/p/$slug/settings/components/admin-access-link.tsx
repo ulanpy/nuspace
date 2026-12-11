@@ -52,7 +52,7 @@ export function AdminAccessLink({ slug }: { slug: string }) {
       if (copiedTimer.current) clearTimeout(copiedTimer.current)
       copiedTimer.current = setTimeout(() => setCopied(false), 2000)
     } catch {
-      toast.error("Could not copy the link. Try again.")
+      toast.error("Couldn't copy the link. Try again.")
     }
   }
 
@@ -68,8 +68,8 @@ export function AdminAccessLink({ slug }: { slug: string }) {
             className="font-mono"
           />
           <ItemDescription>
-            Anyone signed in who opens this link becomes an admin. Do not share
-            it publicly. It names the page's address, so changing the address
+            Anyone signed in who opens this link becomes an admin. Don't share
+            it publicly. It names the Page's address, so changing the address
             breaks it.
           </ItemDescription>
         </ItemContent>
@@ -98,7 +98,7 @@ export function AdminAccessLink({ slug }: { slug: string }) {
         <p className="text-body text-destructive" role="alert">
           {apiErrorMessage(
             rotateAdminLink.error,
-            "Could not rotate the link. Try again."
+            "Couldn't rotate the link. Try again."
           )}
         </p>
       )}
@@ -107,7 +107,7 @@ export function AdminAccessLink({ slug }: { slug: string }) {
         open={isConfirmingCopy}
         onOpenChange={setIsConfirmingCopy}
         title="Copy the admin link?"
-        description="Anyone with this link who is signed in becomes an admin of this page. Do not share it publicly."
+        description="Anyone with this link who is signed in becomes an admin of this Page. Don't share it publicly."
         confirmLabel="Copy link"
         destructive={false}
         isPending={false}

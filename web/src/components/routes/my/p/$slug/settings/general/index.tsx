@@ -117,7 +117,7 @@ export function GeneralSettings({ page }: { page: PageEntity }) {
           }
         },
         onError: (error) => {
-          toast.error(apiErrorMessage(error, "Could not save. Try again."), {
+          toast.error(apiErrorMessage(error, "Couldn't save. Try again."), {
             id: loading,
           })
         },
@@ -171,7 +171,7 @@ export function GeneralSettings({ page }: { page: PageEntity }) {
       setBannerDialogOpen(false)
     } catch (error) {
       toast.error(
-        apiErrorMessage(error, "Could not update thumbnail. Try again.")
+        apiErrorMessage(error, "Couldn't update thumbnail. Try again.")
       )
     }
   }
@@ -359,7 +359,7 @@ export function GeneralSettings({ page }: { page: PageEntity }) {
             },
             onError: (error) => {
               toast.error(
-                apiErrorMessage(error, "Could not delete Page. Try again.")
+                apiErrorMessage(error, "Couldn't delete Page. Try again.")
               )
             },
           })
@@ -371,7 +371,7 @@ export function GeneralSettings({ page }: { page: PageEntity }) {
         onOpenChange={(open) => {
           if (!open) setPendingRename(null)
         }}
-        title="Change this page's address?"
+        title="Change this Page's address?"
         description={
           pendingRename?.slug ? (
             <RenameWarning from={page.slug} to={pendingRename.slug} />

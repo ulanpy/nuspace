@@ -29,7 +29,7 @@ export function PageSettingsScreen({
       title="Page settings"
       description={`${page.name} · /p/${page.slug}`}
       back={{
-        label: "Back to page",
+        label: "Back to Page",
         to: "/my/p/$slug",
         params: { slug: page.slug },
       }}
@@ -40,7 +40,7 @@ export function PageSettingsScreen({
           to="/my/p/$slug/edit"
           params={{ slug: page.slug }}
         >
-          Design page
+          Design Page
         </PageAction>
       }
     >

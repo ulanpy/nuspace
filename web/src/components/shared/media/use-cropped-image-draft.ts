@@ -63,7 +63,7 @@ export function useCroppedImageDraft({
       setChoice({ kind: "upload", file: cropped })
     } catch {
       if (!mountedRef.current || requestId !== requestIdRef.current) return
-      setError("Could not read that image. Try another file.")
+      setError("Couldn't read that image. Try another file.")
     } finally {
       if (mountedRef.current && requestId === requestIdRef.current) {
         setIsProcessing(false)

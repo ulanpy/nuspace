@@ -54,13 +54,13 @@ function Frame({
   return (
     <section
       aria-busy={busy}
-      aria-label="AI Overview"
+      aria-label="AI overview"
       className="mt-2 mb-6 overflow-hidden rounded-lg border bg-muted"
     >
       <div className="flex items-center px-4 pt-3.5">
         <SparklesIcon aria-hidden className="size-4 text-primary" />
         <span className="ml-2 text-body font-medium text-foreground">
-          AI Overview
+          AI overview
         </span>
       </div>
       {children}
@@ -91,12 +91,12 @@ export function OverviewSignIn() {
 
   return (
     <section
-      aria-label="AI Overview"
+      aria-label="AI overview"
       className="mt-2 mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-muted px-4 py-3"
     >
       <p className="flex items-center gap-2 text-body font-medium">
         <SparklesIcon aria-hidden className="size-4 shrink-0 text-primary" />
-        Sign in to see AI Overview
+        Sign in to see the AI overview
       </p>
       <a
         href={signInHref}

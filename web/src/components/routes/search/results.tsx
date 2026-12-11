@@ -148,8 +148,8 @@ function NothingFound({ q, kind }: { q: string; kind?: SearchFilter }) {
   const suggestion = emptySuggestion(q, kind)
   return (
     <EmptyState
-      title="Nothing for that term"
-      description="Try a shorter term, or a different kind above."
+      title="No results for that term"
+      description="Try a shorter term, or pick a different kind above."
       action={
         <Button
           variant="outline"

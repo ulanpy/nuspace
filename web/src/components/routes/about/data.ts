@@ -34,7 +34,7 @@ export const TEAM: TeamMember[] = [
   },
   {
     name: "Turdaly Yelnur",
-    role: "Frontend Developer",
+    role: "Frontend developer",
     photo: yelnur,
     links: [
       { kind: "GitHub", href: "https://github.com/Turdaly/" },
@@ -43,7 +43,7 @@ export const TEAM: TeamMember[] = [
   },
   {
     name: "Alan",
-    role: "Backend Developer",
+    role: "Backend developer",
     photo: alan,
     links: [
       { kind: "GitHub", href: "https://github.com/queshee" },
@@ -52,7 +52,7 @@ export const TEAM: TeamMember[] = [
   },
   {
     name: "Bakhtiyar",
-    role: "Developer & Product Manager",
+    role: "Developer and product manager",
     photo: bakhtiyar,
     links: [
       { kind: "GitHub", href: "https://github.com/sagyzdop" },
@@ -62,7 +62,7 @@ export const TEAM: TeamMember[] = [
   },
   {
     name: "Aisana",
-    role: "Frontend Developer",
+    role: "Frontend developer",
     photo: aisana,
     links: [
       { kind: "GitHub", href: "https://github.com/aisana-abdrayeva/" },
@@ -85,7 +85,7 @@ export const TEAM: TeamMember[] = [
   },
   {
     name: "Myrza Arslan",
-    role: "Frontend Developer",
+    role: "Frontend developer",
     links: [
       { kind: "GitHub", href: "https://github.com/myrzaarslan" },
       { kind: "Telegram", href: "https://t.me/myrzaarslan" },
@@ -93,7 +93,7 @@ export const TEAM: TeamMember[] = [
   },
   {
     name: "Asqar",
-    role: "Backend Developer",
+    role: "Backend developer",
     links: [
       { kind: "GitHub", href: "https://github.com/Ioonchik" },
       { kind: "LinkedIn", href: "https://www.linkedin.com/in/askar-ivan/" },
@@ -102,7 +102,7 @@ export const TEAM: TeamMember[] = [
   },
   {
     name: "Ibrahim",
-    role: "Backend Developer",
+    role: "Backend developer",
     links: [
       { kind: "GitHub", href: "https://github.com/tolbra" },
       { kind: "LinkedIn", href: "https://www.linkedin.com/in/tolbra/" },
@@ -111,7 +111,7 @@ export const TEAM: TeamMember[] = [
   },
   {
     name: "Nurdaulet Zhalmuratov",
-    role: "Backend Developer",
+    role: "Backend developer",
     // GitHub omitted on purpose: the old data pointed this entry at
     // github.com/tolbra, which is Ibrahim's account above. Rather than carry a
     // wrong profile forward, the link is left out until the right one is known.
@@ -125,7 +125,7 @@ export const TEAM: TeamMember[] = [
   },
   {
     name: "Bekarys Maksutbek",
-    role: "Backend Developer",
+    role: "Backend developer",
     links: [
       { kind: "GitHub", href: "https://github.com/b2k4rys" },
       {

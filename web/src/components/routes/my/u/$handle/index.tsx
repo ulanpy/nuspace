@@ -98,7 +98,7 @@ function useMediaSlotActions(slot: ProfileMediaSlot) {
         close()
       } catch (error) {
         toast.error(
-          apiErrorMessage(error, "Could not update image. Try again.")
+          apiErrorMessage(error, "Couldn't update image. Try again.")
         )
       }
     },
@@ -225,11 +225,11 @@ export function ProfileScreen({
       <Page title={fullName}>
         <EmptyState
           icon={LockIcon}
-          title="This profile is private"
+          title="This Profile is private"
           description={
             session
-              ? "This person keeps their profile private."
-              : "This profile is private or restricted to signed-in members."
+              ? "This person keeps their Profile private."
+              : "This Profile is private or for members only."
           }
           action={
             !session ? (
@@ -257,7 +257,7 @@ export function ProfileScreen({
       toast.success("Bio saved.")
       setEditingBio(false)
     } catch (error) {
-      toast.error(apiErrorMessage(error, "Could not save bio. Try again."))
+      toast.error(apiErrorMessage(error, "Couldn't save bio. Try again."))
     }
   }
 
@@ -287,7 +287,7 @@ export function ProfileScreen({
       setEditingLinks(false)
       toast.success("Links saved.")
     } catch (error) {
-      setLinkError(apiErrorMessage(error, "Could not save links. Try again."))
+      setLinkError(apiErrorMessage(error, "Couldn't save links. Try again."))
     }
   }
 
@@ -382,7 +382,7 @@ export function ProfileScreen({
                 maxLength={MAX_BIO}
                 rows={3}
                 aria-label="Profile bio"
-                placeholder="Write a short bio..."
+                placeholder="Write a short bio"
                 onChange={(event) => setBioDraft(event.target.value)}
               />
               <div className="flex items-center justify-between gap-2">
@@ -604,8 +604,8 @@ export function ProfileScreen({
                   className="w-full max-w-xs sm:w-64 sm:flex-none"
                   value={pageQuery}
                   onChange={setPageQuery}
-                  placeholder="Search pages..."
-                  label="Search your pages"
+                  placeholder="Search Pages"
+                  label="Search your Pages"
                 />
                 <MultiFilter
                   label="Visibility"
@@ -701,7 +701,7 @@ export function ProfileScreen({
                 <EmptyState
                   title={
                     hasActiveFilters
-                      ? "No pages match your filters"
+                      ? "No Pages match your filters"
                       : roleTab === "saved"
                         ? "No saved Pages"
                         : roleTab === "admin"

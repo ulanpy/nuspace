@@ -90,7 +90,7 @@ export function AboutScreen() {
       <section className="max-w-3xl space-y-3">
         <h2 className="text-headline">Need help?</h2>
         <p className="text-body text-muted-foreground">
-          Found a bug or having issues? Reach out directly for quick assistance.
+          Found a bug or need a hand? Message us on Telegram.
         </p>
         <Button
           nativeButton={false}

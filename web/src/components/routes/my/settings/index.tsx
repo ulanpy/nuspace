@@ -85,7 +85,7 @@ function ProfileSettingsBody({ settings }: { settings: ProfileSettings }) {
     } catch (error) {
       const message = apiErrorMessage(
         error,
-        "Could not save changes. Try again."
+        "Couldn't save changes. Try again."
       )
       if (handleChanged) setHandleServerError(message)
       else toast.error(message)
@@ -97,7 +97,7 @@ function ProfileSettingsBody({ settings }: { settings: ProfileSettings }) {
       title="Profile settings"
       description={`${me.name} · ${me.email}`}
       back={{
-        label: "Back to profile",
+        label: "Back to Profile",
         to: "/my/u/$handle",
         params: { handle: savedHandle },
       }}
@@ -203,7 +203,7 @@ export function ProfileSettingsScreen() {
     return (
       <Page title="Profile settings" width="prose">
         <p className="text-body text-destructive">
-          Could not load your profile settings. Try refreshing the page.
+          Couldn't load your profile settings. Refresh the page and try again.
         </p>
       </Page>
     )

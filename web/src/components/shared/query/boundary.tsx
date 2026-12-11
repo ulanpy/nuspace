@@ -24,6 +24,8 @@ interface QueryBoundaryProps<T> {
   empty?: ReactNode
   /** Decides emptiness; defaults to empty arrays. */
   isEmpty?: (data: T) => boolean
+  /** Optional specific error title (e.g. "Couldn't load Pages"). */
+  errorTitle?: string
 }
 
 export function QueryBoundary<T>({
@@ -32,6 +34,7 @@ export function QueryBoundary<T>({
   pending,
   empty,
   isEmpty = defaultIsEmpty,
+  errorTitle,
 }: QueryBoundaryProps<T>) {
   if (query.isPending) {
     return pending ?? <SkeletonLines />
@@ -41,6 +44,7 @@ export function QueryBoundary<T>({
     return (
       <QueryError
         error={query.error}
+        title={errorTitle}
         onRetry={() => {
           void query.refetch()
         }}
@@ -112,10 +116,12 @@ function StateFrame({
 
 export function QueryError({
   error,
+  title = "Couldn't load",
   onRetry,
   className,
 }: {
   error: unknown
+  title?: string
   onRetry?: () => void
   className?: string
 }) {
@@ -123,7 +129,7 @@ export function QueryError({
     <StateFrame
       role="alert"
       icon={AlertTriangleIcon}
-      title="Something went wrong"
+      title={title}
       description={describeError(error)}
       className={className}
       action={
