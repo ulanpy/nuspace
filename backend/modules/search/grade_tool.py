@@ -21,12 +21,14 @@ from backend.modules.courses.statistics.course_reports import (
     unique_grade_sections,
     weighted_gpa,
 )
+from backend.modules.courses.statistics.schemas import BaseGradeReportSchema
 from backend.modules.search.schemas import SearchKind, SearchResult
 
-GRADE_STATS_TOOL_NAME = "get_course_grade_stats"
+GRADE_REPORTS_TOOL_NAME = "get_course_grade_reports"
+REPORT_LIMIT = 5
 
 
-class GradeStatsQuery(BaseModel, str_strip_whitespace=True, extra="forbid"):
+class GradeReportsQuery(BaseModel, str_strip_whitespace=True, extra="forbid"):
     codes: list[Annotated[str, StringConstraints(min_length=1, max_length=128)]] = Field(
         min_length=1, max_length=4
     )
@@ -48,13 +50,15 @@ class GradeStatsQuery(BaseModel, str_strip_whitespace=True, extra="forbid"):
     section: str | None = Field(
         default=None, min_length=1, max_length=64, description="An exact section code such as 2L."
     )
+    summary: bool = Field(default=False, description="Aggregate across sections when requested.")
+    page: int = Field(default=1, ge=1, description="Page of saved reports in non-summary mode.")
     by_instructor: bool = Field(
         default=False, description="Include average GPA and sample size by instructor."
     )
 
 
 @dataclass(frozen=True)
-class GradeStatsResult:
+class GradeReportsResult:
     rows: list[tuple[SearchResult, dict[str, Any]]]
     missing_codes: list[str]
     shared_term: str | None
@@ -83,9 +87,9 @@ def _instructor_gpas(reports: Sequence[GradeReport]) -> list[dict[str, Any]]:
     return sorted(result, key=lambda row: (-row["average_gpa"], row["faculty"] or ""))
 
 
-async def load_grade_stats(
-    session: AsyncSession, request: GradeStatsQuery, origin_for: Callable[[Service], str]
-) -> GradeStatsResult:
+async def load_grade_reports(
+    session: AsyncSession, request: GradeReportsQuery, origin_for: Callable[[Service], str]
+) -> GradeReportsResult:
     codes = list(
         dict.fromkeys(normalize_code(code) or code.strip()[:128] for code in request.codes)
     )
@@ -135,8 +139,6 @@ async def load_grade_stats(
         scope = [
             report for report in reports[course_id] if term is not None and report.term == term
         ]
-        rows, excluded = unique_grade_sections(scope)
-        gpa, letters = weighted_gpa(rows), letter_distribution(rows)
         faculty = scope[0].faculty if request.faculty and scope else None
         section = scope[0].section if request.section and scope else request.section
         location = course_info(course.code, term=term, faculty=faculty, section=section)
@@ -153,8 +155,6 @@ async def load_grade_stats(
             "course_code": course.code,
             "term": term,
             "latest_grade_report_term": next(iter(terms[course_id]), None),
-            "usable_sections": len(rows),
-            "excluded_conflicting_sections": excluded,
         }
         if request.faculty:
             data["faculty"] = faculty
@@ -162,6 +162,21 @@ async def load_grade_stats(
                 data["faculty_match"] = "ambiguous" if faculty_matches[course_id] else "not_found"
         if request.section:
             data["section"] = section
+        if request.section or not request.summary:
+            offset = (request.page - 1) * REPORT_LIMIT
+            data["reports"] = [
+                BaseGradeReportSchema.model_validate(report).model_dump(
+                    mode="json", exclude={"created_at", "updated_at"}
+                )
+                for report in scope[offset : offset + REPORT_LIMIT]
+            ]
+            data["next_page"] = request.page + 1 if offset + REPORT_LIMIT < len(scope) else None
+            evidence.append((source, data))
+            continue
+        rows, excluded = unique_grade_sections(scope)
+        gpa, letters = weighted_gpa(rows), letter_distribution(rows)
+        data["usable_sections"] = len(rows)
+        data["excluded_conflicting_sections"] = excluded
         if gpa:
             data["average_gpa"] = {
                 "value": float(round(gpa.value, 2)),
@@ -185,4 +200,6 @@ async def load_grade_stats(
             data["instructors"] = instructors[:20]
             data["instructors_truncated"] = len(instructors) > 20
         evidence.append((source, data))
-    return GradeStatsResult(evidence, [code for code in codes if code not in by_code], shared_term)
+    return GradeReportsResult(
+        evidence, [code for code in codes if code not in by_code], shared_term
+    )

@@ -5,13 +5,21 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Protocol
 
+from fastapi import HTTPException
 from google.genai import types
 from pydantic import BaseModel, Field, ValidationError
 
+from backend.modules.search.content_tools import (
+    EVENTS_TOOL_NAME,
+    PAGES_TOOL_NAME,
+    EventsQuery,
+    OverviewContentTools,
+    PagesQuery,
+)
 from backend.modules.search.grade_tool import (
-    GRADE_STATS_TOOL_NAME,
-    GradeStatsQuery,
-    GradeStatsResult,
+    GRADE_REPORTS_TOOL_NAME,
+    GradeReportsQuery,
+    GradeReportsResult,
 )
 from backend.modules.search.records import Principal
 from backend.modules.search.schemas import SearchKind, SearchResponse, SearchResult
@@ -42,15 +50,33 @@ OVERVIEW_TOOLS = types.Tool(
             parameters_json_schema=SearchCall.model_json_schema(),
         ),
         types.FunctionDeclaration(
-            name=GRADE_STATS_TOOL_NAME,
+            name=EVENTS_TOOL_NAME,
             description=(
-                "Read historical course grades by exact course code. Use this for grade "
-                "likelihood, difficulty, average GPA, and A–F comparisons. Pass all course "
-                "codes together to compare them over the latest shared reporting term. "
+                "Read exact event times, location, status and description. Pass one or more "
+                "event IDs alone, or list events by filters such as date range and type. "
+                "Use explicit timezone offsets in date filters. Results follow viewer access."
+            ),
+            parameters_json_schema=EventsQuery.model_json_schema(),
+        ),
+        types.FunctionDeclaration(
+            name=PAGES_TOOL_NAME,
+            description=(
+                "Read Page descriptions, owners and text by exact slugs, or browse by "
+                "keyword and has_content. Use the slug in a search result's /p/<slug> path. "
+                "List filters return summaries; pass exact slugs to read page text."
+            ),
+            parameters_json_schema=PagesQuery.model_json_schema(),
+        ),
+        types.FunctionDeclaration(
+            name=GRADE_REPORTS_TOOL_NAME,
+            description=(
+                "Read saved historical grade reports by exact course code with term, section "
+                "and instructor filters. Use summary=true only when aggregating across sections. "
+                "Pass all compared course codes together for the latest shared reporting term. "
                 "For each course's latest available grade reports, use latest_per_course. "
                 "This tool cannot establish when a course was last offered."
             ),
-            parameters_json_schema=GradeStatsQuery.model_json_schema(),
+            parameters_json_schema=GradeReportsQuery.model_json_schema(),
         ),
     ]
 )
@@ -69,7 +95,7 @@ class OverviewModel(Protocol):
 
 
 ViewerSearch = Callable[[Principal, SearchQuery], Awaitable[SearchResponse]]
-GradeLookup = Callable[[GradeStatsQuery], Awaitable[GradeStatsResult]]
+GradeLookup = Callable[[GradeReportsQuery], Awaitable[GradeReportsResult]]
 
 
 @dataclass(frozen=True)
@@ -80,22 +106,33 @@ class OverviewRun:
 
 def _summary(number: int, source: SearchResult) -> dict[str, str | int]:
     section, excerpt = source._course_section or ("", source.snippet.text if source.snippet else "")
-    return {
+    summary: dict[str, str | int] = {
         "source": number,
         "title": source.title,
         "kind": source.kind.value,
         "section": section,
         "excerpt": " ".join(excerpt.split())[:900],
     }
+    if source.kind is SearchKind.event:
+        summary["id"] = int(source.id.removeprefix("event:"))
+    if source.kind is SearchKind.page:
+        summary["slug"] = source.path.removeprefix("p/")
+    return summary
 
 
 class OverviewSearchAgent:
     def __init__(
-        self, search: ViewerSearch, model: OverviewModel, *, grades: GradeLookup | None = None
+        self,
+        search: ViewerSearch,
+        model: OverviewModel,
+        *,
+        grades: GradeLookup | None = None,
+        content: OverviewContentTools | None = None,
     ) -> None:
         self.search = search
         self.model = model
         self.grades = grades
+        self.content = content
 
     async def run(
         self, viewer: Principal, *, query: str, prompt: str, sources: list[SearchResult]
@@ -117,6 +154,7 @@ class OverviewSearchAgent:
 
         seen = {(query.casefold(), None)}
         seen_grades: set[str] = set()
+        seen_content: set[tuple[str, str]] = set()
         remaining = MAX_SEARCHES
         input_tokens = output_tokens = 0
         async with asyncio.timeout(AGENT_TIMEOUT_SECONDS):
@@ -142,10 +180,52 @@ class OverviewSearchAgent:
                 history.append(reply.content)
                 tool_results = []
                 for call in calls:
-                    if call.name == GRADE_STATS_TOOL_NAME and self.grades and remaining:
+                    if (
+                        call.name in (EVENTS_TOOL_NAME, PAGES_TOOL_NAME)
+                        and self.content
+                        and remaining
+                    ):
+                        data: dict = {"error": "Use new filters or IDs and the declared schema."}
+                        try:
+                            request_type = (
+                                EventsQuery if call.name == EVENTS_TOOL_NAME else PagesQuery
+                            )
+                            content_request = request_type.model_validate(call.args or {})
+                            key = (call.name, content_request.model_dump_json())
+                            if key not in seen_content:
+                                seen_content.add(key)
+                                remaining -= 1
+                                if isinstance(content_request, EventsQuery):
+                                    details = await self.content.get_events(viewer, content_request)
+                                else:
+                                    details = await self.content.get_pages(viewer, content_request)
+                                data = {
+                                    "items": [
+                                        {**item, "source": register(source)}
+                                        for source, item in details.rows
+                                    ],
+                                    "has_next": details.has_next,
+                                }
+                        except ValidationError:
+                            pass
+                        except HTTPException as exc:
+                            if exc.status_code not in (403, 404):
+                                raise
+                            data = {"items": [], "has_next": False}
+                        tool_results.append(
+                            types.Part(
+                                function_response=types.FunctionResponse(
+                                    name=call.name,
+                                    id=call.id,
+                                    response=data,
+                                )
+                            )
+                        )
+                        continue
+                    if call.name == GRADE_REPORTS_TOOL_NAME and self.grades and remaining:
                         data: dict = {"error": "Use new course codes and the declared schema."}
                         try:
-                            request = GradeStatsQuery.model_validate(call.args or {})
+                            request = GradeReportsQuery.model_validate(call.args or {})
                             key = request.model_copy(
                                 update={"codes": sorted(code.upper() for code in request.codes)}
                             ).model_dump_json()

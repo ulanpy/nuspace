@@ -7,9 +7,9 @@ from backend.modules.courses.csv_parsers.grade_reports import csv_row_to_grade_r
 from backend.modules.courses.models import CourseInfo, CourseInfoCode
 from backend.modules.search.dependencies import get_overview_model
 from backend.modules.search.grade_tool import (
-    GRADE_STATS_TOOL_NAME,
-    GradeStatsQuery,
-    load_grade_stats,
+    GRADE_REPORTS_TOOL_NAME,
+    GradeReportsQuery,
+    load_grade_reports,
 )
 from backend.modules.search.search_agent import ModelReply
 from google.genai import types
@@ -47,9 +47,9 @@ async def test_statistics_tool_uses_filtered_grade_reports(
 
     async def stats(codes=None, **options):
         async with db() as session:
-            return await load_grade_stats(
+            return await load_grade_reports(
                 session,
-                GradeStatsQuery(codes=codes or ["MATH 251"], **options),
+                GradeReportsQuery(codes=codes or ["MATH 251"], **{"summary": True, **options}),
                 lambda _: "https://courses.nuspace.kz",
             )
 
@@ -78,12 +78,20 @@ async def test_statistics_tool_uses_filtered_grade_reports(
     assert parse_qs(urlsplit(faculty.rows[0][0].url).query)["faculty"] == ["CatalinaTroshev"]
 
     section = await stats(section="2L", term="SP2026")
-    assert section.rows[0][1]["average_gpa"]["value"] == 2.51
+    (report,) = section.rows[0][1]["reports"]
+    assert report["avg_gpa"] == 2.51
+    assert report["section"] == "2L"
+    assert "median_gpa" in report
+    assert "average_gpa" not in section.rows[0][1]
     assert parse_qs(urlsplit(section.rows[0][0].url).query)["section"] == ["2L"]
 
     empty = await stats(term="FA2026")
     assert empty.rows[0][1]["usable_sections"] == 0
     assert "average_gpa" not in empty.rows[0][1]
+
+    raw = await stats(term="FA2025", summary=False)
+    assert raw.rows[0][1]["reports"]
+    assert "average_gpa" not in raw.rows[0][1]
 
     async with db.begin() as session:
         conflicting = csv_row_to_grade_report({**rows[0], "avg_gpa": "1.00"})
@@ -124,7 +132,10 @@ async def test_natural_grade_comparison_gets_grade_tool_evidence(app, db, member
             question = history[0].parts[0].text.splitlines()[0]
             single = "статистика по MATH 251" in question
             latest = "последний раз" in question
-            args = {"codes": ["MATH 251"] if single else codes}
+            args = {"codes": ["MATH 251"] if single else codes, "summary": True}
+            exact_section = "2L" in question
+            if exact_section:
+                args = {"codes": ["MATH 251"], "term": "SP2026", "section": "2L"}
             if latest:
                 args["term_mode"] = "latest_per_course"
             if len(history) == 1:
@@ -135,7 +146,7 @@ async def test_natural_grade_comparison_gets_grade_tool_evidence(app, db, member
                         parts=[
                             types.Part(
                                 function_call=types.FunctionCall(
-                                    name=GRADE_STATS_TOOL_NAME,
+                                    name=GRADE_REPORTS_TOOL_NAME,
                                     args=args,
                                 )
                             )
@@ -144,6 +155,11 @@ async def test_natural_grade_comparison_gets_grade_tool_evidence(app, db, member
                 )
             evidence = history[-1].parts[0].function_response.response
             assert evidence["data_scope"] == "historical_grade_reports_only"
+            if exact_section:
+                (math,) = evidence["courses"]
+                (report,) = math["reports"]
+                assert report["avg_gpa"] == 2.51 and report["section"] == "2L"
+                return ModelReply('{"answer":"GPA: 2.51.","sources":[' + str(math["source"]) + "]}")
             if single:
                 (math,) = evidence["courses"]
                 assert math["term"] == "SP2026"
@@ -190,6 +206,13 @@ async def test_natural_grade_comparison_gets_grade_tool_evidence(app, db, member
     assert direct.status_code == 200, direct.text
     assert direct.json()["answer"] == "Средний GPA — 2.58."
     assert "term=SP2026" in direct.json()["sources"][0]["url"]
+
+    section = await member.client.get(
+        "/api/search/overview", params={"q": "MATH 251, Spring 2026, секция 2L"}
+    )
+    assert section.status_code == 200, section.text
+    assert section.json()["answer"] == "GPA: 2.51."
+    assert "section=2L" in section.json()["sources"][0]["url"]
 
     latest = await member.client.get(
         "/api/search/overview", params={"q": "дискретка последний раз когда преподавалась"}

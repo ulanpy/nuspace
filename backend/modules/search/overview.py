@@ -3,15 +3,22 @@
 import json
 import logging
 import time
+from datetime import datetime
 from urllib.parse import quote
 
 from google.genai import types
 from pydantic import BaseModel, Field
 
+from backend.common.datetime_utils import CAMPUS_TZ
 from backend.common.gemini import build_gemini_client
 from backend.core.configs.config import Config, config
 from backend.core.database.uow import UnitOfWork
-from backend.modules.search.grade_tool import GradeStatsQuery, GradeStatsResult, load_grade_stats
+from backend.modules.search.content_tools import OverviewContentTools
+from backend.modules.search.grade_tool import (
+    GradeReportsQuery,
+    GradeReportsResult,
+    load_grade_reports,
+)
 from backend.modules.search.schemas import SearchKind, SearchResult
 from backend.modules.search.search_agent import (
     OVERVIEW_TOOLS,
@@ -56,17 +63,26 @@ the search results or act as a general-purpose conversational assistant.
 ## Grounding and reliability
 
 - If the available sources already answer the question, return the final answer immediately.
-- If a fact or an option is missing, call search_nuspace with short focused queries. Search
+- If you need to discover a source, call search_nuspace with short focused queries. Search
   comparisons by their separate options. Translate informal terms into likely catalogue terms
   when useful. Search program requirements separately and confirm them only if found.
+- Before answering a question about an event's exact time, location, or status, call get_events
+  with the matching event ID if the requested field is missing. The ID is the number at the end
+  of the event's source path. Use date filters in get_events for questions about a date range.
+  Use the campus date and timezone for relative dates and local times. Never infer an end time.
+- Before saying a matched Page lacks a requested fact, use get_pages with its slug to read the
+  page text. The slug follows /p/ in the source path.
 - For questions about getting a good grade, passing, course difficulty, or historical grades,
-  call get_course_grade_stats when you know the course codes. Pass all compared codes in one
+  call get_course_grade_reports when you know the course codes. Pass all compared codes in one
   call. Course descriptions and assessment weights cannot establish historical outcomes.
+  Use the saved report fields for a specific section. For a comparison or a statistic across
+  multiple sections, set summary=true so the server calculates the aggregate.
   If good grade is unspecified, you may use A or B and state that assumption. Include the
   term and sample sizes. Lead with the observed share and cite the course statistics.
   Say what happened in that cohort. Never present historical rates as a student's chances.
   Use the requested term, instructor, and section when specified. If a year alone refers to
-  several semesters, ask which semester the user means. Use by_instructor when comparing faculty.
+  several semesters, ask which semester the user means. Use summary=true and by_instructor=true
+  when comparing faculty across sections.
   Omit syllabus details unless they address another part of the question.
   If there is no shared term, explain that the samples cover different terms.
 - In user-facing answers, call these data “course statistics” or “latest available course
@@ -205,7 +221,12 @@ def crop(text: str, words: int = CROP_WORDS) -> str:
 def source_line(n: int, source: SearchResult, *, section_chars: int = 3600) -> str:
     """`[n] kind · host/path · date · title — crop`, on one line."""
     location = f"{source.host}/{source.path}" if source.path else source.host
-    date = source.date.value.isoformat() if source.date else "undated"
+    date = "undated"
+    if source.date:
+        value = source.date.value
+        if source.kind is SearchKind.event and isinstance(value, datetime):
+            value = value.astimezone(CAMPUS_TZ)
+        date = value.isoformat()
     body = crop(source.snippet.text) if source.snippet else ""
     if source._course_section:
         section, content = source._course_section
@@ -218,7 +239,8 @@ def build_prompt(
     query: str, sources: list[SearchResult], *, section_chars: int = 3600
 ) -> tuple[str, list[SearchResult]]:
     """The prompt and the Sources in it. Sources past the input cap are dropped whole."""
-    header = f"Query: {query}\nSources:\n"
+    campus_now = datetime.now(CAMPUS_TZ).isoformat(timespec="minutes")
+    header = f"Query: {query}\nCurrent campus time (Asia/Almaty): {campus_now}\nSources:\n"
     used = estimate_tokens(header) + estimate_tokens(SYSTEM_PROMPT)
     lines: list[str] = []
     kept: list[SearchResult] = []
@@ -255,18 +277,26 @@ def bind_citations(cited: object, sources: list[SearchResult]) -> list[OverviewS
 
 class OverviewService:
     def __init__(
-        self, search: SearchService, model: OverviewModel, *, uow: UnitOfWork | None = None
+        self,
+        search: SearchService,
+        model: OverviewModel,
+        *,
+        uow: UnitOfWork | None = None,
+        content: OverviewContentTools | None = None,
     ) -> None:
         self.search = search
         self.uow = uow
         self.agent = OverviewSearchAgent(
-            search.search_for_overview, model, grades=self._grade_stats if uow is not None else None
+            search.search_for_overview,
+            model,
+            grades=self._grade_reports if uow is not None else None,
+            content=content,
         )
 
-    async def _grade_stats(self, request: GradeStatsQuery) -> GradeStatsResult:
+    async def _grade_reports(self, request: GradeReportsQuery) -> GradeReportsResult:
         assert self.uow is not None
         async with self.uow:
-            return await load_grade_stats(
+            return await load_grade_reports(
                 self.uow.require_session(), request, self.search.service_origin
             )
 
