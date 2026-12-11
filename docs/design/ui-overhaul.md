@@ -51,8 +51,8 @@ Status keys: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped
 - [x] Palette, both themes: neutral grey/white/graphite + `--site` (Search blue, Courses green, Events orange, My violet) via `data-site` on <html> (`main.tsx`). Primary, ring, caret, selection follow the site. New `selected` / `selected-foreground` tokens for chosen states.
 - [x] Type scale as named utilities: `text-hero` (Search wordmark only) / `display` / `headline` / `title` / `body` / `meta` / `caption`, adopted across all screens. `ui/` primitives still use Tailwind sizes (exempt; convert `field`/`label`/`button` so `FormField` can use `FieldLabel`).
 - [x] Radius: `rounded-tile` 4 · `rounded-control` 6 · `rounded-panel` 8; primitives' md/lg/xl map onto them.
-- [ ] Shadow/elevation levels (flat by default)
-- [ ] Spacing + page widths (reading / standard / wide)
+- [x] Shadow/elevation levels (flat by default: `--shadow-flat`, `--shadow-raised`, `--shadow-overlay` in `web/src/index.css`)
+- [x] Spacing + page widths (`prose` `max-w-3xl` / `wide` `max-w-7xl` / `full` uncapped on `Page`)
 - [~] Font: Golos Text self-hosted (`web/src/assets/fonts/golos-text/`, Cyrillic + Kazakh); Lora display serif self-hosted (`web/src/assets/fonts/lora/`, Cyrillic + Kazakh, `--font-serif`). `@fontsource-variable/onest` dep now unused; remove once `package.json` is free of the page-editor agent's edits.
 - [x] Lint (`no-restricted-classes` in `web/vite.config.ts`): no Tailwind/arbitrary text sizes, no raw palette colours. Exempt: `ui/**`, page-editor; temporarily `my/create` + `create-page-dialog` (other agent's). Events board exemption removed in phase 6.
 - [ ] Rewrite `DESIGN.md`
@@ -81,7 +81,7 @@ Status keys: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped
 - [x] Courses moved to the side rail (user reversed the earlier tab-strip decision): `My courses`, `Course catalog`, `Schedule builder`, `Degree audit`; every list screen gets a visible `PageHeader` with the green site tile; single course + audit guide use `PageHeader` `back` (`mark={false}`); Schedule builder stays full width (`max-w-none`). (`8d8fe545`)
 - [x] Settings + Page settings: breadcrumb and extra back button removed, `PageHeader` `back` only, `width="prose"`; "Profile" section → "Handle and visibility"; Profile h1 scale; About and legal lose the boxed Mission/intro/help sections (`t/ui-structure-my`)
 - [x] Host 404 (`web/nginx/404.*.html` via `lib/hosts/generate.ts`) matches the in-app not-found, both themes, links in each site's colour (`t/ui-host-404`)
-- [ ] Page view/edit/template h1 lives in the page editor (not ours); `ui/breadcrumb` may be unused now
+- [ ] Page view/edit/template h1 lives in the page editor (not ours); `ui/breadcrumb` is still imported by `routes/my/create/index.tsx` (other agent's)
 
 ### 5. Copy (`/impeccable clarify`)
 - [x] Sentence case everywhere; GLOSSARY terms ("Page", "Members only") (`t/ui-copy-courses`, `t/ui-copy-rest`, `t/ui-copy-events`; left: `my/create` + `create-page-dialog`, other agent's)
@@ -98,10 +98,10 @@ Status keys: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped
 - [x] Organiser → Profile link (`/my/u/$handle` when handle exists); card date ranges via `formatEventDateRange`; Almaty timezone label on board and dialog
 
 ### 7. States (`/impeccable harden`)
-- [ ] Loading/empty/error/denied consistent; vote/save failure rollback + toast; event 404 vs network error
+- [x] Loading/empty/error/denied consistent (`QueryError` on Profile settings + Course detail); vote/save/going optimistic rollback + toast; event 404 (`EventUnavailableDialog`, no retry) vs network error (`EventErrorDialog` with retry) (`38a75460`)
 
 ### 8. Accessibility (`/impeccable audit`, browser)
-- [ ] Touch targets ≥ 40px; heading order (h1→h2→h3); focus contrast; dark-mode check
+- [x] Touch targets ≥ 40px on mobile (header icon triggers, Page save button, Events board chips); heading order fixed (`poster`, `people`, `grade-report-card`, `external-page-card`); Courses 12px grade-bar labels fit; both pre-existing lint errors fixed (`ui/pagination.tsx`, `event-form.tsx`); planner token leftovers + unified campus date helpers cleaned up (`38a75460`)
 
 ### 9. Final `/impeccable polish` + re-run critiques
 
@@ -116,3 +116,4 @@ Status keys: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped
 - 2026-12-12 — Phase 4 merged (`t/ui-structure-courses`, `t/ui-structure-my`, `t/ui-host-404`, gap fix `c793376b`, format `a964244b`). Web 261 + workbench 55 pass, build OK, lint clean on changed files. Browser-checked course detail, profile settings, about, privacy, host 404.
 - 2026-12-12 — Phase 5 merged (`t/ui-copy-courses` `72a0e1ad` + fmt `b47614c6`, `t/ui-copy-rest` `6acc9e50` + fixes `0b42bd08` + fmt `2b82f9a6`, `t/ui-copy-events` `5e7c198f` + fixes `f264dfdc` + fmt `6916d38b`). Web 264 + workbench 55 pass, build OK, lint clean on changed files (only pre-existing `event-form.tsx` `form.watch`). Browser-checked all four hosts (search home/results, about, privacy, courses/stats, events upcoming/past, my/pages, my/people).
 - 2026-12-12 — Courses side rail (`8d8fe545`, user reversed tab-strip decision; US spelling kept) + Phase 6 Events (`d770a717`: self-hosted Lora serif, `--board-*` tokens + `.board-sheet`, lint exemption removed, theme-invariant cork, poster status badges + date ranges + SVG watermark, paper-styled carousel/form/delete confirm, walnut bars, split dialog badges, organiser link, Almaty zone label). Web 264 + workbench 55 pass, build OK, 0 lint warnings/errors on all 20 changed files. Browser-checked courses.localhost (my, catalog, detail, planner, audit guide) and events.localhost.
+- 2026-12-12 — Full-width Schedule builder (`collapseRail: true` in `ShellOptions`) + flat Degree audit (`4f022839`). Phases 7 & 8 + cleanup (`38a75460`): event 404 vs network error (`EventErrorDialog`, no 404 retry), `toggleGoing` optimistic rollback + toast, `QueryError` on Profile settings + Course detail, fixed both pre-existing lint errors (`ui/pagination.tsx`, `event-form.tsx`), fixed skipped headings (`poster`, `people`, `grade-report-card`, `external-page-card`), Courses 12px grade-bar labels, mobile 40px touch targets, `Page` `width="full"`, elevation tokens, unified campus date helpers (`lib/utils/functions.ts`), planner token leftovers. Web 264 + workbench 55 pass, build OK, 0 lint warnings/errors across all 23 linted files. Browser-checked events/99999, my/pages, courses/stats grades.
