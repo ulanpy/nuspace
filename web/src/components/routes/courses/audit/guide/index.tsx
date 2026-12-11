@@ -1,6 +1,4 @@
-import { Link } from "@tanstack/react-router"
 import {
-  ArrowLeftIcon,
   BookOpenCheckIcon,
   TriangleAlertIcon,
 } from "lucide-react"
@@ -8,7 +6,6 @@ import {
 import { DEGREE_AUDIT_INFO } from "./data"
 import { ExternalLink } from "@/components/shared/external-link"
 import { Page as PageLayout } from "@/components/shared/page"
-import { Button } from "@/components/ui/button"
 
 /**
  * A child of the Degree Audit section rather than a fifth tab: it is an article
@@ -44,21 +41,9 @@ export function DegreeAuditGuideScreen() {
           </span>
         </span>
       }
+      back={{ label: "Degree audit", to: "/courses/audit" }}
       width="prose"
     >
-      <Button
-        nativeButton={false}
-        variant="ghost"
-        size="sm"
-        className="-ml-2.5 self-start"
-        render={
-          <Link to="/courses/audit">
-            <ArrowLeftIcon aria-hidden />
-            Back to Degree Audit
-          </Link>
-        }
-      />
-
       <section className="space-y-3 rounded-panel border border-border bg-muted/50 p-4 text-body">
         <p className="flex items-center gap-2 font-medium">
           <TriangleAlertIcon className="size-4 shrink-0" aria-hidden />
