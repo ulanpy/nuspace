@@ -53,7 +53,7 @@ function CourseInfoRoute() {
   )
 
   return (
-    <CoursesPage>
+    <CoursesPage heading={!search.course}>
       {search.course ? (
         <CourseInfoScreen
           key={JSON.stringify([

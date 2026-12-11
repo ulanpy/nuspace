@@ -4,7 +4,14 @@ import { Link } from "@tanstack/react-router"
 import { Page } from "@/components/shared/page"
 import { COURSES_SECTIONS } from "./sections"
 
-export function CoursesPage({ children }: { children: ReactNode }) {
+export function CoursesPage({
+  children,
+  heading = true,
+}: {
+  children: ReactNode
+  /** False when the screen renders its own visible h1. */
+  heading?: boolean
+}) {
   const navRef = useRef<HTMLElement>(null)
   useEffect(() => {
     const nav = navRef.current
@@ -20,7 +27,7 @@ export function CoursesPage({ children }: { children: ReactNode }) {
   return (
     <Page>
       <div className="space-y-3">
-        <h1 className="sr-only">Courses</h1>
+        {heading && <h1 className="sr-only">Courses</h1>}
         <nav ref={navRef} aria-label="Courses" className="overflow-x-auto">
           <div className="flex min-w-max items-center gap-1 border-b border-border">
             {COURSES_SECTIONS.map(({ to, label, icon: Icon, exact }) => (

@@ -1,12 +1,12 @@
-import { Link } from "@tanstack/react-router"
 import { useQuery } from "@tanstack/react-query"
-import { ArrowLeftIcon, ChevronDownIcon } from "lucide-react"
+import { ChevronDownIcon } from "lucide-react"
 
 import { api, unwrap } from "@/api/client"
 import { qk } from "@/api/query-keys"
 import { GradeReportCard } from "@/components/routes/courses/components/grade-report-card"
 import { sortTermsNewestFirst } from "@/lib/courses/terms"
 import { ExternalLink } from "@/components/shared/external-link"
+import { PageHeader } from "@/components/shared/page/header"
 import { EmptyState } from "@/components/shared/query/boundary"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -106,15 +106,37 @@ export function CourseInfoScreen({
 
   return (
     <div className="mx-auto max-w-6xl space-y-3">
-      <Button
-        variant="ghost"
-        size="sm"
-        nativeButton={false}
-        render={<Link to="/courses/stats" search={{ keyword }} />}
-      >
-        <ArrowLeftIcon data-icon="inline-start" aria-hidden />
-        Back to Course Catalog
-      </Button>
+      <PageHeader
+        mark={false}
+        back={{
+          label: "Course catalog",
+          to: "/courses/stats",
+          search: { keyword },
+        }}
+        title={course?.title ?? <span className="sr-only">Course</span>}
+        description={
+          course
+            ? [
+                course.code,
+                Number.isFinite(course.credits)
+                  ? `${course.credits} ECTS`
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")
+            : undefined
+        }
+        actions={
+          course?.source_url ? (
+            <ExternalLink
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+              href={course.source_url}
+            >
+              Original syllabus
+            </ExternalLink>
+          ) : undefined
+        }
+      />
       {query.isPending ? (
         <Card
           aria-busy
@@ -133,33 +155,8 @@ export function CourseInfoScreen({
           action={<Button onClick={() => void query.refetch()}>Retry</Button>}
         />
       ) : course ? (
-        <article aria-labelledby="course-title">
+        <article aria-label="Course details">
           <Card className="gap-0 p-0">
-            <header className="flex flex-wrap items-start justify-between gap-3 px-5 pt-5 pb-4 sm:px-6 sm:pt-6">
-              <div className="min-w-0 space-y-1.5">
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-meta text-muted-foreground">
-                  <span className="font-medium">{course.code}</span>
-                  {Number.isFinite(course.credits) && (
-                    <span>· {course.credits} ECTS</span>
-                  )}
-                </div>
-                <h2
-                  id="course-title"
-                  className="text-headline text-wrap wrap-break-word sm:text-display"
-                >
-                  {course.title}
-                </h2>
-              </div>
-              {course.source_url && (
-                <ExternalLink
-                  className={buttonVariants({ variant: "outline", size: "sm" })}
-                  href={course.source_url}
-                >
-                  Original syllabus
-                </ExternalLink>
-              )}
-            </header>
-
             <Tabs defaultValue={initialTab} className="gap-0">
               <div className="border-b px-5 sm:px-6">
                 <TabsList variant="line" aria-label="Course details">
