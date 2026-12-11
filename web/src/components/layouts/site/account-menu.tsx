@@ -22,7 +22,7 @@ function SignIn() {
   return (
     <a
       href={href}
-      className="rounded-md px-2 py-1 text-sm font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      className="rounded-control px-2 py-1 text-body font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
     >
       Sign in
     </a>
@@ -41,9 +41,9 @@ function AccountMenu({ user }: { user: CurrentUser }) {
             aria-label={`Account: ${user.name}`}
             className="rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           >
-            <Avatar className="size-8">
+            <Avatar className="size-8 rounded-full">
               {user.picture ? <AvatarImage src={user.picture} alt="" /> : null}
-              <AvatarFallback className="bg-primary text-sm text-primary-foreground">
+              <AvatarFallback className="bg-primary text-body text-primary-foreground">
                 {user.given_name.charAt(0).toUpperCase()}
               </AvatarFallback>
             </Avatar>
@@ -52,7 +52,7 @@ function AccountMenu({ user }: { user: CurrentUser }) {
       />
       <DropdownMenuContent align="end" className="w-56">
         <DropdownMenuGroup>
-          <DropdownMenuLabel>
+          <DropdownMenuLabel className="text-body">
             <span className="block truncate text-foreground">{user.name}</span>
             <span className="block truncate font-normal">@{user.handle}</span>
           </DropdownMenuLabel>
@@ -60,19 +60,19 @@ function AccountMenu({ user }: { user: CurrentUser }) {
             render={
               <Link to="/my/u/$handle" params={{ handle: user.handle }} />
             }
-            className="justify-start gap-2"
+            className="justify-start gap-2 text-body"
           >
-            <UserIcon aria-hidden />
+            <UserIcon className="size-4" aria-hidden />
             My Nuspace
           </DropdownMenuItem>
           <DropdownMenuItem
-            className="justify-start gap-2"
+            className="justify-start gap-2 text-body"
             disabled={logout.isPending}
             onClick={() => {
               logout.mutate()
             }}
           >
-            <LogOutIcon aria-hidden />
+            <LogOutIcon className="size-4" aria-hidden />
             {logout.isPending ? "Signing out…" : "Sign out"}
           </DropdownMenuItem>
         </DropdownMenuGroup>

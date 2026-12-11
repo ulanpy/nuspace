@@ -15,16 +15,16 @@ import { cn } from "@/lib/utils"
 import type { RailSection } from "./types"
 
 const ROW_BASE_CLASS =
-  "flex min-h-10 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-[background-color,color] duration-(--duration-fast) focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+  "flex min-h-10 items-center gap-3 rounded-control px-3 py-2 text-body font-medium transition-[background-color,color] duration-(--duration-fast) focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
 
 const ROW_DEFAULT_CLASS = cn(
   ROW_BASE_CLASS,
-  "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground data-[status=active]:bg-sidebar-accent data-[status=active]:text-sidebar-accent-foreground"
+  "text-muted-foreground hover:bg-accent hover:text-foreground data-[status=active]:bg-selected data-[status=active]:font-semibold data-[status=active]:text-selected-foreground data-[status=active]:hover:bg-selected data-[status=active]:hover:text-selected-foreground"
 )
 
 const ROW_FORCED_ACTIVE_CLASS = cn(
   ROW_BASE_CLASS,
-  "bg-sidebar-accent text-sidebar-accent-foreground"
+  "bg-selected font-semibold text-selected-foreground"
 )
 
 const FOOTER_LINKS = [
@@ -35,15 +35,20 @@ const FOOTER_LINKS = [
 
 function RailFooterNav() {
   return (
-    <nav aria-label="Footer" className="mt-auto flex flex-col gap-0.5 pt-4">
-      {FOOTER_LINKS.map((item) => (
-        <Link
-          key={item.label}
-          to={item.to}
-          className="rounded-lg px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-sidebar-accent/60 hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-        >
-          {item.label}
-        </Link>
+    <nav
+      aria-label="Footer"
+      className="mt-auto flex flex-wrap items-center gap-x-2 gap-y-1 px-3 pt-4 text-meta text-muted-foreground"
+    >
+      {FOOTER_LINKS.map((item, index) => (
+        <span key={item.label} className="flex items-center gap-2">
+          {index > 0 ? <span aria-hidden>·</span> : null}
+          <Link
+            to={item.to}
+            className="rounded-tile hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            {item.label}
+          </Link>
+        </span>
       ))}
     </nav>
   )
@@ -230,7 +235,7 @@ export function RailSheet({
         <SheetTitle className="sr-only">Sections</SheetTitle>
         <div className="flex h-14 shrink-0 items-center gap-2 px-4">
           <img src={logoUrl} alt="" aria-hidden className="size-6" />
-          <span className="text-lg font-semibold tracking-tight">{brand}</span>
+          <span className="text-title">{brand}</span>
         </div>
         <div className="flex flex-1 flex-col overflow-y-auto p-2">
           <RailNav
