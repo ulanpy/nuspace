@@ -71,7 +71,7 @@ export function FrontDoor() {
               void feelLucky()
             }}
           >
-            I&apos;m Feeling Lucky
+            I&apos;m feeling lucky
           </Button>
         </div>
       </SearchField>

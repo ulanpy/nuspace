@@ -111,7 +111,7 @@ export function PeopleDirectoryScreen({ search, onSearchChange }: PeopleProps) {
           className="w-full max-w-xs sm:w-72 sm:flex-none"
           value={searchInput}
           onChange={setSearchInput}
-          placeholder="Search people..."
+          placeholder="Search people"
           label="Search people"
         />
         <SortSelect

@@ -79,8 +79,8 @@ export function PagesDirectoryScreen({ search, onSearchChange }: PagesProps) {
           className="w-full max-w-xs sm:w-72 sm:flex-none"
           value={searchInput}
           onChange={setSearchInput}
-          placeholder="Search pages..."
-          label="Search pages"
+          placeholder="Search Pages"
+          label="Search Pages"
         />
         {q ? (
           <SortSelect

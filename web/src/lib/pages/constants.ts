@@ -50,17 +50,17 @@ export const PAGE_VISIBILITIES = [
   {
     value: "public",
     title: "Public",
-    description: "Anyone, signed in or not, can read this page.",
+    description: "Anyone, signed in or not, can read this Page.",
   },
   {
     value: "internal",
     title: "Members only",
-    description: "Only signed-in students and staff can read this page.",
+    description: "Only signed-in students and staff can read this Page.",
   },
   {
     value: "private",
     title: "Private",
-    description: "Only you and the page's admins can read it.",
+    description: "Only you and the Page's admins can read it.",
   },
 ] as const satisfies readonly {
   value: PageVisibilityValue

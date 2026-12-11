@@ -123,7 +123,7 @@ export function QueryError({
     <StateFrame
       role="alert"
       icon={AlertTriangleIcon}
-      title="Something went wrong"
+      title="Couldn't load this"
       description={describeError(error)}
       className={className}
       action={

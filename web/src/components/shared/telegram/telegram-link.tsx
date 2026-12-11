@@ -59,7 +59,7 @@ function ChallengeDialog({
     >
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Link your Telegram</DialogTitle>
+          <DialogTitle>Link Telegram</DialogTitle>
           <DialogDescription>
             Nuspace sends notifications through the bot, so linking is how you
             hear about replies to your appeals.
@@ -164,7 +164,7 @@ export function TelegramLink({
 
       {connect.isError && (
         <p className="text-caption text-destructive">
-          Could not start linking. Try again.
+          Couldn't start linking. Try again.
         </p>
       )}
 

@@ -42,7 +42,7 @@ export function Launcher() {
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label="All Nuspace services"
+            aria-label="Nuspace sites"
           >
             <LayoutGridIcon className="size-5" aria-hidden />
           </Button>
@@ -50,7 +50,7 @@ export function Launcher() {
       />
       <DropdownMenuContent align="end" className="w-72 p-2">
         <DropdownMenuGroup>
-          <DropdownMenuLabel>All services</DropdownMenuLabel>
+          <DropdownMenuLabel>Nuspace sites</DropdownMenuLabel>
           <div className="grid grid-cols-2 gap-1">
             {ITEMS.map(({ key, name, current }) => {
               return (

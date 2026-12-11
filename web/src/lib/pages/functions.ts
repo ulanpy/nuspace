@@ -850,7 +850,7 @@ export function useVotePage() {
       for (const [key, previous] of context?.snapshots ?? []) {
         queryClient.setQueryData(key, previous)
       }
-      toast.error(apiErrorMessage(error, "Could not update vote. Try again."))
+      toast.error(apiErrorMessage(error, "Couldn't update vote. Try again."))
     },
   })
 }
@@ -895,7 +895,7 @@ export function useToggleSavePage() {
         queryClient.setQueryData(key, previous)
       }
       toast.error(
-        apiErrorMessage(error, "Could not update bookmark. Try again.")
+        apiErrorMessage(error, "Couldn't update bookmark. Try again.")
       )
     },
   })
