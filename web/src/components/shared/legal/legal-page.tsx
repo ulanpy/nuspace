@@ -18,7 +18,7 @@ function ContactLink({
   external?: boolean
 }) {
   const className =
-    "flex flex-col items-center gap-2 rounded-panel border border-border bg-card p-4 text-body transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+    "flex flex-col items-start gap-2 rounded-panel border border-border bg-card p-4 text-body transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
   const body = (
     <>
       <Icon className="size-5" aria-hidden />
@@ -49,10 +49,10 @@ export function LegalPage({ document }: { document: LegalDocument }) {
   return (
     <Page
       title={document.title}
-      description={`Last updated: ${document.lastUpdated}`}
+      description={`Last updated ${document.lastUpdated}`}
       width="prose"
     >
-      <p className="rounded-panel border border-border bg-card p-4 text-body">
+      <p className="text-body">
         {document.introduction}
       </p>
 
@@ -80,12 +80,12 @@ export function LegalPage({ document }: { document: LegalDocument }) {
         ))}
       </div>
 
-      <section className="space-y-6 border-t border-border pt-8">
+      <section className="space-y-4">
         <h2 className="text-headline">Contact</h2>
         <p className="text-body text-muted-foreground">
           {document.contact.message}
         </p>
-        <div className="grid gap-4 text-center sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-3">
           <ContactLink
             href={`mailto:${document.contact.email}`}
             icon={MailIcon}
