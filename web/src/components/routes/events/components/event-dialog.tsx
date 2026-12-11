@@ -19,10 +19,12 @@ import {
   eventGoogleCalendarUrl,
   eventPolicyLabel,
   formatEventDateRange,
+  formatEventDay,
+  formatEventTime,
   getEventTiming,
 } from "@/lib/events"
 import { selectMedia } from "@/lib/media/functions"
-import { cn, formatCampusDate, formatCampusTime } from "@/lib/utils"
+import { cn } from "@/lib/utils"
 import { ExternalLink } from "@/components/shared/external-link"
 import { Markdown } from "@/components/shared/markdown/renderer"
 import { ResilientImage } from "@/components/shared/media/resilient-image"
@@ -258,8 +260,8 @@ export function EventDialog({
                   />
                   <span>
                     {isRecruitment
-                      ? `Apply by ${formatCampusDate(event.end_datetime)}, ${formatCampusTime(event.end_datetime)}`
-                      : `${formatEventDateRange(event.start_datetime, event.end_datetime)}, ${formatCampusTime(event.start_datetime)}`}
+                      ? `Apply by ${formatEventDay(event.end_datetime)}, ${formatEventTime(event.end_datetime)}`
+                      : formatEventDateRange(event.start_datetime, event.end_datetime)}
                   </span>
                 </li>
                 <li className="flex items-start gap-2">
@@ -324,7 +326,7 @@ export function EventDialog({
               <Button
                 disabled={isTogglingGoing}
                 aria-pressed={event.is_going}
-                title={event.is_going ? "Tap to cancel" : undefined}
+                title={event.is_going ? "Mark as not going" : undefined}
                 onClick={onToggleGoing}
                 className={cn(
                   "h-11 w-full sm:w-auto",
@@ -406,11 +408,11 @@ export function EventUnavailableDialog({ onClose }: { onClose: () => void }) {
 
             className="font-serif text-headline"
           >
-            This event isn’t here
+            This event isn’t available
           </DialogTitle>
           <p className="mt-2 text-stone-700">
-            It may have been taken down, or the link is wrong. The board has
-            everything that is up.
+            It may have been removed, or the link is wrong. Go back to the board
+            to see current events.
           </p>
         </article>
       </div>

@@ -19,6 +19,9 @@ interface EventFormDialogProps {
   onSaved?: (event: Event) => void
 }
 
+const POSTER_FAILED =
+  "Event saved, but the poster didn’t upload. Edit the event to add it."
+
 /**
  * The create/edit dialog, with its mutations.
  *
@@ -55,7 +58,7 @@ export function EventFormDialog({
     >
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>{event ? "Edit event" : "Create an event"}</DialogTitle>
+          <DialogTitle>{event ? "Edit event" : "Create event"}</DialogTitle>
         </DialogHeader>
 
         {open && (
@@ -65,7 +68,7 @@ export function EventFormDialog({
             isPending={isPending}
             submitError={
               error
-                ? apiErrorMessage(error, "Could not save the event. Try again.")
+                ? apiErrorMessage(error, "Couldn’t save the event. Try again.")
                 : null
             }
             onCancel={close}
@@ -79,7 +82,7 @@ export function EventFormDialog({
                       close()
                       if (result.mediaStatus === "failed") {
                         toast.warning(
-                          "Event saved, but its image could not be uploaded. You can add it by editing the event."
+                          POSTER_FAILED
                         )
                       }
                     },
@@ -94,7 +97,7 @@ export function EventFormDialog({
                       close()
                       if (result.mediaStatus === "failed") {
                         toast.warning(
-                          "Event saved, but its image could not be uploaded. You can add it by editing the event."
+                          POSTER_FAILED
                         )
                       }
                     },

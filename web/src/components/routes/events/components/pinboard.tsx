@@ -25,6 +25,23 @@ export interface BoardFilterOption<T extends string> {
   label: string
 }
 
+/** What an empty board says for the filter that emptied it. */
+function emptyLine(time: string, recruitmentOnly: boolean) {
+  if (recruitmentOnly) return "No club recruitments right now."
+  switch (time) {
+    case "today":
+      return "Nothing on today."
+    case "week":
+      return "Nothing pinned for this week."
+    case "month":
+      return "Nothing pinned for this month."
+    case "past":
+      return "No past events yet."
+    default:
+      return "No upcoming events yet. Create one to get started."
+  }
+}
+
 /** A highlighter pen over the chosen word. */
 function Highlighted({
   active,
@@ -265,9 +282,7 @@ export function EventPinboard<T extends string>({
               <Note id={-2}>
                 <h2 className="text-headline">Nothing pinned yet</h2>
                 <p className="font-sans text-meta text-stone-600">
-                  {time === "upcoming" && !recruitmentOnly
-                    ? "New events will show up here."
-                    : "Try a wider range."}
+                  {emptyLine(time, recruitmentOnly)}
                 </p>
               </Note>
             </div>
@@ -306,7 +321,7 @@ export function EventPinboard<T extends string>({
             <div className="mx-auto mt-12 w-52">
               <Note id={-3}>
                 <p className="text-title text-balance">
-                  That&rsquo;s everything on the board
+                  No more events
                 </p>
               </Note>
             </div>

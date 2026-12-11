@@ -282,41 +282,118 @@ export interface EventTiming {
   detail: string
 }
 
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const
+const MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+] as const
+
+const campusFormat = new Intl.DateTimeFormat("en-CA", {
+  timeZone: CAMPUS_TIME_ZONE,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+})
+
 /**
- * The metadata answers when someone should arrive. A multi-day end date is
- * essential context, while its end time stays in the live status badge.
+ * The one place an instant becomes calendar fields for display: always campus
+ * time, 24-hour, with fixed English month and weekday names so the output does
+ * not depend on the browser's ICU data.
  */
-export function formatEventDateRange(start: string, end: string): string {
-  const parts = (iso: string) => {
-    const values = new Intl.DateTimeFormat("en-GB", {
-      timeZone: CAMPUS_TIME_ZONE,
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    }).formatToParts(new Date(iso))
-    const value = (type: Intl.DateTimeFormatPartTypes) =>
-      values.find((part) => part.type === type)?.value ?? ""
+function campusFields(input: string | number | Date) {
+  const parts = campusFormat.formatToParts(
+    typeof input === "string" || typeof input === "number"
+      ? new Date(input)
+      : input
+  )
+  const value = (type: Intl.DateTimeFormatPartTypes) =>
+    Number(parts.find((part) => part.type === type)?.value)
+  const year = value("year")
+  const month = value("month")
+  const day = value("day")
+  return {
+    year,
+    month: MONTHS[month - 1],
+    day,
+    weekday: WEEKDAYS[new Date(Date.UTC(year, month - 1, day)).getUTCDay()],
+    time: `${String(value("hour")).padStart(2, "0")}:${String(value("minute")).padStart(2, "0")}`,
+    key: `${String(year)}-${String(month)}-${String(day)}`,
+  }
+}
 
-    return {
-      day: value("day"),
-      month: value("month"),
-      year: value("year"),
-    }
+/** "12 Dec 2026" */
+export function formatEventDate(iso: string | Date): string {
+  const { day, month, year } = campusFields(iso)
+  return `${String(day)} ${month} ${String(year)}`
+}
+
+/** "Fri 12 Dec" */
+export function formatEventDay(iso: string): string {
+  const { weekday, day, month } = campusFields(iso)
+  return `${weekday} ${String(day)} ${month}`
+}
+
+/** "18:00" */
+export function formatEventTime(iso: string): string {
+  return campusFields(iso).time
+}
+
+/** The parts of a poster's big date block: `{ day: "12", month: "Dec" }`. */
+export function eventDateParts(iso: string): { day: string; month: string } {
+  const { day, month } = campusFields(iso)
+  return { day: String(day), month }
+}
+
+/**
+ * A `YYYY-MM-DD` form value as "12 Dec 2026". Read at noon UTC so the campus
+ * calendar day is the same day whatever the browser's time zone is.
+ */
+export function formatEventDateValue(value: string): string {
+  const [year, month, day] = value.split("-").map(Number)
+  return formatEventDate(new Date(Date.UTC(year, month - 1, day, 12)))
+}
+
+/**
+ * When an event happens. One day: "Fri 12 Dec, 18:00–20:00" (with year when
+ * not the current year). Several days: "12 Dec, 18:00 – 14 Dec", keeping the
+ * start time and adding years when outside the current year. The end time of a
+ * multi-day event stays in the live status badge.
+ */
+export function formatEventDateRange(
+  start: string,
+  end: string,
+  now: number | Date = Date.now()
+): string {
+  const from = campusFields(start)
+  const to = campusFields(end)
+  const currentYear = campusFields(now).year
+
+  if (from.key === to.key) {
+    const year = from.year === currentYear ? "" : ` ${String(from.year)}`
+    return `${from.weekday} ${String(from.day)} ${from.month}${year}, ${from.time}–${to.time}`
   }
 
-  const startDate = parts(start)
-  const endDate = parts(end)
+  const fromDate = `${String(from.day)} ${from.month}`
+  const toDate = `${String(to.day)} ${to.month}`
 
-  if (startDate.year === endDate.year && startDate.month === endDate.month) {
-    if (startDate.day === endDate.day)
-      return `${startDate.day} ${startDate.month} ${startDate.year}`
-    return `${startDate.day}–${endDate.day} ${endDate.month} ${endDate.year}`
-  }
+  if (from.year !== to.year)
+    return `${fromDate} ${String(from.year)}, ${from.time} – ${toDate} ${String(to.year)}`
 
-  if (startDate.year === endDate.year)
-    return `${startDate.day} ${startDate.month} – ${endDate.day} ${endDate.month} ${endDate.year}`
-
-  return `${startDate.day} ${startDate.month} ${startDate.year} – ${endDate.day} ${endDate.month} ${endDate.year}`
+  const year = to.year === currentYear ? "" : ` ${String(to.year)}`
+  return `${fromDate}, ${from.time} – ${toDate}${year}`
 }
 
 function formatDuration(milliseconds: number): string {
