@@ -342,7 +342,7 @@ export function ProfileScreen({
                   type="button"
                   size="icon-xs"
                   variant="secondary"
-                  aria-label="Edit Profile photo"
+                  aria-label="Edit profile photo"
                   className="absolute right-0 bottom-0 rounded-full border shadow-sm"
                   onClick={() => setAvatarDialogOpen(true)}
                 >

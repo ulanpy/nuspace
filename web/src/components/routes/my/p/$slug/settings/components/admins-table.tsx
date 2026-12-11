@@ -487,9 +487,9 @@ export function AdminsTable({
       <ConfirmDialog
         open={isConfirmingLeave}
         onOpenChange={setIsConfirmingLeave}
-        title="Leave this Page?"
+        title="Leave this page?"
         description="You will lose admin access to this Page until someone adds you again."
-        confirmLabel="Leave Page"
+        confirmLabel="Leave page"
         isPending={leavePage.isPending}
         onConfirm={() => {
           leavePage.mutate(slug, {

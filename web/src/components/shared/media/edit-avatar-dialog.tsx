@@ -48,7 +48,7 @@ function EditAvatarDialogBody({
   return (
     <>
       <DialogHeader>
-        <DialogTitle>Edit Profile photo</DialogTitle>
+        <DialogTitle>Edit profile photo</DialogTitle>
         <DialogDescription>
           Recommended: 400 × 400 px (1:1). Other sizes are center-cropped to
           fit.

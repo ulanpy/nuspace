@@ -203,7 +203,7 @@ export function ProfileSettingsScreen() {
     return (
       <Page title="Profile settings" width="prose">
         <p className="text-body text-destructive">
-          Couldn't load your Profile settings. Refresh the page and try again.
+          Couldn't load your profile settings. Refresh the page and try again.
         </p>
       </Page>
     )
