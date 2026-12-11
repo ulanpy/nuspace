@@ -6,6 +6,8 @@ import { PeopleDirectoryScreen } from "@/components/routes/my/people"
 
 const peopleSearchSchema = z.object({
   q: z.string().optional().catch(undefined),
+  /** Omitted for the default, "name" (Name A-Z). */
+  sort: z.enum(["newest"]).optional().catch(undefined),
 })
 
 export type PeopleSearch = z.infer<typeof peopleSearchSchema>

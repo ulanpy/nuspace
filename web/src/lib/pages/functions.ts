@@ -22,11 +22,13 @@ import type {
   Page,
   PageAdminSort,
   PageCreate,
+  PageListSort,
   PageOrder,
   PageOwnership,
   PageSort,
   PageUpdate,
   PageVisibilityValue,
+  SavedPageSort,
   PageVoteValue,
 } from "./types"
 import { MAX_PAGES_PER_OWNER, PAGE_OWNERSHIP } from "./constants"
@@ -41,8 +43,48 @@ import { hostOf, serviceByKey } from "@/lib/hosts"
  * one query meant two things, so every caller had to be trusted to pass the
  * right combination, and the My Pages "All" tab passed none at all.
  */
+/**
+ * The API's `sort` / `order` for a list's sort word. `undefined` means the
+ * list's default order (the server applies it), which is what a keyword gets:
+ * the server ranks by relevance and ignores `sort`.
+ */
+export function pageListSortParams(sort: PageListSort | undefined): {
+  sort?: PageSort
+  order?: PageOrder
+} {
+  switch (sort) {
+    case "votes":
+      return { sort: "vote_score", order: "desc" }
+    case "updated":
+      return { sort: "updated_at", order: "desc" }
+    case "newest":
+      return { sort: "created_at", order: "desc" }
+    case "name":
+      return { sort: "name", order: "asc" }
+    default:
+      return {}
+  }
+}
+
+/** The Saved tab's `sort` param. */
+export function savedPageSortParam(
+  sort: PageListSort | undefined
+): SavedPageSort | undefined {
+  return sort === "name" ? "name" : sort === "saved" ? "saved_at" : undefined
+}
+
 export function fetchBrowsablePages(
-  { keyword, hasContent }: { keyword?: string; hasContent?: boolean },
+  {
+    keyword,
+    hasContent,
+    sort,
+    order,
+  }: {
+    keyword?: string
+    hasContent?: boolean
+    sort?: PageSort
+    order?: PageOrder
+  },
   { page, size }: { page: number; size: number }
 ) {
   return unwrap(
@@ -52,6 +94,8 @@ export function fetchBrowsablePages(
           page,
           size,
           keyword,
+          sort,
+          order,
           ...(hasContent ? { has_content: true } : {}),
         },
       },
@@ -101,9 +145,11 @@ export function fetchSavedPages(
   {
     keyword,
     visibility,
+    sort,
   }: {
     keyword?: string
     visibility?: PageVisibilityValue[]
+    sort?: SavedPageSort
   },
   { page, size }: { page: number; size: number }
 ) {
@@ -115,6 +161,7 @@ export function fetchSavedPages(
           size,
           keyword,
           visibility,
+          sort,
         },
       },
     })

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { Link } from "@tanstack/react-router"
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query"
 import {
@@ -17,12 +17,17 @@ import {
 import { toast } from "sonner"
 
 import { apiErrorMessage } from "@/api/errors"
+import type { ProfileSearch } from "@/routes/_app/_account/my/u/$handle"
 import { qk } from "@/api/query-keys"
 import { EditAvatarDialog } from "@/components/shared/media/edit-avatar-dialog"
 import { EditBannerDialog } from "@/components/shared/media/edit-banner-dialog"
 import { ResilientImage } from "@/components/shared/media/resilient-image"
 import type { ImageDraftChoice } from "@/components/shared/media/use-cropped-image-draft"
-import { MultiFilter, SearchFilter } from "@/components/shared/list-filters"
+import {
+  MultiFilter,
+  SearchFilter,
+  SortSelect,
+} from "@/components/shared/list-filters"
 import { Page } from "@/components/shared/page"
 import { PageAction } from "@/components/shared/page/action"
 import { CardGrid, CardGridSkeleton } from "@/components/shared/page/card-grid"
@@ -45,9 +50,21 @@ import { Textarea } from "@/components/ui/textarea"
 import { useDebounced } from "@/hooks/use-debounced"
 import { useInfiniteList } from "@/hooks/use-infinite-list"
 import { useSession } from "@/hooks/use-session"
-import { fetchMyPages, fetchSavedPages, pageOwnership } from "@/lib/pages"
-import { PAGE_VISIBILITY_FILTERS } from "@/lib/pages/constants"
-import type { PageOwnership, PageVisibilityValue } from "@/lib/pages/types"
+import {
+  fetchMyPages,
+  fetchSavedPages,
+  pageListSortParams,
+  pageOwnership,
+  savedPageSortParam,
+} from "@/lib/pages"
+import {
+  DEFAULT_MY_PAGES_SORT,
+  DEFAULT_SAVED_PAGES_SORT,
+  MY_PAGES_SORT_OPTIONS,
+  PAGE_VISIBILITY_FILTERS,
+  SAVED_PAGES_SORT_OPTIONS,
+} from "@/lib/pages/constants"
+import type { PageListSort, PageVisibilityValue } from "@/lib/pages/types"
 import { beginLogin } from "@/lib/user"
 import {
   MAX_BIO,
@@ -86,7 +103,20 @@ function useMediaSlotActions(slot: ProfileMediaSlot) {
   }
 }
 
-export function ProfileScreen({ handle }: { handle: string }) {
+interface ProfileScreenProps {
+  handle: string
+  search: ProfileSearch
+  onSearchChange: (
+    updater: (previous: ProfileSearch) => ProfileSearch,
+    replace?: boolean
+  ) => void
+}
+
+export function ProfileScreen({
+  handle,
+  search,
+  onSearchChange,
+}: ProfileScreenProps) {
   const { data: profile } = useSuspenseQuery(profileQueryOptions(handle))
   const session = useSession()
   const isPrivate = profile.is_private
@@ -115,28 +145,61 @@ export function ProfileScreen({ handle }: { handle: string }) {
   )
   const [linkError, setLinkError] = useState<string | null>(null)
 
-  const [roleTab, setRoleTab] = useState<PageOwnership | "saved">("owner")
-  const [visibilities, setVisibilities] = useState<PageVisibilityValue[]>([])
-  const [pageQuery, setPageQuery] = useState("")
+  // Tab, search, visibility and sort live in the URL (see the route's search
+  // schema). Only the text box keeps local state, debounced into `q`.
+  const roleTab = search.tab ?? "owner"
+  const q = search.q
+  const visibilities = useMemo<PageVisibilityValue[]>(
+    () => search.visibility ?? [],
+    [search.visibility]
+  )
+  const [pageQuery, setPageQuery] = useState(q ?? "")
   const debouncedPageQuery = useDebounced(pageQuery)
 
+  const [previousQuery, setPreviousQuery] = useState(q)
+  if (previousQuery !== q) {
+    setPreviousQuery(q)
+    setPageQuery(q ?? "")
+  }
+
+  useEffect(() => {
+    onSearchChange(
+      (previous) => ({ ...previous, q: debouncedPageQuery || undefined }),
+      true
+    )
+  }, [debouncedPageQuery, onSearchChange])
+
   const isSavedTab = roleTab === "saved"
+  const defaultSort: PageListSort = isSavedTab
+    ? DEFAULT_SAVED_PAGES_SORT
+    : DEFAULT_MY_PAGES_SORT
+  const sortOptions = isSavedTab
+    ? SAVED_PAGES_SORT_OPTIONS
+    : MY_PAGES_SORT_OPTIONS
+  // A URL carrying the other tab's sort (e.g. "saved" on Owned) falls back.
+  const sort: PageListSort = sortOptions.some(
+    (option) => option.value === search.sort
+  )
+    ? (search.sort ?? defaultSort)
+    : defaultSort
 
   const ownerFilters = useMemo(
     () => ({
       role: roleTab === "saved" ? undefined : roleTab,
       visibility: visibilities.length > 0 ? visibilities : undefined,
-      keyword: debouncedPageQuery || undefined,
+      keyword: q || undefined,
+      ...pageListSortParams(sort),
     }),
-    [roleTab, visibilities, debouncedPageQuery]
+    [roleTab, visibilities, q, sort]
   )
 
   const savedFilters = useMemo(
     () => ({
       visibility: visibilities.length > 0 ? visibilities : undefined,
-      keyword: debouncedPageQuery || undefined,
+      keyword: q || undefined,
+      sort: savedPageSortParam(sort),
     }),
-    [visibilities, debouncedPageQuery]
+    [visibilities, q, sort]
   )
 
   const myPagesList = useInfiniteList({
@@ -149,13 +212,6 @@ export function ProfileScreen({ handle }: { handle: string }) {
         ? fetchSavedPages(savedFilters, page)
         : fetchMyPages(ownerFilters, page),
   })
-
-  const filteredOwnedPages = useMemo(() => {
-    if (visibilities.length === 0) return myPagesList.items
-    return myPagesList.items.filter((item) =>
-      visibilities.includes(item.visibility)
-    )
-  }, [myPagesList.items, visibilities])
 
   const hasActiveFilters =
     visibilities.length > 0 || pageQuery.trim().length > 0
@@ -542,7 +598,12 @@ export function ProfileScreen({ handle }: { handle: string }) {
                     next === "admin" ||
                     next === "saved"
                   ) {
-                    setRoleTab(next)
+                    // Each tab has its own sort options, so the sort resets.
+                    onSearchChange((previous) => ({
+                      ...previous,
+                      tab: next === "owner" ? undefined : next,
+                      sort: undefined,
+                    }))
                   }
                 }}
               >
@@ -565,13 +626,28 @@ export function ProfileScreen({ handle }: { handle: string }) {
                   label="Visibility"
                   selected={visibilities}
                   options={PAGE_VISIBILITY_FILTERS}
-                  onChange={setVisibilities}
+                  onChange={(next) => {
+                    onSearchChange((previous) => ({
+                      ...previous,
+                      visibility: next.length > 0 ? next : undefined,
+                    }))
+                  }}
+                />
+                <SortSelect
+                  value={sort}
+                  options={sortOptions}
+                  onChange={(next) => {
+                    onSearchChange((previous) => ({
+                      ...previous,
+                      sort: next === defaultSort ? undefined : next,
+                    }))
+                  }}
                 />
               </div>
             </div>
 
             <InfiniteList
-              items={filteredOwnedPages}
+              items={myPagesList.items}
               getKey={(page) => page.id}
               renderItem={(page) => {
                 const canEditPage = page.permissions.can_edit
@@ -663,7 +739,11 @@ export function ProfileScreen({ handle }: { handle: string }) {
                       <Button
                         variant="outline"
                         onClick={() => {
-                          setVisibilities([])
+                          onSearchChange((previous) => ({
+                            ...previous,
+                            visibility: undefined,
+                            q: undefined,
+                          }))
                           setPageQuery("")
                         }}
                       >

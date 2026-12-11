@@ -3344,7 +3344,7 @@ export interface components {
         };
         /**
          * PageSort
-         * @description The columns `/pages/mine` may be ordered by.
+         * @description The columns `/pages` and `/pages/mine` may be ordered by.
          *
          *     An enum, not a bare string, so that FastAPI rejects anything else with a
          *     422 and the OpenAPI doc lists the valid values — and so the repository's
@@ -3352,7 +3352,19 @@ export interface components {
          *     string literals that nothing checks agree.
          * @enum {string}
          */
-        PageSort: "name" | "created_at" | "visibility";
+        PageSort: "name" | "created_at" | "updated_at" | "vote_score" | "visibility";
+        /**
+         * SavedPageSort
+         * @description The orders `/pages/saved` may use: when you saved it, or by name.
+         * @enum {string}
+         */
+        SavedPageSort: "saved_at" | "name";
+        /**
+         * ProfileSort
+         * @description The orders the People directory may use.
+         * @enum {string}
+         */
+        ProfileSort: "name" | "newest";
         /** PageTemplateListItem */
         PageTemplateListItem: {
             /** Id */
@@ -4726,6 +4738,8 @@ export interface operations {
                 keyword?: string | null;
                 /** @description Only Pages with non-empty blocks */
                 has_content?: boolean;
+                sort?: components["schemas"]["PageSort"] | null;
+                order?: "asc" | "desc";
             };
             header?: never;
             path?: never;
@@ -4898,6 +4912,7 @@ export interface operations {
                 /** @description Search keyword for saved pages */
                 keyword?: string | null;
                 visibility?: components["schemas"]["PageVisibility"][] | null;
+                sort?: components["schemas"]["SavedPageSort"] | null;
             };
             header?: never;
             path?: never;
@@ -5480,6 +5495,7 @@ export interface operations {
                 keyword?: string | null;
                 page?: number;
                 size?: number;
+                sort?: components["schemas"]["ProfileSort"] | null;
             };
             header?: never;
             path?: never;
@@ -7299,6 +7315,7 @@ export interface operations {
                 keyword?: string | null;
                 page?: number;
                 size?: number;
+                sort?: components["schemas"]["ProfileSort"] | null;
             };
             header?: never;
             path?: never;

@@ -30,7 +30,7 @@ class DatabaseProfilePagesReader(ProfilePagesReader):
                     await session.execute(
                         select(Page)
                         .where(Page.owner == owner_sub)
-                        .order_by(Page.created_at.desc(), Page.id.desc())
+                        .order_by(Page.updated_at.desc(), Page.id.asc())
                     )
                 )
                 .scalars()

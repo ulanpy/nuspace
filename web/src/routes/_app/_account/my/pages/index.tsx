@@ -6,6 +6,11 @@ import { PagesDirectoryScreen } from "@/components/routes/my/pages"
 
 const pagesSearchSchema = z.object({
   q: z.string().optional().catch(undefined),
+  /** Omitted for the default, "votes" (Most voted). */
+  sort: z
+    .enum(["updated", "newest", "name"])
+    .optional()
+    .catch(undefined),
 })
 
 export type PagesSearch = z.infer<typeof pagesSearchSchema>

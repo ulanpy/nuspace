@@ -49,3 +49,11 @@ export type PageOrder = NonNullable<MyPagesQuery["order"]>
 export type PageVoteValue = -1 | 0 | 1
 export type PageVoteResponse = components["schemas"]["PageVoteResponse"]
 export type PageSaveResponse = components["schemas"]["PageSaveResponse"]
+
+export type SavedPageSort = components["schemas"]["SavedPageSort"]
+
+/**
+ * The orders a Pages list offers, as the user names them. The URL stores this
+ * word; `pageListSortParams` turns it into the API's `sort` / `order` pair.
+ */
+export type PageListSort = "votes" | "updated" | "newest" | "name" | "saved"

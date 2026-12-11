@@ -40,3 +40,12 @@ export const PROFILE_VISIBILITY_COPY: Record<PageVisibilityValue, string> = {
  * `PROFILE_MEDIA_ENTITY_ID` in the backend: a `sub` is not a bigint.
  */
 export const PROFILE_MEDIA_ENTITY_ID = 0
+
+/** The orders the People directory offers; the first is the default. */
+export const PEOPLE_SORT_OPTIONS = [
+  { value: "name", label: "Name A–Z" },
+  { value: "newest", label: "Newest members" },
+] as const satisfies readonly { value: "name" | "newest"; label: string }[]
+
+export const PEOPLE_SORT_VALUES = ["name", "newest"] as const
+export const DEFAULT_PEOPLE_SORT = "name" as const
