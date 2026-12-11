@@ -14,7 +14,7 @@ import { toast } from "sonner"
 import type { ReactNode } from "react"
 
 import type { ScheduleSearch } from "@/routes/_app/courses/planner"
-import { semestersQueryOptions } from "@/lib/courses"
+import { formatTerm, semestersQueryOptions } from "@/lib/courses"
 import {
   plannerPlansQueryOptions,
   plannerQueryOptions,
@@ -182,14 +182,14 @@ function PlannerView({
   const copyShortlist = async () => {
     const text = formatScheduleShortlist(planner)
     if (!text) {
-      toast.error("Select at least one section before copying")
+      toast.error("Choose a section before copying")
       return
     }
     try {
       await navigator.clipboard.writeText(text)
-      toast.success("Schedule copied as text")
+      toast.success("Schedule copied")
     } catch {
-      toast.error("Could not access the clipboard")
+      toast.error("Couldn't copy to the clipboard. Check browser permissions and try again.")
     }
   }
 
@@ -207,7 +207,7 @@ function PlannerView({
                 },
                 onError: () => {
                   toast.error(
-                    "Undo was incomplete; the latest server state has been reloaded"
+                    "Couldn't restore every selection. Your plan shows the latest saved state."
                   )
                 },
               })
@@ -254,7 +254,7 @@ function PlannerView({
                 />
                 <DropdownMenuContent align="end" className="w-64">
                   <DropdownMenuGroup>
-                    <DropdownMenuLabel>Course actions</DropdownMenuLabel>
+                    <DropdownMenuLabel>Plan actions</DropdownMenuLabel>
                     <DropdownMenuItem
                       className="items-start py-2"
                       disabled={autoBuild.isPending || noCourses}
@@ -268,7 +268,7 @@ function PlannerView({
                       <div className="min-w-0">
                         <p className="leading-none font-medium">Auto-build</p>
                         <p className="mt-1 text-caption font-normal text-muted-foreground">
-                          Pick a conflict-free set of sections.
+                          Choose sections that do not overlap.
                         </p>
                       </div>
                     </DropdownMenuItem>
@@ -284,7 +284,7 @@ function PlannerView({
                       <div className="min-w-0">
                         <p className="leading-none font-medium">Reset plan</p>
                         <p className="mt-1 text-caption font-normal text-muted-foreground">
-                          Remove every course and section in this plan.
+                          Remove all courses and sections from this plan.
                         </p>
                       </div>
                     </DropdownMenuItem>
@@ -296,7 +296,7 @@ function PlannerView({
             <div className="mt-3 space-y-2">
               {noCourses && (
                 <p className="text-meta text-muted-foreground">
-                  Search above and add a course to start planning.
+                  Search above to add your first course.
                 </p>
               )}
               {planner.courses.map((course) => (
@@ -370,8 +370,8 @@ function PlannerView({
 
         {autoBuild.data && autoBuild.data.unscheduled_courses.length > 0 && (
           <p className="rounded-panel border border-warning bg-warning/10 p-3 text-body">
-            Could not fit {autoBuild.data.unscheduled_courses.join(", ")}{" "}
-            without a conflict — pick their sections by hand.
+            Couldn't fit {autoBuild.data.unscheduled_courses.join(", ")}{" "}
+            without an overlap. Choose their sections yourself.
           </p>
         )}
 
@@ -421,8 +421,8 @@ function PlannerView({
         {events.length === 0 && (
           <Card className="border-dashed p-8 text-center text-meta text-muted-foreground">
             {noCourses
-              ? "Add a course to start planning your week."
-              : "Choose a section above to add it to your schedule."}
+              ? "Your week appears here once you add a course."
+              : "Choose a section above to add it to your week."}
           </Card>
         )}
       </div>
@@ -430,9 +430,9 @@ function PlannerView({
       <ConfirmDialog
         open={confirmingReset}
         onOpenChange={setConfirmingReset}
-        title="Reset this schedule?"
-        description="Every course and section selection in this plan will be removed. This cannot be undone."
-        confirmLabel="Reset schedule"
+        title="Reset this plan?"
+        description="All courses and section choices in this plan will be removed. This can't be undone."
+        confirmLabel="Reset plan"
         isPending={resetPlanner.isPending}
         onConfirm={() => {
           resetPlanner.mutate(term, {
@@ -509,7 +509,7 @@ export function ScheduleBuilderScreen({
   if (loadState.status === "no-terms") {
     return (
       <p className="text-meta text-muted-foreground">
-        The registrar has not published any terms to plan against yet.
+        The registrar has not published any terms yet. Check back later.
       </p>
     )
   }
@@ -517,8 +517,8 @@ export function ScheduleBuilderScreen({
   if (loadState.status === "no-plans") {
     return (
       <EmptyState
-        title="Could not load a schedule plan"
-        description="The server did not return the default plan it creates for every student."
+        title="Couldn't load your plan"
+        description="Your default plan did not load. Try again."
         action={
           <Button
             variant="outline"
@@ -538,7 +538,7 @@ export function ScheduleBuilderScreen({
 
   const termControl =
     options.length === 1 ? (
-      <Badge variant="secondary">{activeLabel}</Badge>
+      <Badge variant="secondary">{formatTerm(activeLabel)}</Badge>
     ) : (
       <Select
         value={activeTerm}
@@ -555,12 +555,12 @@ export function ScheduleBuilderScreen({
         <SelectTrigger size="sm" aria-label="Term" className="w-auto">
           {/* Without this, the trigger shows registrar id "825" instead of
             a useful term label such as "Fall 2026". */}
-          <SelectValue>{activeLabel}</SelectValue>
+          <SelectValue>{formatTerm(activeLabel)}</SelectValue>
         </SelectTrigger>
         <SelectContent>
           {options.map((option) => (
             <SelectItem key={option.value} value={option.value}>
-              {option.label}
+              {formatTerm(option.label)}
             </SelectItem>
           ))}
         </SelectContent>

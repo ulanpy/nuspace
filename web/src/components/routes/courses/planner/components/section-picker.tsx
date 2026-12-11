@@ -174,8 +174,8 @@ export function SectionPicker({
   const emptyMessage = loading
     ? "Loading sections…"
     : loadSections.isError
-      ? "Could not load sections."
-      : "No sections are available for this course."
+      ? "Couldn't load sections. Try again."
+      : "No sections for this course yet."
 
   return (
     <>
@@ -198,7 +198,7 @@ export function SectionPicker({
               >
                 {group.label}
                 <span className="text-muted-foreground">
-                  {selected?.section_code ?? "Choose slot"}
+                  {selected?.section_code ?? "Choose a section"}
                 </span>
                 <ChevronRightIcon aria-hidden />
               </Button>
@@ -212,7 +212,7 @@ export function SectionPicker({
         <div className="ml-auto">{refresh}</div>
         {hasSections && loadSections.isError && (
           <p role="alert" className="basis-full text-caption text-destructive">
-            Could not refresh the sections.
+            Couldn't refresh sections. Try again.
           </p>
         )}
       </section>
@@ -232,7 +232,7 @@ export function SectionPicker({
             )}
           </SheetTitle>
           <SheetDescription>
-            {normalizeTitle(course.title) || "Choose a time slot."}
+            {normalizeTitle(course.title) || "Choose a section."}
           </SheetDescription>
           {groups.length > 0 && (
             <fieldset
@@ -262,7 +262,7 @@ export function SectionPicker({
         <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-4">
           {selectSections.isError && (
             <p role="alert" className="text-body text-destructive">
-              Could not save your section selection.
+              Couldn't save your section choice. Try again.
             </p>
           )}
           {activeGroup && (

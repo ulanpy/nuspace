@@ -17,6 +17,7 @@ import {
 import type { PlannerSearchResult } from "@/lib/courses/planner"
 import type { SyllabusLinks } from "@/lib/courses/planner"
 import { syllabusLink } from "@/lib/courses/planner"
+import { formatTerm } from "@/lib/courses"
 
 interface CourseSearchProps {
   term: string
@@ -74,24 +75,24 @@ export function CourseSearch({
         onKeyDown={(event) => {
           if (event.key === "Escape") setSearchOpen(false)
         }}
-        placeholder="Search by code (e.g., MATH 161)"
+        placeholder="Search by code, such as MATH 161"
         autoComplete="off"
       />
 
       {addCourse.isError && (
         <p role="alert" className="mt-2 text-body text-destructive">
-          Could not add the course. Try again.
+          Couldn't add this course. Try again.
         </p>
       )}
       {showResults && query.isError && (
         <p className="text-body text-destructive">
-          Course search is unavailable right now.
+          Couldn't search courses. Try again.
         </p>
       )}
 
       {showResults && query.isSuccess && results.length === 0 && (
         <p className="text-meta text-muted-foreground">
-          No courses match that code in {termLabel}.
+          No courses match that code in {formatTerm(termLabel)}.
         </p>
       )}
 

@@ -20,6 +20,7 @@ import {
   useRegistrarPdfSync,
   useRegistrarSync,
 } from "@/lib/courses"
+import { formatTerm } from "@/lib/courses"
 import type { RegistrarSyncResponse } from "@/lib/courses"
 
 function SyncSummary({ result }: { result: RegistrarSyncResponse }) {
@@ -33,7 +34,7 @@ function SyncSummary({ result }: { result: RegistrarSyncResponse }) {
     <p className="text-body">
       Synced {result.total_synced} course
       {result.total_synced === 1 ? "" : "s"}
-      {result.term_label && ` for ${result.term_label}`}
+      {result.term_label && ` for ${formatTerm(result.term_label)}`}
       {changes.length > 0 && ` — ${changes.join(", ")}`}.
     </p>
   )
@@ -57,13 +58,13 @@ export function RegistrarSync() {
   return (
     <div className="space-y-4">
       <FormField
-        label="Schedule semester"
+        label="Term"
         htmlFor="registrar-sync-term"
         helper={
           terms.isPending
-            ? "Loading semesters…"
+            ? "Loading terms…"
             : terms.isSuccess && !terms.data.length
-              ? "The schedule catalog has no available semesters."
+              ? "No terms are available yet."
               : undefined
         }
       >
@@ -73,14 +74,14 @@ export function RegistrarSync() {
           disabled={!terms.data?.length || active.isPending}
         >
           <SelectTrigger id="registrar-sync-term" className="w-full">
-            <SelectValue placeholder="Select a semester">
-              {selectedTerm?.label}
+            <SelectValue placeholder="Select a term">
+              {selectedTerm ? formatTerm(selectedTerm.label) : null}
             </SelectValue>
           </SelectTrigger>
           <SelectContent alignItemWithTrigger={false}>
             {terms.data?.map((term) => (
               <SelectItem key={term.value} value={term.value}>
-                {term.label}
+                {formatTerm(term.label)}
               </SelectItem>
             ))}
           </SelectContent>
@@ -92,7 +93,7 @@ export function RegistrarSync() {
             variant="outline"
             onClick={() => void terms.refetch()}
           >
-            Retry loading semesters
+            Reload terms
           </Button>
         )}
       </FormField>
@@ -109,7 +110,7 @@ export function RegistrarSync() {
           <FormField
             label="Personal schedule PDF"
             htmlFor="schedule-pdf"
-            helper="Download it from the registrar under My Registrar → Personal Schedule, then upload it here."
+            helper="Download it from the registrar under My Registrar → Personal Schedule."
           >
             <Input
               id="schedule-pdf"
@@ -128,7 +129,7 @@ export function RegistrarSync() {
                 setUsePdf(false)
               }}
             >
-              Use my password instead
+              Use password instead
             </Button>
             <Button type="submit" disabled={pdfSync.isPending || !selectedTerm}>
               {pdfSync.isPending ? (
@@ -176,9 +177,8 @@ export function RegistrarSync() {
           <p className="flex items-start gap-2 text-meta text-muted-foreground">
             <ShieldCheck className="mt-0.5 size-4 shrink-0" aria-hidden />
             <span>
-              Used once to log in to the registrar and never stored — not saved
-              to your account, not written to our database, and not kept after
-              this request finishes.
+              Used once to sign in to the registrar. It is never stored or kept
+              after the request finishes.
             </span>
           </p>
 
@@ -191,7 +191,7 @@ export function RegistrarSync() {
                 setPassword("")
               }}
             >
-              Upload a PDF instead
+              Upload PDF instead
             </Button>
             <Button
               type="submit"

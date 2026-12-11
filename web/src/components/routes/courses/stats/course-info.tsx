@@ -4,6 +4,7 @@ import { ChevronDownIcon } from "lucide-react"
 import { api, unwrap } from "@/api/client"
 import { qk } from "@/api/query-keys"
 import { GradeReportCard } from "@/components/routes/courses/components/grade-report-card"
+import { formatTerm } from "@/lib/courses"
 import { sortTermsNewestFirst } from "@/lib/courses/terms"
 import { ExternalLink } from "@/components/shared/external-link"
 import { PageHeader } from "@/components/shared/page/header"
@@ -31,11 +32,13 @@ function Filter({
   label,
   value,
   options,
+  format = (option) => option,
   onChange,
 }: {
   label: string
   value: string
   options: string[]
+  format?: (option: string) => string
   onChange: (value: string) => void
 }) {
   return (
@@ -43,7 +46,7 @@ function Filter({
       <DropdownMenuTrigger
         render={
           <Button variant="outline" size="sm" aria-label={label}>
-            {value || label}
+            {value ? format(value) : label}
             <ChevronDownIcon data-icon="inline-end" aria-hidden />
           </Button>
         }
@@ -56,7 +59,7 @@ function Filter({
           <DropdownMenuRadioItem value={ALL}>{label}</DropdownMenuRadioItem>
           {options.map((option) => (
             <DropdownMenuRadioItem key={option} value={option}>
-              {option}
+              {format(option)}
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
@@ -66,7 +69,7 @@ function Filter({
 }
 
 const reportFilters = [
-  { key: "term", label: "All semesters" },
+  { key: "term", label: "All terms" },
   { key: "faculty", label: "All instructors" },
   { key: "section", label: "All sections" },
 ] as const
@@ -151,7 +154,8 @@ export function CourseInfoScreen({
         </Card>
       ) : query.isError ? (
         <EmptyState
-          title="Course info unavailable"
+          title="Couldn't load this course"
+          description="Check your connection and try again."
           action={<Button onClick={() => void query.refetch()}>Retry</Button>}
         />
       ) : course ? (
@@ -196,6 +200,7 @@ export function CourseInfoScreen({
                         label={label}
                         value={filters[key]}
                         options={options}
+                        format={key === "term" ? formatTerm : undefined}
                         onChange={(value) => onFilterChange(key, value)}
                       />
                     ) : null
@@ -215,7 +220,7 @@ export function CourseInfoScreen({
                   <p className="text-meta text-muted-foreground">
                     {reports.length
                       ? "No statistics match these filters."
-                      : "No grade statistics available."}
+                      : "No grade statistics for this course yet."}
                   </p>
                 )}
               </TabsContent>

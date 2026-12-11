@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { CourseLinks } from "@/components/routes/courses/planner/components/course-links"
 
+import { formatTerm } from "@/lib/courses"
 import { useRemovePlannerCourse } from "@/lib/courses/planner"
 import { normalizeTitle } from "@/lib/courses/planner/schedule"
 import type { PlannerCourse } from "@/lib/courses/planner"
@@ -30,7 +31,11 @@ export function ShortlistCard({
   const selectedCount = course.sections.filter(
     (section) => section.is_selected
   ).length
-  const meta = [course.school, course.term_label, course.level].filter(Boolean)
+  const meta = [
+    course.school,
+    course.term_label ? formatTerm(course.term_label) : null,
+    course.level,
+  ].filter(Boolean)
 
   return (
     <div

@@ -55,11 +55,11 @@ export function CourseTemplateTools({
             { course: registered, studentSub: user.sub },
             {
               onSuccess: () => {
-                toast.success("Assignment setup shared")
+                toast.success("Assignment setup shared with classmates")
               },
               onError: (error) => {
                 toast.error(
-                  apiErrorMessage(error, "Could not share this setup.")
+                  apiErrorMessage(error, "Couldn't share this setup. Try again.")
                 )
               },
             }
@@ -88,7 +88,7 @@ export function CourseTemplateTools({
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
           <DialogHeader>
-            <DialogTitle>Import an assignment setup</DialogTitle>
+            <DialogTitle>Import assignment setup</DialogTitle>
             <DialogDescription>
               Copy assignment names and weights shared for{" "}
               {registered.course.course_code}. Your scores are never shared.
@@ -104,7 +104,7 @@ export function CourseTemplateTools({
                 <div className="space-y-3">
                   {templates.length === 0 && (
                     <p className="rounded-lg border border-dashed p-6 text-center text-meta text-muted-foreground">
-                      No classmate has shared a setup on this page yet.
+                      No classmate has shared a setup for this course yet.
                     </p>
                   )}
                   {templates.map((template) => (
@@ -118,7 +118,11 @@ export function CourseTemplateTools({
                             {template.student.name} {template.student.surname}
                           </p>
                           <p className="text-caption text-muted-foreground">
-                            {template.template_items.length} assignments ·{" "}
+                            {template.template_items.length}{" "}
+                            {template.template_items.length === 1
+                              ? "assignment"
+                              : "assignments"}{" "}
+                            ·{" "}
                             {template.template_items
                               .reduce(
                                 (sum, item) =>
@@ -181,8 +185,8 @@ export function CourseTemplateTools({
         onOpenChange={(next) => {
           if (!next && !importTemplate.isPending) setImporting(null)
         }}
-        title="Replace this course's assignments?"
-        description="Importing replaces every assignment currently entered for this course. Scores are not imported."
+        title="Replace assignments?"
+        description="Importing replaces every assignment in this course. Scores are not imported."
         confirmLabel="Replace assignments"
         isPending={importTemplate.isPending}
         onConfirm={() => {
@@ -200,7 +204,7 @@ export function CourseTemplateTools({
               },
               onError: (error) => {
                 toast.error(
-                  apiErrorMessage(error, "Could not import this setup.")
+                  apiErrorMessage(error, "Couldn't import this setup. Try again.")
                 )
               },
             }

@@ -12,7 +12,7 @@ import {
   nextUp,
   pendingCount,
 } from "@/lib/courses/gpa"
-import type { RegisteredCourse } from "@/lib/courses"
+import { formatTerm, type RegisteredCourse } from "@/lib/courses"
 import { CourseTemplateTools } from "./course-template-tools"
 
 /**
@@ -44,7 +44,7 @@ export function CourseSummary({
   )
 
   const rows = [
-    { label: "Term", value: course.term || "—" },
+    { label: "Term", value: formatTerm(course.term) || "—" },
     { label: "School", value: course.school || "—" },
     { label: "ECTS", value: course.credits ? String(course.credits) : "—" },
     {
@@ -64,7 +64,7 @@ export function CourseSummary({
     >
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-meta font-medium text-muted-foreground">
-          Course summary
+          Summary
         </h2>
         {isExcluded && (
           <span className="text-caption font-medium text-muted-foreground">
@@ -103,8 +103,8 @@ export function CourseSummary({
       </div>
       {isExcluded && (
         <p className="text-caption text-muted-foreground">
-          Left out of the GPA above until you include it again or reload the
-          page. Nothing is saved.
+          Left out of the GPA above until you include it again or reload.
+          This is not saved.
         </p>
       )}
 

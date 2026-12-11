@@ -109,7 +109,7 @@ function RequirementsTable({ program }: { program: AuditProgram }) {
             <th className="px-3 py-2 font-medium">Course</th>
             <th className="px-3 py-2 font-medium">Name</th>
             <th className="px-3 py-2 text-right font-medium whitespace-nowrap">
-              Req credits
+              Credits needed
             </th>
             <th className="px-3 py-2 text-center font-medium whitespace-nowrap">
               Min grade
@@ -187,9 +187,9 @@ function RequirementsTable({ program }: { program: AuditProgram }) {
 }
 
 const STATUS_SORT_TITLE: Record<StatusSort, string> = {
-  pending: "Sorted with outstanding first. Click to put satisfied first.",
-  satisfied: "Sorted with satisfied first. Click for the original order.",
-  source: "Original order. Click to put outstanding first.",
+  pending: "Pending first. Select to show satisfied first.",
+  satisfied: "Satisfied first. Select for the original order.",
+  source: "Original order. Select to show pending first.",
 }
 
 function RequirementsDialog({
@@ -220,8 +220,8 @@ function RequirementsDialog({
         <DialogHeader>
           <DialogTitle>{program?.name} requirements</DialogTitle>
           <DialogDescription>
-            Published requirements for the {year} catalogue year. These are the
-            rules used by the audit above.
+            Published requirements for the {year} catalog year. The audit
+            above uses these rules.
           </DialogDescription>
         </DialogHeader>
 
@@ -229,7 +229,7 @@ function RequirementsDialog({
           query={requirements}
           empty={
             <p className="text-meta text-muted-foreground">
-              No published requirements were returned for this programme.
+              No published requirements were returned for this program.
             </p>
           }
         >
@@ -302,8 +302,8 @@ export function AuditResult({ audit }: { audit: AuditResponse }) {
         <Card className="space-y-2 border-warning p-4">
           <h3 className="font-semibold">Transfer credits not matched</h3>
           <p className="text-meta text-muted-foreground">
-            These appear on your transcript but could not be matched to an NU
-            course code, so they count toward nothing below.
+            These are on your transcript but didn't match an NU course code,
+            so they count toward nothing below.
           </p>
           <ul className="space-y-1 text-body">
             {audit.unmapped_tc_courses.map((course) => (
@@ -330,7 +330,7 @@ export function AuditResult({ audit }: { audit: AuditResponse }) {
                 >
                   <SelectTrigger
                     size="sm"
-                    aria-label="Programme"
+                    aria-label="Program"
                     className="w-auto max-w-[360px] min-w-[200px]"
                   >
                     <SelectValue>{programLabel(program)}</SelectValue>
@@ -358,7 +358,7 @@ export function AuditResult({ audit }: { audit: AuditResponse }) {
                     (requirement) => requirement.status !== "Satisfied"
                   ).length
                 }{" "}
-                of {program.results.length} requirements outstanding
+                of {program.results.length} requirements pending
               </p>
 
               <div className="flex flex-wrap items-center gap-2 sm:ml-auto">

@@ -44,7 +44,7 @@ export function CourseList({
         </Badge>
         {excludedCount > 0 && (
           <span className="ml-auto text-caption text-muted-foreground">
-            {excludedCount} excluded from GPA
+            {excludedCount} left out of GPA
           </span>
         )}
       </div>

@@ -205,14 +205,14 @@ export function PlanSwitcher({
 
         {atLimit && (
           <span className="text-meta text-muted-foreground">
-            {String(maxAllowed)} plans is the limit — delete one to add another.
+            You can have {String(maxAllowed)} plans. Delete one to add another.
           </span>
         )}
       </div>
 
       {error && (
         <p className="text-body text-destructive" role="alert">
-          {apiErrorMessage(error, "Could not change your plans. Try again.")}
+          {apiErrorMessage(error, "Couldn't update your plans. Try again.")}
         </p>
       )}
 
@@ -235,7 +235,7 @@ export function PlanSwitcher({
         title="Delete this plan?"
         description={
           active
-            ? `“${active.name}” and the sections chosen in it are removed. Your other plans are untouched.`
+            ? `“${active.name}” and its section choices will be removed. Your other plans stay as they are.`
             : ""
         }
         confirmLabel="Delete plan"
@@ -317,7 +317,7 @@ function RenameDialog({
               renamePlan.isError
                 ? apiErrorMessage(
                     renamePlan.error,
-                    "Could not rename the plan."
+                    "Couldn't rename this plan. Try again."
                   )
                 : undefined
             }

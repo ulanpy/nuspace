@@ -67,7 +67,7 @@ export function CourseOverview({
             </p>
           ) : (
             <p className="text-meta text-muted-foreground">
-              No course description available.
+              No course description yet.
             </p>
           )}
 

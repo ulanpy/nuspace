@@ -448,22 +448,22 @@ export function selectedCourseId(
  */
 export function registrarErrorMessage(error: unknown, action: string): string {
   if (!(error instanceof ApiError)) {
-    return `Something went wrong ${action}.`
+    return `Something went wrong while ${action}. Try again.`
   }
 
   if (error.status === 401 || error.status === 403) {
-    return "The registrar rejected that username or password."
+    return "The registrar rejected that username or password. Check them and try again."
   }
 
   if (error.status === 502 || error.status === 504) {
     // Deliberately does not mention the password: this is the path taken when
     // the registrar is unreachable or its sign-in page changed, and sending
     // someone to reset a working password wastes their time.
-    return `Could not reach the registrar to finish ${action}. This is not a problem with your password — try again shortly.`
+    return `Couldn't reach the registrar while ${action}. Your password is not the problem. Try again in a few minutes.`
   }
 
   if (error.status >= 500) {
-    return `Something went wrong ${action}. This one is on us, not on your credentials.`
+    return `Something went wrong while ${action}. Your credentials are fine. Try again in a few minutes.`
   }
 
   return error.message
@@ -518,6 +518,36 @@ export function formatScheduleTime(item: ScheduleItem): string {
   const format = ({ hh, mm }: { hh: number; mm: number }) =>
     `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`
   return `${format(item.time.start)}–${format(item.time.end)}`
+}
+
+const TERM_SEASONS: Record<string, string> = {
+  FA: "Fall",
+  FALL: "Fall",
+  SP: "Spring",
+  SPRING: "Spring",
+  SU: "Summer",
+  SUMMER: "Summer",
+  WI: "Winter",
+  WINTER: "Winter",
+}
+
+/**
+ * A term as people read it: "Fall 2026".
+ *
+ * Accepts the shapes the API and the registrar produce ("FA2026", "FALL 2026",
+ * "2026 Fall", "fall 2026") and returns anything it does not recognise
+ * trimmed but otherwise untouched. Display only: send and key on the raw value.
+ */
+export function formatTerm(term: string | null | undefined): string {
+  const raw = (term ?? "").trim()
+  const match =
+    /^([A-Za-z]+)\s*[-–]?\s*(\d{4})$/.exec(raw) ??
+    /^(\d{4})\s*[-–]?\s*([A-Za-z]+)$/.exec(raw)
+  if (!match) return raw
+  const [first, second] = match.slice(1)
+  const [season, year] = /^\d/.test(first) ? [second, first] : [first, second]
+  const name = TERM_SEASONS[season.toUpperCase()]
+  return name ? `${name} ${year}` : raw
 }
 
 interface TemplateCourse {

@@ -66,8 +66,8 @@ export function MyCoursesScreen({
       // sync form is the page rather than something to go looking for.
       empty={
         <CoursePrompt
-          title="Your course list is empty"
-          description="Sync your schedule to add registered courses."
+          title="No courses yet"
+          description="Sync with the registrar to add your registered courses."
         >
           <div className="mt-2 w-full max-w-md text-left">
             <RegistrarSync />
@@ -99,7 +99,7 @@ export function MyCoursesScreen({
                       <Button
                         variant="outline"
                         size="sm"
-                        aria-label="Sync with the registrar"
+                        aria-label="Sync courses from the registrar"
                         onClick={() => {
                           setIsSyncOpen(true)
                         }}
@@ -110,7 +110,7 @@ export function MyCoursesScreen({
                       <Button
                         variant="outline"
                         size="sm"
-                        aria-label="Open weekly timetable and calendar export"
+                        aria-label="Open weekly timetable"
                         onClick={() => {
                           setIsScheduleOpen(true)
                         }}
@@ -180,10 +180,10 @@ export function MyCoursesScreen({
             <Dialog open={isSyncOpen} onOpenChange={setIsSyncOpen}>
               <DialogContent>
                 <DialogHeader>
-                  <DialogTitle>Sync with the registrar</DialogTitle>
+                  <DialogTitle>Sync courses</DialogTitle>
                   <DialogDescription>
                     Import your courses and weekly schedule for the selected
-                    semester.
+                    term.
                   </DialogDescription>
                 </DialogHeader>
                 <RegistrarSync />

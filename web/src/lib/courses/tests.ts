@@ -1,6 +1,10 @@
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"
-import { selectedCourseId, templateItemsFromCourse } from "./functions"
+import {
+  formatTerm,
+  selectedCourseId,
+  templateItemsFromCourse,
+} from "./functions"
 import { formatScheduleTime, scheduleDays } from "./functions"
 import {
   assessmentWeights,
@@ -196,5 +200,19 @@ describe("shared course templates", () => {
     assert.deepEqual(result, [{ item_name: "Midterm", total_weight_pct: 30 }])
     assert.equal("obtained_score" in (result[0] ?? {}), false)
     assert.equal("max_score" in (result[0] ?? {}), false)
+  })
+})
+
+describe("formatTerm", () => {
+  it("renders every known shape as 'Season Year'", () => {
+    for (const raw of ["FA2026", "FALL 2026", "2026 Fall", "fall 2026"]) {
+      assert.equal(formatTerm(raw), "Fall 2026")
+    }
+    assert.equal(formatTerm("SP2024"), "Spring 2024")
+  })
+
+  it("leaves unrecognised values as they came", () => {
+    assert.equal(formatTerm("Other"), "Other")
+    assert.equal(formatTerm(null), "")
   })
 })
