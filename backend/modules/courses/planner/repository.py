@@ -35,7 +35,7 @@ class PlannerRepository:
         stmt = (
             select(PlannerSchedule)
             .where(PlannerSchedule.student_sub == student_sub)
-            .order_by(PlannerSchedule.created_at.asc(), PlannerSchedule.id.asc())
+            .order_by(PlannerSchedule.created_at.desc(), PlannerSchedule.id.desc())
             .options(selectinload(PlannerSchedule.courses))
         )
         result = await self.session.execute(stmt)

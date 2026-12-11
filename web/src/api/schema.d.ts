@@ -7299,6 +7299,7 @@ export interface operations {
                 keyword?: string | null;
                 page?: number;
                 size?: number;
+                sort?: "code" | "title";
             };
             header?: never;
             path?: never;

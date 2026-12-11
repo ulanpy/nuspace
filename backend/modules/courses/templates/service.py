@@ -238,7 +238,7 @@ class TemplateService:
                 selectinload(CourseTemplate.items),
                 selectinload(CourseTemplate.student),
             )
-            .order_by(CourseTemplate.created_at.desc())
+            .order_by(CourseTemplate.created_at.desc(), CourseTemplate.id.desc())
             .offset((page_num - 1) * size)
             .limit(size)
         )

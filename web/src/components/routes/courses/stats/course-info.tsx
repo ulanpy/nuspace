@@ -1,11 +1,11 @@
 import { Link } from "@tanstack/react-router"
 import { useQuery } from "@tanstack/react-query"
 import { ArrowLeftIcon, ChevronDownIcon, ExternalLinkIcon } from "lucide-react"
-import { useState } from "react"
 
 import { api, unwrap } from "@/api/client"
 import { qk } from "@/api/query-keys"
 import { GradeReportCard } from "@/components/routes/courses/components/grade-report-card"
+import { sortTermsNewestFirst } from "@/lib/courses/terms"
 import { EmptyState } from "@/components/shared/query/boundary"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -77,6 +77,7 @@ export function CourseInfoScreen({
   faculty = "",
   section = "",
   syllabusSection,
+  onFilterChange,
 }: {
   code: string
   keyword?: string
@@ -84,13 +85,14 @@ export function CourseInfoScreen({
   faculty?: string
   section?: string
   syllabusSection?: string
+  onFilterChange: (key: "term" | "faculty" | "section", value: string) => void
 }) {
   const query = useQuery({
     queryKey: qk.courses.info(code),
     queryFn: () =>
       unwrap(api.GET("/course-info", { params: { query: { code } } })),
   })
-  const [filters, setFilters] = useState({ term, faculty, section })
+  const filters = { term, faculty, section }
   const course = query.data
   const initialTab =
     !syllabusSection && (term || faculty || section) ? "grades" : "overview"
@@ -182,25 +184,24 @@ export function CourseInfoScreen({
               <TabsContent value="grades" className="space-y-4 p-5 sm:p-6">
                 <div className="flex flex-wrap gap-2">
                   {reportFilters.map(({ key, label }) => {
-                    const options = [
+                    const values = [
                       ...new Set(
                         reports.flatMap((report) =>
                           report[key] ? [report[key]] : []
                         )
                       ),
-                    ].sort()
+                    ]
+                    const options =
+                      key === "term"
+                        ? sortTermsNewestFirst(values)
+                        : values.sort()
                     return options.length > 1 || filters[key] ? (
                       <Filter
                         key={key}
                         label={label}
                         value={filters[key]}
                         options={options}
-                        onChange={(value) =>
-                          setFilters((current) => ({
-                            ...current,
-                            [key]: value,
-                          }))
-                        }
+                        onChange={(value) => onFilterChange(key, value)}
                       />
                     ) : null
                   })}

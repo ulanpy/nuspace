@@ -3,7 +3,11 @@ import { Link } from "@tanstack/react-router"
 
 import type { CourseInfoSearch } from "@/routes/_app/courses/stats"
 import { qk } from "@/api/query-keys"
-import { SearchFilter } from "@/components/shared/list-filters"
+import {
+  SearchFilter,
+  SortSelect,
+  type SortOption,
+} from "@/components/shared/list-filters"
 import { CardGrid, CardGridSkeleton } from "@/components/shared/page/card-grid"
 import { EmptyState } from "@/components/shared/query/boundary"
 import { InfiniteList } from "@/components/shared/query/infinite-list"
@@ -13,6 +17,11 @@ import { useInfiniteList } from "@/hooks/use-infinite-list"
 import { fetchCourseInfoPage, type CourseInfoSummary } from "@/lib/courses"
 import { normalizeKeyword } from "@/lib/courses/grades"
 import { shortCourseDescription } from "@/lib/courses/syllabus"
+
+const SORT_OPTIONS: SortOption[] = [
+  { value: "code", label: "Course code" },
+  { value: "title", label: "Title A–Z" },
+]
 
 function CourseCard({
   course,
@@ -69,6 +78,7 @@ export function CourseDirectoryScreen({
   ) => void
 }) {
   const { keyword: urlKeyword } = search
+  const sort = search.sort ?? "code"
   const keyword = normalizeKeyword(urlKeyword ?? "")
   const [draft, setDraft] = useState(urlKeyword ?? "")
   const [seenKeyword, setSeenKeyword] = useState(urlKeyword)
@@ -86,20 +96,35 @@ export function CourseDirectoryScreen({
   }, [keyword, normalized, onSearchChange, settled])
 
   const list = useInfiniteList({
-    queryKey: qk.courses.infoCatalog({ keyword }),
+    queryKey: qk.courses.infoCatalog({ keyword, sort }),
     size: 18,
-    fetchPage: ({ page, size }) => fetchCourseInfoPage({ page, size, keyword }),
+    fetchPage: ({ page, size }) => fetchCourseInfoPage({ page, size, keyword, sort }),
   })
 
   return (
     <section aria-label="Course Catalog" className="space-y-4">
-      <SearchFilter
-        value={draft}
-        label="Search courses"
-        placeholder="Search by course code or title"
-        className="w-full sm:max-w-sm"
-        onChange={setDraft}
-      />
+      <div className="flex flex-wrap items-center gap-2">
+        <SearchFilter
+          value={draft}
+          label="Search courses"
+          placeholder="Search by course code or title"
+          className="w-full sm:max-w-sm"
+          onChange={setDraft}
+        />
+        <SortSelect
+          value={sort}
+          options={SORT_OPTIONS}
+          onChange={(next) =>
+            onSearchChange(
+              (previous) => ({
+                ...previous,
+                sort: next === "code" ? undefined : (next as "title"),
+              }),
+              true
+            )
+          }
+        />
+      </div>
       <InfiniteList
         items={list.items}
         getKey={(course) => course.id}

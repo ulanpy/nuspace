@@ -129,6 +129,7 @@ export function fetchCourseInfoPage(params: {
   page: number
   size: number
   keyword?: string
+  sort?: "code" | "title"
 }) {
   return unwrap(
     api.GET("/course-info/catalog", {
