@@ -660,7 +660,9 @@ export function useLeavePage() {
 }
 
 /** Redeems a shareable admin-access link. Idempotent. */
-export function acceptPageAdminLink(token: string): Promise<AdminLinkAcceptResult> {
+export function acceptPageAdminLink(
+  token: string
+): Promise<AdminLinkAcceptResult> {
   return unwrap(
     api.POST("/pages/admin-links/accept", {
       body: { token },
@@ -808,7 +810,9 @@ function patchCachedPageEngagement(
 ): Array<[QueryKey, unknown]> {
   const snapshots: Array<[QueryKey, unknown]> = []
   for (const prefix of [qk.pages.all(), qk.profiles.details()]) {
-    for (const [key, data] of queryClient.getQueriesData({ queryKey: prefix })) {
+    for (const [key, data] of queryClient.getQueriesData({
+      queryKey: prefix,
+    })) {
       const next = patchPageEngagementInQueryData(data, slug, updater)
       if (next !== data) {
         snapshots.push([key, data])

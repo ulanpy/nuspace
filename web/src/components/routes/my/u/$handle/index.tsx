@@ -97,9 +97,7 @@ function useMediaSlotActions(slot: ProfileMediaSlot) {
         }
         close()
       } catch (error) {
-        toast.error(
-          apiErrorMessage(error, "Couldn't update image. Try again.")
-        )
+        toast.error(apiErrorMessage(error, "Couldn't update image. Try again."))
       }
     },
   }

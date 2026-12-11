@@ -123,9 +123,7 @@ export function PagesDirectoryScreen({ search, onSearchChange }: PagesProps) {
           <EmptyState
             title="No matching Pages"
             description={
-              q
-                ? `No visible Page matches "${q}".`
-                : "No visible Pages yet."
+              q ? `No visible Page matches "${q}".` : "No visible Pages yet."
             }
           />
         }
