@@ -69,30 +69,50 @@ test("formats a campus date range in 24-hour campus time", () => {
   assert.equal(
     formatEventDateRange(
       "2026-12-11T18:00:00+05:00",
-      "2026-12-11T20:00:00+05:00"
+      "2026-12-11T20:00:00+05:00",
+      NOW
     ),
     "Fri 11 Dec, 18:00–20:00"
   )
   assert.equal(
     formatEventDateRange(
-      "2026-12-11T18:00:00+05:00",
-      "2026-12-13T20:00:00+05:00"
+      "2027-12-11T18:00:00+05:00",
+      "2027-12-11T20:00:00+05:00",
+      NOW
     ),
-    "11–13 Dec"
+    "Sat 11 Dec 2027, 18:00–20:00"
+  )
+  assert.equal(
+    formatEventDateRange(
+      "2026-12-12T18:00:00+05:00",
+      "2026-12-14T20:00:00+05:00",
+      NOW
+    ),
+    "12 Dec, 18:00 – 14 Dec"
   )
   assert.equal(
     formatEventDateRange(
       "2026-09-30T10:00:00+05:00",
-      "2026-10-02T22:00:00+05:00"
+      "2026-10-02T22:00:00+05:00",
+      NOW
     ),
-    "30 Sep – 2 Oct"
+    "30 Sep, 10:00 – 2 Oct"
+  )
+  assert.equal(
+    formatEventDateRange(
+      "2027-09-30T10:00:00+05:00",
+      "2027-10-02T22:00:00+05:00",
+      NOW
+    ),
+    "30 Sep, 10:00 – 2 Oct 2027"
   )
   assert.equal(
     formatEventDateRange(
       "2026-12-30T10:00:00+05:00",
-      "2027-01-02T22:00:00+05:00"
+      "2027-01-02T22:00:00+05:00",
+      NOW
     ),
-    "30 Dec – 2 Jan"
+    "30 Dec 2026, 10:00 – 2 Jan 2027"
   )
 })
 

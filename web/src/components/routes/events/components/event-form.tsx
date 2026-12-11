@@ -495,7 +495,7 @@ export function EventForm({
           {isPending ? (
             <Loader2Icon className="animate-spin" aria-hidden />
           ) : null}
-          {event ? "Save changes" : "Create event"}
+          {event ? "Save event" : "Create event"}
         </Button>
       </FormActions>
     </form>

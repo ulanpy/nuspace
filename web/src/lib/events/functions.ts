@@ -313,9 +313,11 @@ const campusFormat = new Intl.DateTimeFormat("en-CA", {
  * time, 24-hour, with fixed English month and weekday names so the output does
  * not depend on the browser's ICU data.
  */
-function campusFields(input: string | Date) {
+function campusFields(input: string | number | Date) {
   const parts = campusFormat.formatToParts(
-    typeof input === "string" ? new Date(input) : input
+    typeof input === "string" || typeof input === "number"
+      ? new Date(input)
+      : input
   )
   const value = (type: Intl.DateTimeFormatPartTypes) =>
     Number(parts.find((part) => part.type === type)?.value)
@@ -365,21 +367,33 @@ export function formatEventDateValue(value: string): string {
 }
 
 /**
- * When an event happens. One day: "Fri 12 Dec, 18:00–20:00". Several days:
- * "12–14 Dec", or "30 Dec – 2 Jan" across months. The end time of a multi-day
- * event stays in the live status badge.
+ * When an event happens. One day: "Fri 12 Dec, 18:00–20:00" (with year when
+ * not the current year). Several days: "12 Dec, 18:00 – 14 Dec", keeping the
+ * start time and adding years when outside the current year. The end time of a
+ * multi-day event stays in the live status badge.
  */
-export function formatEventDateRange(start: string, end: string): string {
+export function formatEventDateRange(
+  start: string,
+  end: string,
+  now: number | Date = Date.now()
+): string {
   const from = campusFields(start)
   const to = campusFields(end)
+  const currentYear = campusFields(now).year
 
-  if (from.key === to.key)
-    return `${formatEventDay(start)}, ${from.time}–${to.time}`
+  if (from.key === to.key) {
+    const year = from.year === currentYear ? "" : ` ${String(from.year)}`
+    return `${from.weekday} ${String(from.day)} ${from.month}${year}, ${from.time}–${to.time}`
+  }
 
-  if (from.year === to.year && from.month === to.month)
-    return `${String(from.day)}–${String(to.day)} ${to.month}`
+  const fromDate = `${String(from.day)} ${from.month}`
+  const toDate = `${String(to.day)} ${to.month}`
 
-  return `${String(from.day)} ${from.month} – ${String(to.day)} ${to.month}`
+  if (from.year !== to.year)
+    return `${fromDate} ${String(from.year)}, ${from.time} – ${toDate} ${String(to.year)}`
+
+  const year = to.year === currentYear ? "" : ` ${String(to.year)}`
+  return `${fromDate}, ${from.time} – ${toDate}${year}`
 }
 
 function formatDuration(milliseconds: number): string {
