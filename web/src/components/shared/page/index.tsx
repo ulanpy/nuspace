@@ -19,10 +19,10 @@ interface PageProps {
   back?: PageHeaderBack
   /**
    * `prose` caps the body at `max-w-3xl` for pages that are read rather than
-   * scanned, and centres that column. `wide` leaves the body uncapped inside
-   * the box.
+   * scanned, and centres that column. `wide` caps the outer box at `max-w-7xl`
+   * (default). `full` spans the full viewport width (e.g. Schedule builder).
    */
-  width?: "wide" | "prose"
+  width?: "wide" | "prose" | "full"
   /** Extra classes for the header box. */
   headerClassName?: string
   className?: string
@@ -66,7 +66,13 @@ export function Page({
   const column = width === "prose" && "mx-auto max-w-3xl"
 
   return (
-    <div className={cn("mx-auto w-full max-w-7xl", className)}>
+    <div
+      className={cn(
+        "mx-auto w-full",
+        width !== "full" && "max-w-7xl",
+        className
+      )}
+    >
       {hasHeader && (
         <PageHeader
           title={title}

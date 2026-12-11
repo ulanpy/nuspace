@@ -56,7 +56,7 @@ function ScheduleBuilderRoute() {
   )
 
   return (
-    <Page title="Schedule builder" className="max-w-none">
+    <Page title="Schedule builder" width="full">
       {session ? (
         <ScheduleBuilderScreen
           search={search}

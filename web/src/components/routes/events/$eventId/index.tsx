@@ -4,10 +4,12 @@ import {
   useQueryClient,
   useSuspenseQuery,
 } from "@tanstack/react-query"
+import { toast } from "sonner"
 
 import { apiErrorMessage } from "@/api/errors"
 import { api, unwrap } from "@/api/client"
 import { qk } from "@/api/query-keys"
+import type { Event } from "@/lib/events"
 import { eventDetailQueryOptions, useDeleteEvent } from "@/lib/events"
 import { useMinuteNow } from "@/hooks/use-minute-now"
 import { useSession } from "@/hooks/use-session"
@@ -33,23 +35,47 @@ export function EventDetailScreen({ eventId }: { eventId: number }) {
   const now = useMinuteNow()
 
   const toggleGoing = useMutation({
-    mutationFn: () =>
-      event.is_going
+    mutationFn: (nextGoing: boolean) =>
+      nextGoing
         ? unwrap(
-            api.DELETE("/events/{event_id}/going", {
+            api.PUT("/events/{event_id}/going", {
               params: { path: { event_id: event.id } },
             })
           )
         : unwrap(
-            api.PUT("/events/{event_id}/going", {
+            api.DELETE("/events/{event_id}/going", {
               params: { path: { event_id: event.id } },
             })
           ),
+    onMutate: async (nextGoing) => {
+      const key = qk.events.detail(event.id)
+      await queryClient.cancelQueries({ queryKey: key })
+      const previous = queryClient.getQueryData<Event>(key)
+      if (previous) {
+        queryClient.setQueryData<Event>(key, {
+          ...previous,
+          is_going: nextGoing,
+          attendees_count: Math.max(
+            0,
+            previous.attendees_count + (nextGoing ? 1 : -1)
+          ),
+        })
+      }
+      return { previous }
+    },
     onSuccess: async () => {
       await queryClient.invalidateQueries({
         queryKey: qk.events.detail(event.id),
       })
       await queryClient.invalidateQueries({ queryKey: qk.events.all() })
+    },
+    onError: (error, _nextGoing, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(qk.events.detail(event.id), context.previous)
+      }
+      toast.error(
+        apiErrorMessage(error, "Couldn’t update attendance. Try again.")
+      )
     },
   })
 
@@ -64,7 +90,7 @@ export function EventDetailScreen({ eventId }: { eventId: number }) {
           beginLogin()
           return
         }
-        toggleGoing.mutate()
+        toggleGoing.mutate(!event.is_going)
       }}
       onEdit={() => {
         setIsEditing(true)

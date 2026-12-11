@@ -51,7 +51,7 @@ function SectionButton({
       disabled={disabled}
       aria-pressed={section.is_selected}
       className={cn(
-        "w-full rounded-panel border border-border/60 bg-card p-3 text-left text-body transition-colors disabled:opacity-60",
+        "w-full rounded-panel border border-border bg-card p-3 text-left text-body transition-colors disabled:opacity-60",
         "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
         section.is_selected
           ? "border-primary bg-primary/5 ring-1 ring-primary/30"
@@ -221,7 +221,7 @@ export function SectionPicker({
         side="right"
         className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-md"
       >
-        <SheetHeader className="gap-1 border-b border-border/60 pr-12">
+        <SheetHeader className="gap-1 border-b border-border pr-12">
           <SheetTitle className="text-title">
             {course.course_code}
             {activeGroup && (

@@ -60,6 +60,7 @@ export function ExternalPageCard({
   showOwner = false,
   interactive = true,
   showEngagement = interactive,
+  headingAs = "h2",
   actions,
 }: {
   page: ExternalPageCardItem
@@ -67,6 +68,7 @@ export function ExternalPageCard({
   showOwner?: boolean
   interactive?: boolean
   showEngagement?: boolean
+  headingAs?: "h2" | "h3"
   actions?: ReactNode
 }) {
   const session = useSession()
@@ -215,19 +217,35 @@ export function ExternalPageCard({
           ) : null}
         </div>
 
-        <h3 className="min-w-0 truncate text-title">
-          {interactive ? (
-            <Link
-              to="/my/p/$slug"
-              params={{ slug: page.slug }}
-              className="after:absolute after:inset-0 after:rounded-panel focus-visible:outline-none"
-            >
-              {page.name}
-            </Link>
-          ) : (
-            page.name
-          )}
-        </h3>
+        {headingAs === "h2" ? (
+          <h2 className="min-w-0 truncate text-title">
+            {interactive ? (
+              <Link
+                to="/my/p/$slug"
+                params={{ slug: page.slug }}
+                className="after:absolute after:inset-0 after:rounded-panel focus-visible:outline-none"
+              >
+                {page.name}
+              </Link>
+            ) : (
+              page.name
+            )}
+          </h2>
+        ) : (
+          <h3 className="min-w-0 truncate text-title">
+            {interactive ? (
+              <Link
+                to="/my/p/$slug"
+                params={{ slug: page.slug }}
+                className="after:absolute after:inset-0 after:rounded-panel focus-visible:outline-none"
+              >
+                {page.name}
+              </Link>
+            ) : (
+              page.name
+            )}
+          </h3>
+        )}
 
         {page.description ? (
           <p className="truncate text-body text-muted-foreground">
@@ -253,6 +271,7 @@ export function ExternalPageCard({
               aria-pressed={isSaved}
               title={session ? (isSaved ? "Saved" : "Save") : "Sign in to save"}
               className={cn(
+                "size-10 sm:size-8",
                 "text-muted-foreground",
                 isSaved && "text-primary hover:text-primary"
               )}

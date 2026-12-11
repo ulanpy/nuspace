@@ -56,7 +56,7 @@ function PersonCard({ person }: { person: ProfileListItem }) {
 
         <div className="min-w-0 flex-1">
           <div className="space-y-0.5">
-            <h3 className="truncate text-body font-semibold">{fullName}</h3>
+            <h2 className="truncate text-body font-semibold">{fullName}</h2>
             <p className="truncate text-caption text-muted-foreground">
               @{person.handle}
             </p>

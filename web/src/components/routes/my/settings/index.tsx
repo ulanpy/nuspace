@@ -9,6 +9,7 @@ import { EventNotificationsItem } from "@/components/routes/my/settings/event-no
 import { FormActions } from "@/components/shared/form/form-actions"
 import { FormField } from "@/components/shared/form/form-field"
 import { Page } from "@/components/shared/page"
+import { QueryError } from "@/components/shared/query/boundary"
 import { VisibilityPicker } from "@/components/shared/pages/visibility-picker"
 import { SettingsSection } from "@/components/shared/settings/settings-section"
 import { TelegramLink } from "@/components/shared/telegram/telegram-link"
@@ -202,9 +203,13 @@ export function ProfileSettingsScreen() {
   if (settingsQuery.isError || !settingsQuery.data) {
     return (
       <Page title="Profile settings" width="prose">
-        <p className="text-body text-destructive">
-          Couldn't load your profile settings. Refresh the page and try again.
-        </p>
+        <QueryError
+          title="Couldn't load your profile settings"
+          error={settingsQuery.error}
+          onRetry={() => {
+            void settingsQuery.refetch()
+          }}
+        />
       </Page>
     )
   }

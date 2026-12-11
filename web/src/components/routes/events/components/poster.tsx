@@ -376,9 +376,9 @@ function PosterFace({ event, now }: { event: Event; now: number }) {
           <CalendarIcon className="size-3.5 shrink-0" aria-hidden />
           <span className="truncate">{dateLabel(event, now)}</span>
         </p>
-        <h3 className="line-clamp-3 font-serif text-title text-balance">
+        <h2 className="line-clamp-3 font-serif text-title text-balance">
           {event.name}
-        </h3>
+        </h2>
         <p className="flex items-center gap-1.5 text-caption text-board-ink-subtle">
           <MapPinIcon className="size-3.5 shrink-0" aria-hidden />
           <span className="truncate">{event.place}</span>

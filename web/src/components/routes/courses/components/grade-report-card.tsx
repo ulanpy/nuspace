@@ -69,7 +69,7 @@ function GradeColumn({
 }) {
   const [open, setOpen] = useState(false)
   const value = pct === null ? "—" : `${formatPoints(pct)}%`
-  const chartValue = pct === null ? "—" : `${Number(pct.toFixed(1))}%`
+  const chartValue = pct === null ? "—" : `${String(Math.round(pct))}%`
   const barHeight = `${Math.min(100, Math.max(0, pct ?? 0))}%`
   const details =
     count !== null
@@ -157,7 +157,7 @@ function GradeDistribution({ report }: { report: GradeReport }) {
   return (
     <section
       aria-label="Grade distribution"
-      className="w-full max-w-44 text-center @sm:justify-self-end"
+      className="w-full max-w-48 text-center @sm:justify-self-end"
     >
       {hasCounts || canEstimate ? (
         <ul className="grid grid-cols-5 gap-1 text-center text-caption tabular-nums">
@@ -207,11 +207,11 @@ export function GradeReportCard({
       <CardHeader>
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h4 className="font-semibold">
+            <h2 className="text-body font-semibold">
               {report.section
                 ? `Section ${report.section}`
                 : "Section statistics"}
-            </h4>
+            </h2>
             {report.term && (
               <Badge variant="secondary" className="shrink-0">
                 {formatTerm(report.term)}
@@ -247,7 +247,7 @@ export function GradeReportCard({
       </CardHeader>
 
       <CardContent className="@container">
-        <div className="grid gap-2 border-t border-border/60 pt-1.5 @sm:grid-cols-[minmax(0,1fr)_11rem] @sm:items-center">
+        <div className="grid gap-2 border-t border-border pt-1.5 @sm:grid-cols-[minmax(0,1fr)_12rem] @sm:items-center">
           <div className="min-w-0 space-y-1">
             <div className="flex items-baseline gap-1.5">
               <span className="text-display tabular-nums">

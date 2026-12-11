@@ -41,7 +41,7 @@ export function ShortlistCard({
     <div
       className={cn(
         "rounded-panel border p-3 transition focus-within:ring-2 focus-within:ring-primary",
-        isActive ? "border-primary bg-primary/5" : "border-border/60 bg-card"
+        isActive ? "border-primary bg-primary/5" : "border-border bg-card"
       )}
     >
       <div className="flex items-start justify-between gap-3">

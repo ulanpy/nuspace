@@ -229,7 +229,7 @@ export function RailSheet({
           <Button
             variant="ghost"
             size="icon-sm"
-            className={alwaysShow ? undefined : "md:hidden"}
+            className={cn("size-10 sm:size-8", !alwaysShow && "md:hidden")}
             aria-label="Open sections"
           >
             <MenuIcon className="size-5" aria-hidden />

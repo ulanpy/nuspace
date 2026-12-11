@@ -39,7 +39,12 @@ export function Launcher() {
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          <Button variant="ghost" size="icon-sm" aria-label="Nuspace sites">
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="size-10 sm:size-8"
+            aria-label="Nuspace sites"
+          >
             <LayoutGridIcon className="size-5" aria-hidden />
           </Button>
         }

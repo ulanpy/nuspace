@@ -4,13 +4,13 @@ import {
   useQueryClient,
   type QueryClient,
 } from "@tanstack/react-query"
-import { api, unwrap } from "@/api/client"
+import { ApiError, api, unwrap } from "@/api/client"
 import { qk } from "@/api/query-keys"
 import { hasMediaFormat, pollForMedia } from "@/lib/media"
 import { useMediaUpload } from "@/hooks/use-media-upload"
 import { assertValidImageBatch, type MediaFormat } from "@/lib/media"
 import { saveWithMedia } from "@/lib/media"
-import { CAMPUS_TIME_ZONE } from "@/lib/utils"
+import { campusFields, formatCampusDate, formatCampusTime } from "@/lib/utils"
 import type {
   Event,
   EventCreate,
@@ -109,6 +109,8 @@ export function eventDetailQueryOptions(eventId: number) {
   return queryOptions({
     queryKey: qk.events.detail(eventId),
     queryFn: () => fetchEvent(eventId),
+    retry: (failureCount, error) =>
+      !(error instanceof ApiError && error.status === 404) && failureCount < 2,
   })
 }
 
@@ -282,62 +284,9 @@ export interface EventTiming {
   detail: string
 }
 
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const
-const MONTHS = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
-] as const
-
-const campusFormat = new Intl.DateTimeFormat("en-CA", {
-  timeZone: CAMPUS_TIME_ZONE,
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-})
-
-/**
- * The one place an instant becomes calendar fields for display: always campus
- * time, 24-hour, with fixed English month and weekday names so the output does
- * not depend on the browser's ICU data.
- */
-function campusFields(input: string | number | Date) {
-  const parts = campusFormat.formatToParts(
-    typeof input === "string" || typeof input === "number"
-      ? new Date(input)
-      : input
-  )
-  const value = (type: Intl.DateTimeFormatPartTypes) =>
-    Number(parts.find((part) => part.type === type)?.value)
-  const year = value("year")
-  const month = value("month")
-  const day = value("day")
-  return {
-    year,
-    month: MONTHS[month - 1],
-    day,
-    weekday: WEEKDAYS[new Date(Date.UTC(year, month - 1, day)).getUTCDay()],
-    time: `${String(value("hour")).padStart(2, "0")}:${String(value("minute")).padStart(2, "0")}`,
-    key: `${String(year)}-${String(month)}-${String(day)}`,
-  }
-}
-
 /** "12 Dec 2026" */
 export function formatEventDate(iso: string | Date): string {
-  const { day, month, year } = campusFields(iso)
-  return `${String(day)} ${month} ${String(year)}`
+  return formatCampusDate(iso)
 }
 
 /** "Fri 12 Dec" */
@@ -348,7 +297,7 @@ export function formatEventDay(iso: string): string {
 
 /** "18:00" */
 export function formatEventTime(iso: string): string {
-  return campusFields(iso).time
+  return formatCampusTime(iso)
 }
 
 /** The parts of a poster's big date block: `{ day: "12", month: "Dec" }`. */

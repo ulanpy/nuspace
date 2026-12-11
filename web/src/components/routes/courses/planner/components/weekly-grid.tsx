@@ -111,7 +111,7 @@ export function WeeklyGrid({
   const columns = `4rem repeat(${String(days.length)}, minmax(7.5rem, 1fr))`
 
   return (
-    <div className="overflow-x-auto rounded-xl border bg-muted/10 p-3">
+    <div className="overflow-x-auto rounded-panel border border-border bg-muted/10 p-3">
       <div style={{ minWidth: 64 + days.length * 120 }}>
         <div
           className="grid gap-2 text-caption font-semibold text-muted-foreground"

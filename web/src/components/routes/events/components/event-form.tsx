@@ -140,6 +140,10 @@ export function EventForm({
   const description = useWatch({ control: form.control, name: "description" })
   const policy = useWatch({ control: form.control, name: "policy" })
   const type = useWatch({ control: form.control, name: "type" })
+  const startDate = useWatch({ control: form.control, name: "startDate" })
+  const startTime = useWatch({ control: form.control, name: "startTime" })
+  const endDate = useWatch({ control: form.control, name: "endDate" })
+  const endTime = useWatch({ control: form.control, name: "endTime" })
   const isRecruitment = type === "recruitment"
 
   const [files, setFiles] = useState<File[]>([])
@@ -253,7 +257,7 @@ export function EventForm({
           </legend>
           <div className="grid gap-2 sm:grid-cols-2">
             <EventDatePicker
-              value={form.watch("startDate")}
+              value={startDate}
               onChange={(value) =>
                 form.setValue("startDate", value, { shouldValidate: true })
               }
@@ -261,7 +265,7 @@ export function EventForm({
               label={isRecruitment ? "Opening date" : "Start date"}
             />
             <EventTimePicker
-              value={form.watch("startTime")}
+              value={startTime}
               onChange={(value) =>
                 form.setValue("startTime", value, { shouldValidate: true })
               }
@@ -283,7 +287,7 @@ export function EventForm({
           </legend>
           <div className="grid gap-2 sm:grid-cols-2">
             <EventDatePicker
-              value={form.watch("endDate")}
+              value={endDate}
               onChange={(value) =>
                 form.setValue("endDate", value, { shouldValidate: true })
               }
@@ -291,7 +295,7 @@ export function EventForm({
               label={isRecruitment ? "Deadline date" : "End date"}
             />
             <EventTimePicker
-              value={form.watch("endTime")}
+              value={endTime}
               onChange={(value) =>
                 form.setValue("endTime", value, { shouldValidate: true })
               }
@@ -354,9 +358,13 @@ export function EventForm({
                   <SelectValue>{field.value}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  {EVENT_TYPES.map((type) => (
-                    <SelectItem key={type} value={type} className="capitalize">
-                      {type}
+                  {EVENT_TYPES.map((eventType) => (
+                    <SelectItem
+                      key={eventType}
+                      value={eventType}
+                      className="capitalize"
+                    >
+                      {eventType}
                     </SelectItem>
                   ))}
                 </SelectContent>

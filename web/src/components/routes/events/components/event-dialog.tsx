@@ -30,6 +30,7 @@ import { cn } from "@/lib/utils"
 import { ExternalLink } from "@/components/shared/external-link"
 import { Markdown } from "@/components/shared/markdown/renderer"
 import { ResilientImage } from "@/components/shared/media/resilient-image"
+import { QueryError } from "@/components/shared/query/boundary"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { BOARD_CORK, BOARD_FRAME, PAPER_GRAIN } from "./board-style"
@@ -447,7 +448,7 @@ export function EventDialog({
   )
 }
 
-/** What the dialog says when the event cannot be opened. */
+/** What the dialog says when the event does not exist (404). */
 export function EventUnavailableDialog({ onClose }: { onClose: () => void }) {
   return (
     <BoardDialog onClose={onClose} labelledBy="event-unavailable">
@@ -467,6 +468,39 @@ export function EventUnavailableDialog({ onClose }: { onClose: () => void }) {
             It may have been removed, or the link is wrong. Go back to the board
             to see current events.
           </p>
+        </article>
+      </div>
+    </BoardDialog>
+  )
+}
+
+/** What the dialog says when loading the event failed for a network or server reason. */
+export function EventErrorDialog({
+  error,
+  onRetry,
+  onClose,
+}: {
+  error: unknown
+  onRetry: () => void
+  onClose: () => void
+}) {
+  return (
+    <BoardDialog onClose={onClose} labelledBy="event-load-error">
+      <div className="relative flex items-center gap-2 border-b border-black/25 bg-board-bar p-2 sm:px-3">
+        <BackToBoard onClose={onClose} />
+      </div>
+      <div className="relative px-2 pt-4 pb-8 sm:px-7">
+        <article className="board-sheet relative mx-auto max-w-md bg-board-paper px-4 py-6 text-board-ink shadow-[0_1px_1px_rgb(0_0_0/0.35),0_18px_28px_-10px_rgb(0_0_0/0.7)] sm:px-6">
+          <SheetPin />
+          <DialogTitle id="event-load-error" className="sr-only">
+            Couldn’t load event
+          </DialogTitle>
+          <QueryError
+            title="Couldn’t load event"
+            error={error}
+            onRetry={onRetry}
+            className="border-0 bg-transparent px-0 py-2"
+          />
         </article>
       </div>
     </BoardDialog>

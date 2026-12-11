@@ -97,7 +97,7 @@ export function CourseSearch({
       )}
 
       {showResults && results.length > 0 && (
-        <ul className="absolute inset-x-0 top-full z-20 mt-2 max-h-96 min-w-0 divide-y divide-border/60 overflow-x-hidden overflow-y-auto rounded-xl border border-border/60 bg-card shadow-lg">
+        <ul className="absolute inset-x-0 top-full z-20 mt-2 max-h-96 min-w-0 divide-y divide-border overflow-x-hidden overflow-y-auto rounded-panel border border-border bg-card shadow-lg">
           {results.map((result) => {
             const isAdded = addedCodes.has(result.course_code)
             const meta = [

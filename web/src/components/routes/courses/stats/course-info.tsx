@@ -8,7 +8,7 @@ import { formatTerm } from "@/lib/courses"
 import { sortTermsNewestFirst } from "@/lib/courses/terms"
 import { ExternalLink } from "@/components/shared/external-link"
 import { PageHeader } from "@/components/shared/page/header"
-import { EmptyState } from "@/components/shared/query/boundary"
+import { QueryError } from "@/components/shared/query/boundary"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import {
@@ -153,10 +153,12 @@ export function CourseInfoScreen({
           </div>
         </Card>
       ) : query.isError ? (
-        <EmptyState
+        <QueryError
           title="Couldn't load this course"
-          description="Check your connection and try again."
-          action={<Button onClick={() => void query.refetch()}>Retry</Button>}
+          error={query.error}
+          onRetry={() => {
+            void query.refetch()
+          }}
         />
       ) : course ? (
         <article aria-label="Course details">

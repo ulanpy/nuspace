@@ -640,6 +640,7 @@ export function ProfileScreen({
                 return (
                   <ExternalPageCard
                     page={page}
+                    headingAs="h3"
                     showVisibility
                     showOwner={roleTab !== "owner"}
                     actions={
@@ -746,7 +747,7 @@ export function ProfileScreen({
         ) : (
           <CardGrid columns={1}>
             {visitorPages.map((page) => (
-              <ExternalPageCard key={page.id} page={page} />
+              <ExternalPageCard key={page.id} page={page} headingAs="h3" />
             ))}
           </CardGrid>
         )}
