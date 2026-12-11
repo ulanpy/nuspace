@@ -1,6 +1,7 @@
-import { ExternalLinkIcon, MailIcon, PhoneIcon } from "lucide-react"
+import { MailIcon, PhoneIcon, SendIcon } from "lucide-react"
 
 import type { LegalDocument } from "./data"
+import { ExternalLink } from "@/components/shared/external-link"
 import { Page } from "@/components/shared/page"
 
 function ContactLink({
@@ -16,15 +17,24 @@ function ContactLink({
   value: string
   external?: boolean
 }) {
-  return (
-    <a
-      href={href}
-      {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-      className="flex flex-col items-center gap-2 rounded-lg border border-border p-4 transition-colors hover:border-foreground hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-    >
-      <Icon className="size-6" aria-hidden />
+  const className =
+    "flex flex-col items-center gap-2 rounded-panel border border-border bg-card p-4 text-body transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+  const body = (
+    <>
+      <Icon className="size-5" aria-hidden />
       <span className="font-medium">{label}</span>
-      <span className="text-xs break-all text-muted-foreground">{value}</span>
+      <span className="text-caption break-all text-muted-foreground">
+        {value}
+      </span>
+    </>
+  )
+  return external ? (
+    <ExternalLink href={href} hideIcon className={className}>
+      {body}
+    </ExternalLink>
+  ) : (
+    <a href={href} className={className}>
+      {body}
     </a>
   )
 }
@@ -38,30 +48,29 @@ function ContactLink({
 export function LegalPage({ document }: { document: LegalDocument }) {
   return (
     <Page
-      eyebrow="Nuspace policies"
       title={document.title}
       description={`Last updated: ${document.lastUpdated}`}
       width="prose"
     >
-      <div className="rounded-lg border border-border bg-muted/50 p-4">
-        <p className="leading-relaxed">{document.introduction}</p>
-      </div>
+      <p className="rounded-panel border border-border bg-card p-4 text-body">
+        {document.introduction}
+      </p>
 
       <div className="space-y-8">
         {document.sections.map((section, index) => (
           <section key={section.title} className="space-y-3">
-            <h2 className="text-2xl font-bold">
+            <h2 className="text-headline">
               {index + 1}. {section.title}
             </h2>
 
             {section.description && (
-              <p className="leading-relaxed text-muted-foreground">
+              <p className="text-body text-muted-foreground">
                 {section.description}
               </p>
             )}
 
             {section.points && (
-              <ul className="list-disc space-y-2 pl-6 text-muted-foreground">
+              <ul className="list-disc space-y-2 pl-6 text-body text-muted-foreground">
                 {section.points.map((point) => (
                   <li key={point}>{point}</li>
                 ))}
@@ -72,8 +81,10 @@ export function LegalPage({ document }: { document: LegalDocument }) {
       </div>
 
       <section className="space-y-6 border-t border-border pt-8">
-        <h2 className="text-2xl font-bold">Contact</h2>
-        <p className="text-muted-foreground">{document.contact.message}</p>
+        <h2 className="text-headline">Contact</h2>
+        <p className="text-body text-muted-foreground">
+          {document.contact.message}
+        </p>
         <div className="grid gap-4 text-center sm:grid-cols-3">
           <ContactLink
             href={`mailto:${document.contact.email}`}
@@ -89,7 +100,7 @@ export function LegalPage({ document }: { document: LegalDocument }) {
           />
           <ContactLink
             href={document.contact.telegram}
-            icon={ExternalLinkIcon}
+            icon={SendIcon}
             label="Telegram"
             value={document.contact.telegramHandle}
             external

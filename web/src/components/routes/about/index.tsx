@@ -1,6 +1,7 @@
-import { ExternalLinkIcon, LifeBuoyIcon } from "lucide-react"
+import { LifeBuoyIcon } from "lucide-react"
 
 import { TEAM, type TeamMember } from "./data"
+import { ExternalLink } from "@/components/shared/external-link"
 import { ResilientImage } from "@/components/shared/media/resilient-image"
 import { Page as PageLayout } from "@/components/shared/page"
 import { Button } from "@/components/ui/button"
@@ -17,7 +18,7 @@ function MemberCard({ member }: { member: TeamMember }) {
         fallback={
           <span
             aria-hidden
-            className="grid size-full place-items-center bg-muted text-2xl font-medium text-muted-foreground"
+            className="grid size-full place-items-center bg-muted text-headline text-muted-foreground"
           >
             {member.name.charAt(0)}
           </span>
@@ -25,25 +26,23 @@ function MemberCard({ member }: { member: TeamMember }) {
       />
 
       <div className="space-y-0.5">
-        <h3 className="font-semibold">{member.name}</h3>
-        <p className="text-sm text-muted-foreground">{member.role}</p>
+        <h3 className="text-title">{member.name}</h3>
+        <p className="text-meta text-muted-foreground">{member.role}</p>
       </div>
 
       {member.links.length > 0 && (
         <ul className="flex flex-wrap justify-center gap-x-3 gap-y-1">
           {member.links.map((link) => (
             <li key={link.kind}>
-              <a
+              <ExternalLink
                 href={link.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="rounded-sm text-sm text-muted-foreground hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                className="rounded-control text-meta text-muted-foreground hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               >
                 {/* Named rather than iconified: lucide carries no brand marks,
 								    and a name reads correctly to a screen reader anyway. */}
                 {link.kind}
                 <span className="sr-only"> — {member.name}</span>
-              </a>
+              </ExternalLink>
             </li>
           ))}
         </ul>
@@ -55,22 +54,16 @@ function MemberCard({ member }: { member: TeamMember }) {
 export function AboutScreen() {
   return (
     <PageLayout
-      eyebrow="Built for NU"
-      title={
-        <>
-          About <span className="text-primary">Nuspace</span>
-        </>
-      }
-      description="Your campus platform for Nazarbayev University"
-      headerClassName="justify-center text-center [&>div]:mx-auto"
+      title="About Nuspace"
+      description="Built for NU: your campus platform for Nazarbayev University."
     >
-      <section className="space-y-4 rounded-2xl border border-border bg-card p-6 sm:p-8">
-        <h2 className="text-2xl font-bold">Mission</h2>
-        <p className="leading-relaxed text-muted-foreground">
+      <section className="space-y-4 rounded-panel border border-border bg-card p-6">
+        <h2 className="text-headline">Mission</h2>
+        <p className="text-body text-muted-foreground">
           Nuspace brings together everything a Nazarbayev University student
           needs: courses, events, contacts, and campus services in one place.
         </p>
-        <p className="leading-relaxed text-muted-foreground">
+        <p className="text-body text-muted-foreground">
           We build tools that help students make the most of their time at NU —
           track academics, find events worth attending, and reach the right
           office without guessing who to contact.
@@ -79,8 +72,8 @@ export function AboutScreen() {
 
       <section className="space-y-6">
         <div className="space-y-1">
-          <h2 className="text-2xl font-bold">The team</h2>
-          <p className="text-muted-foreground">
+          <h2 className="text-headline">The team</h2>
+          <p className="text-body text-muted-foreground">
             Nuspace is built and run by students.
           </p>
         </div>
@@ -95,25 +88,20 @@ export function AboutScreen() {
         </ul>
       </section>
 
-      <section className="space-y-4 rounded-2xl border border-border bg-card p-6 sm:p-8">
+      <section className="space-y-4 rounded-panel border border-border bg-card p-6">
         <div className="flex items-center gap-3">
-          <LifeBuoyIcon className="size-6 shrink-0 text-primary" aria-hidden />
-          <h2 className="text-2xl font-bold">Need help?</h2>
+          <LifeBuoyIcon className="size-5 shrink-0 text-primary" aria-hidden />
+          <h2 className="text-headline">Need help?</h2>
         </div>
-        <p className="text-muted-foreground">
+        <p className="text-body text-muted-foreground">
           Found a bug or having issues? Reach out directly for quick assistance.
         </p>
         <Button
           nativeButton={false}
           render={
-            <a
-              href="https://t.me/kamikadze24"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
+            <ExternalLink href="https://t.me/kamikadze24">
               Contact on Telegram
-              <ExternalLinkIcon className="size-4" aria-hidden />
-            </a>
+            </ExternalLink>
           }
         />
       </section>
