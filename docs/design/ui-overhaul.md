@@ -55,7 +55,7 @@ Status keys: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped
 - [x] Spacing + page widths (`prose` `max-w-3xl` / `wide` `max-w-7xl` / `full` uncapped on `Page`)
 - [~] Font: Golos Text self-hosted (`web/src/assets/fonts/golos-text/`, Cyrillic + Kazakh); Lora display serif self-hosted (`web/src/assets/fonts/lora/`, Cyrillic + Kazakh, `--font-serif`). `@fontsource-variable/onest` dep now unused; remove once `package.json` is free of the page-editor agent's edits.
 - [x] Lint (`no-restricted-classes` in `web/vite.config.ts`): no Tailwind/arbitrary text sizes, no raw palette colours. Exempt: `ui/**`, page-editor; temporarily `my/create` + `create-page-dialog` (other agent's). Events board exemption removed in phase 6.
-- [ ] Rewrite `DESIGN.md`
+- [x] Rewrite `DESIGN.md` (overwritten with the One colour per site system + `.impeccable/design.json` sidecar)
 
 ### 2. Shared components (`/impeccable extract`)
 - [x] App shell (`t/ui-shell`): rail active = `selected` tint, hover = accent, footer links one line, header `bg-card` + one hairline, launcher shows each site's `SiteMark` in its colour
@@ -104,6 +104,8 @@ Status keys: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped
 - [x] Touch targets ≥ 40px on mobile (header icon triggers, Page save button, Events board chips); heading order fixed (`poster`, `people`, `grade-report-card`, `external-page-card`); Courses 12px grade-bar labels fit; both pre-existing lint errors fixed (`ui/pagination.tsx`, `event-form.tsx`); planner token leftovers + unified campus date helpers cleaned up (`38a75460`)
 
 ### 9. Final `/impeccable polish` + re-run critiques
+- [x] Finish review against `.impeccable/surfaces/web-src-index-css.md` and `.impeccable/mocks/decision/calm-accent.html`
+- [x] Rewrote `DESIGN.md` (user chose Overwrite) and `.impeccable/design.json` sidecar, including form pattern, Courses rail, and Events board tokens/Lora serif
 
 ## Log
 
@@ -117,3 +119,4 @@ Status keys: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped
 - 2026-12-12 — Phase 5 merged (`t/ui-copy-courses` `72a0e1ad` + fmt `b47614c6`, `t/ui-copy-rest` `6acc9e50` + fixes `0b42bd08` + fmt `2b82f9a6`, `t/ui-copy-events` `5e7c198f` + fixes `f264dfdc` + fmt `6916d38b`). Web 264 + workbench 55 pass, build OK, lint clean on changed files (only pre-existing `event-form.tsx` `form.watch`). Browser-checked all four hosts (search home/results, about, privacy, courses/stats, events upcoming/past, my/pages, my/people).
 - 2026-12-12 — Courses side rail (`8d8fe545`, user reversed tab-strip decision; US spelling kept) + Phase 6 Events (`d770a717`: self-hosted Lora serif, `--board-*` tokens + `.board-sheet`, lint exemption removed, theme-invariant cork, poster status badges + date ranges + SVG watermark, paper-styled carousel/form/delete confirm, walnut bars, split dialog badges, organiser link, Almaty zone label). Web 264 + workbench 55 pass, build OK, 0 lint warnings/errors on all 20 changed files. Browser-checked courses.localhost (my, catalog, detail, planner, audit guide) and events.localhost.
 - 2026-12-12 — Full-width Schedule builder (`collapseRail: true` in `ShellOptions`) + flat Degree audit (`4f022839`). Phases 7 & 8 + cleanup (`38a75460`): event 404 vs network error (`EventErrorDialog`, no 404 retry), `toggleGoing` optimistic rollback + toast, `QueryError` on Profile settings + Course detail, fixed both pre-existing lint errors (`ui/pagination.tsx`, `event-form.tsx`), fixed skipped headings (`poster`, `people`, `grade-report-card`, `external-page-card`), Courses 12px grade-bar labels, mobile 40px touch targets, `Page` `width="full"`, elevation tokens, unified campus date helpers (`lib/utils/functions.ts`), planner token leftovers. Web 264 + workbench 55 pass, build OK, 0 lint warnings/errors across all 23 linted files. Browser-checked events/99999, my/pages, courses/stats grades.
+- 2026-12-12 — Phase 9 finished: finish review passed across all four hosts; rewrote `DESIGN.md` (user chose Overwrite) and `.impeccable/design.json` sidecar. Remaining deferred items wait on the other agent's uncommitted files (`my/create`, `create-page-dialog`, `ui/breadcrumb`, `@fontsource-variable/onest` in `web/package.json`).
