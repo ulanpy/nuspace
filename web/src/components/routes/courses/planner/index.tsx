@@ -226,7 +226,7 @@ function PlannerView({
         <>
           <PanelCard>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold">Find a course</h2>
+              <h2 className="text-title">Find a course</h2>
               {termControl}
             </div>
             <CourseSearch
@@ -242,7 +242,7 @@ function PlannerView({
 
           <section className="max-h-[500px] overflow-x-hidden overflow-y-auto rounded-xl border border-border/60 bg-card p-4 shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold">Courses</h2>
+              <h2 className="text-title">Courses</h2>
               <DropdownMenu>
                 <DropdownMenuTrigger
                   render={
@@ -267,7 +267,7 @@ function PlannerView({
                       )}
                       <div className="min-w-0">
                         <p className="leading-none font-medium">Auto-build</p>
-                        <p className="mt-1 text-xs font-normal text-muted-foreground">
+                        <p className="mt-1 text-caption font-normal text-muted-foreground">
                           Pick a conflict-free set of sections.
                         </p>
                       </div>
@@ -283,7 +283,7 @@ function PlannerView({
                       <RotateCcwIcon aria-hidden />
                       <div className="min-w-0">
                         <p className="leading-none font-medium">Reset plan</p>
-                        <p className="mt-1 text-xs font-normal text-muted-foreground">
+                        <p className="mt-1 text-caption font-normal text-muted-foreground">
                           Remove every course and section in this plan.
                         </p>
                       </div>
@@ -295,7 +295,7 @@ function PlannerView({
 
             <div className="mt-3 space-y-2">
               {noCourses && (
-                <p className="text-sm text-muted-foreground">
+                <p className="text-meta text-muted-foreground">
                   Search above and add a course to start planning.
                 </p>
               )}
@@ -336,7 +336,7 @@ function PlannerView({
               />
               <Label
                 htmlFor="collapse-empty-edges"
-                className="cursor-pointer text-xs font-normal text-muted-foreground"
+                className="cursor-pointer text-caption font-normal text-muted-foreground"
               >
                 <CropIcon
                   className="size-3.5 shrink-0 opacity-70"
@@ -348,7 +348,7 @@ function PlannerView({
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="hidden text-xs text-muted-foreground sm:inline">
+            <span className="hidden text-caption text-muted-foreground sm:inline">
               {events.length} selected{" "}
               {events.length === 1 ? "section" : "sections"}
             </span>
@@ -369,14 +369,14 @@ function PlannerView({
         </div>
 
         {autoBuild.data && autoBuild.data.unscheduled_courses.length > 0 && (
-          <p className="rounded-lg border border-warning bg-warning/10 p-3 text-sm">
+          <p className="rounded-panel border border-warning bg-warning/10 p-3 text-body">
             Could not fit {autoBuild.data.unscheduled_courses.join(", ")}{" "}
             without a conflict — pick their sections by hand.
           </p>
         )}
 
         {clashes.size > 0 && (
-          <p className="rounded-lg border border-destructive bg-destructive/10 p-3 text-sm">
+          <p className="rounded-panel border border-destructive bg-destructive/10 p-3 text-body">
             Some selected sections overlap. Conflicting blocks are highlighted
             below.
           </p>
@@ -419,7 +419,7 @@ function PlannerView({
           </>
         )}
         {events.length === 0 && (
-          <Card className="border-dashed p-8 text-center text-sm text-muted-foreground">
+          <Card className="border-dashed p-8 text-center text-meta text-muted-foreground">
             {noCourses
               ? "Add a course to start planning your week."
               : "Choose a section above to add it to your schedule."}
@@ -508,7 +508,7 @@ export function ScheduleBuilderScreen({
 
   if (loadState.status === "no-terms") {
     return (
-      <p className="text-sm text-muted-foreground">
+      <p className="text-meta text-muted-foreground">
         The registrar has not published any terms to plan against yet.
       </p>
     )
@@ -585,7 +585,7 @@ export function ScheduleBuilderScreen({
         aside={
           <PanelCard>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold">Find a course</h2>
+              <h2 className="text-title">Find a course</h2>
               {termControl}
             </div>
           </PanelCard>

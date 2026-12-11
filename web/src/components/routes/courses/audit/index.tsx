@@ -99,13 +99,13 @@ function ProgramPicker({
   const label = kind === "major" ? "Majors" : "Minors (optional)"
   return (
     <fieldset className="min-w-0 space-y-2">
-      <legend className="text-sm font-medium">{label}</legend>
+      <legend className="text-body font-medium">{label}</legend>
       {selected.length > 0 && (
         <ul className="space-y-1">
           {selected.map((program) => (
             <li
               key={program}
-              className="flex min-h-8 items-center justify-between gap-2 rounded-md border bg-muted/30 py-0.5 pr-1 pl-2.5 text-sm"
+              className="flex min-h-8 items-center justify-between gap-2 rounded-control border bg-muted/30 py-0.5 pr-1 pl-2.5 text-body"
             >
               <span className="wrap-break-word">{program}</span>
               <Button
@@ -353,17 +353,17 @@ export function DegreeAuditScreen({
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <GraduationCap className="size-5 text-primary" aria-hidden />
-                  <CardTitle className="text-base font-semibold">
+                  <CardTitle className="text-title">
                     Degree Audit
                   </CardTitle>
                   <Link
                     to="/courses/audit/guide"
-                    className="text-xs text-primary hover:underline"
+                    className="text-caption text-primary hover:underline"
                   >
                     How it works
                   </Link>
                 </div>
-                <p className="mt-1 text-sm text-muted-foreground">
+                <p className="mt-1 text-meta text-muted-foreground">
                   Match your transcript against your degree requirements with
                   registrar or PDF upload.
                 </p>
@@ -377,32 +377,32 @@ export function DegreeAuditScreen({
 
           <CardContent className="space-y-4 p-4 pt-0 sm:p-5 sm:pt-0">
             {activeYear && majors.length > 0 && (
-              <dl className="grid gap-3 rounded-lg border bg-muted/25 p-3 text-sm sm:grid-cols-[minmax(8rem,0.6fr)_repeat(2,minmax(0,1fr))]">
+              <dl className="grid gap-3 rounded-panel border bg-muted/25 p-3 text-body sm:grid-cols-[minmax(8rem,0.6fr)_repeat(2,minmax(0,1fr))]">
                 <div>
-                  <dt className="text-xs text-muted-foreground">
+                  <dt className="text-caption text-muted-foreground">
                     Admission year
                   </dt>
                   <dd>{activeYear}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-muted-foreground">Majors</dt>
+                  <dt className="text-caption text-muted-foreground">Majors</dt>
                   <dd>{majors.join(", ")}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-muted-foreground">Minors</dt>
+                  <dt className="text-caption text-muted-foreground">Minors</dt>
                   <dd>{minors.join(", ") || "—"}</dd>
                 </div>
               </dl>
             )}
             {!auditOpen && auditError !== null && (
-              <p className="text-sm text-destructive" role="alert">
+              <p className="text-body text-destructive" role="alert">
                 {registrarErrorMessage(auditError, "running the audit")}
               </p>
             )}
-            <Accordion defaultValue={[]} className="rounded-lg border">
+            <Accordion defaultValue={[]} className="rounded-panel border">
               <AccordionItem value="disclaimer" className="border-0 px-3">
                 <AccordionTrigger className="py-2 hover:no-underline">
-                  <span className="inline-flex items-center gap-2 text-sm font-medium">
+                  <span className="inline-flex items-center gap-2 text-body font-medium">
                     <ShieldCheck
                       className="size-4 text-muted-foreground"
                       aria-hidden
@@ -410,7 +410,7 @@ export function DegreeAuditScreen({
                     Important note
                   </span>
                 </AccordionTrigger>
-                <AccordionContent className="text-[13px] leading-relaxed text-muted-foreground">
+                <AccordionContent className="text-meta text-muted-foreground">
                   <p>
                     Please note that the output is preliminary and is based on
                     the Academic Handbook provided by the Academic Advising
@@ -489,7 +489,7 @@ export function DegreeAuditScreen({
                 </section>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
-                  <h3 className="text-sm font-semibold">Transcript</h3>
+                  <h3 className="text-title">Transcript</h3>
                   <Button
                     type="button"
                     size="sm"
@@ -543,7 +543,7 @@ export function DegreeAuditScreen({
                         ref={fileRef}
                         required
                       />
-                      <p className="text-xs text-muted-foreground">
+                      <p className="text-caption text-muted-foreground">
                         Download it from the registrar, then upload it here.
                       </p>
                     </div>
@@ -594,7 +594,7 @@ export function DegreeAuditScreen({
                       />
                     </div>
 
-                    <p className="flex items-start gap-2 text-xs text-muted-foreground">
+                    <p className="flex items-start gap-2 text-caption text-muted-foreground">
                       <ShieldCheck
                         className="mt-0.5 size-3.5 shrink-0"
                         aria-hidden
@@ -618,7 +618,7 @@ export function DegreeAuditScreen({
                 )}
 
                 {auditError !== null && (
-                  <p className="text-sm text-destructive" role="alert">
+                  <p className="text-body text-destructive" role="alert">
                     {registrarErrorMessage(auditError, "running the audit")}
                   </p>
                 )}
