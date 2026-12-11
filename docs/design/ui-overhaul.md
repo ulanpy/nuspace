@@ -78,7 +78,10 @@ Status keys: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped
 - Assignments stay ordered by id (no due date on `CourseItem`).
 
 ### 4. Page structure (`/impeccable layout`)
-- [ ] Courses visible title; Profile heading structure; breadcrumb vs back (keep one); About left-aligned; settings at prose width
+- [x] Courses keeps its tab strip (user decision: never move it to the rail); tabs sentence case; course detail + audit guide use `PageHeader` `back` with the screen's own h1; list tabs keep the layout's sr-only h1 (`t/ui-structure-courses`)
+- [x] Settings + Page settings: breadcrumb and extra back button removed, `PageHeader` `back` only, `width="prose"`; "Profile" section → "Handle and visibility"; Profile h1 scale; About and legal lose the boxed Mission/intro/help sections (`t/ui-structure-my`)
+- [x] Host 404 (`web/nginx/404.*.html` via `lib/hosts/generate.ts`) matches the in-app not-found, both themes, links in each site's colour (`t/ui-host-404`)
+- [ ] Page view/edit/template h1 lives in the page editor (not ours); `ui/breadcrumb` may be unused now; legal headings still Title Case (phase 5)
 
 ### 5. Copy (`/impeccable clarify`)
 - [ ] Sentence case everywhere; GLOSSARY terms ("Page", "Members only")
@@ -110,3 +113,4 @@ Status keys: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped
 - 2026-12-12 — Direction picked (One colour per site). Base tokens shipped: `7ad97579` (palette, Golos Text, type scale, site colour), radius map commit after it. Web 261 + workbench 55 pass, build OK, checked on all four hosts.
 - 2026-12-12 — Phase 2 batch 1 merged (shell, page header, states, record card, badges+links) + `SiteMark`/`ExternalLink` (`0b8d02a0`), lint/format `aa7ea613`. Web 261 + workbench 55 pass, build OK, browser-checked my/pages, about. Left in phase 2: form pattern; adopt type scale + ban `text-[Npx]`; `event-dialog.tsx` raw `stone-*` buttons (phase 6).
 - 2026-12-12 — Phase 2 batch 2 merged: type scale sweep (`t/ui-type-courses-a`, `-courses-b`, `-rest`), form pattern (`t/ui-forms`), lint rule `a1ac2234`, search input 16px on mobile + exemptions `b1788358`, format `a4a0d33b`. Web 261 + workbench 55 pass, build OK, lint clean except two older errors (`ui/pagination.tsx` anchor content; `event-form.tsx` `form.watch` vs React Compiler). Browser-checked search, courses, my/settings, events. Check later: 12px grade-bar labels and avatar initials in Courses; event-dialog action bar contrast on cork; poster initials watermark uses `text-hero`.
+- 2026-12-12 — Phase 4 merged (`t/ui-structure-courses`, `t/ui-structure-my`, `t/ui-host-404`, gap fix `c793376b`, format `a964244b`). Web 261 + workbench 55 pass, build OK, lint clean on changed files. Browser-checked course detail, profile settings, about, privacy, host 404.
