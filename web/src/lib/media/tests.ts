@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { describe, it } from "node:test"
 
 import { MAX_IMAGE_BYTES, MAX_UPLOAD_BATCH } from "./constants.ts"
+import { computeCenterCropRect } from "./crop.ts"
 import {
   MediaUploadBatchError,
   assertValidImageBatch,
@@ -109,6 +110,35 @@ describe("saveWithMedia", () => {
       entity: { id: 1 },
       mediaStatus: "failed",
       successfulUploadCount: 2,
+    })
+  })
+})
+
+describe("computeCenterCropRect", () => {
+  it("crops width centered when source is wider than 3:1", () => {
+    assert.deepEqual(computeCenterCropRect(1600, 400, 3), {
+      sx: 200,
+      sy: 0,
+      sw: 1200,
+      sh: 400,
+    })
+  })
+
+  it("crops height centered when source is taller than 3:1", () => {
+    assert.deepEqual(computeCenterCropRect(1200, 900, 3), {
+      sx: 0,
+      sy: 250,
+      sw: 1200,
+      sh: 400,
+    })
+  })
+
+  it("crops 1:1 square centered", () => {
+    assert.deepEqual(computeCenterCropRect(800, 600, 1), {
+      sx: 100,
+      sy: 0,
+      sw: 600,
+      sh: 600,
     })
   })
 })

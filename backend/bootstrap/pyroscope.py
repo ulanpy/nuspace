@@ -9,6 +9,10 @@ logger = logging.getLogger(__name__)
 
 def setup_pyroscope() -> bool:
     """Start the in-process profiler and configure its export destination."""
+    if not config.OBSERVABILITY_ENABLED:
+        logger.info("Pyroscope profiling disabled by configuration")
+        return False
+
     try:
         import pyroscope
 

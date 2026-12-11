@@ -132,3 +132,49 @@ async def test_login_raises_unavailable_when_registrar_returns_500(monkeypatch):
 
     with pytest.raises(RegistrarUnavailableError, match="registrar_unavailable"):
         await client.login(username="student", password="secret")
+
+
+@pytest.mark.asyncio
+async def test_schedule_candidates_use_the_term_names_from_drupal_settings(monkeypatch):
+    client = RegistrarClient()
+    requests = []
+
+    async def login(username, password):
+        requests.append("login")
+
+    def handle(request):
+        if request.url.path == registrar_client.SCHEDULE_HTML_PATH:
+            requests.append("page")
+            return httpx.Response(
+                200,
+                text='jQuery.extend(Drupal.settings, {"personalSchedule": {'
+                '"access": {"current": 1, "reg": 1}, '
+                '"curTermName": "Fall 2026", "regTermName": "Spring 2027"}});',
+            )
+        view = request.url.params["type"]
+        requests.append((request.url.params["method"], view))
+        return httpx.Response(200, json={"data": []})
+
+    async with httpx.AsyncClient(
+        base_url=registrar_client.HOST, transport=httpx.MockTransport(handle)
+    ) as http_client:
+
+        async def ensure_client():
+            return http_client
+
+        monkeypatch.setattr(client, "login", login)
+        monkeypatch.setattr(client, "_ensure_client", ensure_client)
+        candidates = await client.fetch_schedule_candidates("student", "secret")
+
+    assert [(item.view, item.term_name) for item in candidates] == [
+        ("current", "Fall 2026"),
+        ("reg", "Spring 2027"),
+    ]
+    assert requests == [
+        "login",
+        "page",
+        ("getTimetable", "current"),
+        ("drawStudentSchedule", "current"),
+        ("getTimetable", "reg"),
+        ("drawStudentSchedule", "reg"),
+    ]

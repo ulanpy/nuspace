@@ -2,7 +2,7 @@ import asyncio
 import base64
 import re
 from datetime import date, datetime, time, timedelta, timezone
-from typing import List, Tuple
+from typing import List, Literal, Tuple
 from zoneinfo import ZoneInfo
 
 from backend.common.schemas import Infra
@@ -24,9 +24,11 @@ from backend.modules.courses.models.grade_report import (
 from backend.modules.courses.registrar.schemas import (
     SchedulePreferences,
     ScheduleResponse,
+    ScheduleView,
     SemesterOption,
     UserScheduleItem,
 )
+from backend.modules.courses.registrar.timetable_matching import find_catalog_section
 from backend.modules.media.models import EntityType
 from fastapi import HTTPException, status
 
@@ -331,58 +333,6 @@ class StudentCourseService:
         return min(starts), max(ends)
 
     @staticmethod
-    def _parse_catalog_time(value: str | None) -> tuple[time, time] | None:
-        """Parse catalog times such as ``03:00 PM-05:50 PM``."""
-        if not value:
-            return None
-        match = re.search(
-            r"(\d{1,2}):(\d{2})\s*(AM|PM)\s*-\s*(\d{1,2}):(\d{2})\s*(AM|PM)",
-            value,
-            flags=re.IGNORECASE,
-        )
-        if not match:
-            return None
-
-        def parse_clock(hour: str, minute: str, marker: str) -> time:
-            parsed_hour = int(hour)
-            if marker.upper() == "PM" and parsed_hour != 12:
-                parsed_hour += 12
-            elif marker.upper() == "AM" and parsed_hour == 12:
-                parsed_hour = 0
-            return time(parsed_hour, int(minute))
-
-        return parse_clock(*match.groups()[:3]), parse_clock(*match.groups()[3:])
-
-    @classmethod
-    def _find_catalog_section(
-        cls,
-        *,
-        hit: dict | None,
-        weekday: int,
-        start_time: time,
-        end_time: time,
-        location: str,
-    ) -> dict | None:
-        """Find the catalog section corresponding to one personal timetable block."""
-        if not hit:
-            return None
-        weekday_tokens = ("M", "T", "W", "R", "F", "S", "U")
-        wanted_day = weekday_tokens[weekday]
-        wanted_room = re.sub(r"\s+", "", location).upper()
-        for section in hit.get("sections") or []:
-            days = str(section.get("days") or "").upper().split()
-            if wanted_day not in days:
-                continue
-            section_time = cls._parse_catalog_time(section.get("time"))
-            if section_time != (start_time, end_time):
-                continue
-            section_room = re.sub(r"\s+", "", str(section.get("room") or "")).upper()
-            if wanted_room and wanted_room not in section_room:
-                continue
-            return section
-        return None
-
-    @staticmethod
     def _first_occurrence(start_date: date, target_weekday: int) -> date:
         """Return first date on/after start_date that falls on target_weekday (0=Mon)."""
         delta_days = (target_weekday - start_date.weekday()) % 7
@@ -464,6 +414,13 @@ class StudentCourseService:
                 break
 
         if not matching_course:
+            async with self.uow:
+                course_repo = self.uow.get_repo(CourseRepository)
+                known_course = await course_repo.find_unique_course_for_term(
+                    course_code, term_value
+                )
+            if known_course is not None:
+                return known_course
             raise CourseLookupError(f"Course not found in schedule catalog for term {term_value}")
 
         async with self.uow:
@@ -495,48 +452,79 @@ class StudentCourseService:
 
         async with self.uow:
             course_repo = self.uow.get_repo(CourseRepository)
-            return await course_repo.create_course(course_data)
+            course = await course_repo.create_course(course_data)
+        # Index after the commit, so search never lists a row that rolled back.
+        if self.infra is not None:
+            await course_repo.upsert_search(self.infra.meilisearch_client, course)
+        return course
+
+    async def list_sync_semesters(self) -> list[SemesterOption]:
+        return await self._registrar.list_catalog_semesters()
+
+    async def _sync_term(self, term_id: str) -> tuple[SemesterOption, bool]:
+        return self._sync_term_options(term_id, await self.list_sync_semesters())
+
+    @staticmethod
+    def _sync_term_options(
+        term_id: str, options: list[SemesterOption]
+    ) -> tuple[SemesterOption, bool]:
+        term = next((option for option in options if option.value == term_id), None)
+        if term is None:
+            raise ValueError("The selected semester is not available in the schedule catalog")
+        unique_label = (
+            sum(
+                option.label.strip().casefold() == term.label.strip().casefold()
+                for option in options
+            )
+            == 1
+        )
+        return term, unique_label
 
     async def sync_courses_from_registrar(
         self,
         student_sub: str,
         password: str,
         username: str,
+        term_id: str,
+        schedule_view: ScheduleView | Literal["auto"] = "auto",
     ) -> schemas.RegistrarSyncResponse:
-        """
-        Sync courses from registrar for a student.
-
-        Resync behavior:
-        - Keeps courses that are still in the schedule
-        - Adds new courses from the schedule
-        - Deletes student_courses that are no longer in the schedule
-
-        Args:
-            student_sub: Student's subject identifier
-            password: Student's registrar password
-            username: Student's registrar username
-
-        Returns:
-            RegistrarSyncResponse containing course list and sync statistics
-        """
-        # Get student's schedule from registrar
-        schedule_response: ScheduleResponse = await self._registrar.sync_schedule(
-            username=username, password=password
-        )
+        options = await self.list_sync_semesters()
+        term, unique_label = self._sync_term_options(term_id, options)
+        if schedule_view == "auto":
+            schedule = await self._registrar.sync_schedule_for_term(
+                username=username, password=password, term=term, options=options
+            )
+        else:
+            schedule = await self._registrar.sync_schedule(
+                username=username, password=password, schedule_view=schedule_view
+            )
         return await self._sync_courses_from_schedule_response(
             student_sub=student_sub,
-            schedule_response=schedule_response,
+            schedule_response=schedule,
+            term=term,
+            unique_label=unique_label,
         )
 
     async def sync_courses_from_schedule_pdf(
-        self,
-        student_sub: str,
-        pdf_file: bytes,
+        self, student_sub: str, pdf_file: bytes, term_id: str
     ) -> schemas.RegistrarSyncResponse:
-        schedule_response = self._registrar.parse_schedule_pdf(_normalize_pdf_bytes(pdf_file))
+        term, unique_label = await self._sync_term(term_id)
+        schedule = self._registrar.parse_schedule_pdf(
+            _normalize_pdf_bytes(pdf_file), expected_term=term.label
+        )
         return await self._sync_courses_from_schedule_response(
             student_sub=student_sub,
-            schedule_response=schedule_response,
+            schedule_response=schedule,
+            term=term,
+            unique_label=unique_label,
+        )
+
+    @staticmethod
+    def _belongs_to_sync_term(course: Course, term: SemesterOption, unique_label: bool) -> bool:
+        if course.catalog_term_id:
+            return course.catalog_term_id == term.value
+        return (
+            unique_label and (course.term or "").strip().casefold() == term.label.strip().casefold()
         )
 
     async def _sync_courses_from_schedule_response(
@@ -544,146 +532,104 @@ class StudentCourseService:
         *,
         student_sub: str,
         schedule_response: ScheduleResponse,
+        term: SemesterOption,
+        unique_label: bool,
     ) -> schemas.RegistrarSyncResponse:
-        active_term = await self._registrar.get_active_semester()
-        current_term_value = active_term.value
-        current_term_label = active_term.label
+        raw_codes = [
+            *schedule_response.preferences.classes,
+            *(item.course_code for day in schedule_response.data for item in day),
+        ]
+        schedule_codes = sorted(
+            {code for raw in raw_codes if (code := self._normalize_course_code(raw))}
+        )
+        if not schedule_codes:
+            raise ValueError("The imported schedule contains no courses")
 
-        # Extract unique course codes from schedule (store only normalized full codes;
-        # matching against existing registrations handles cross-list variants)
-        schedule_codes: set[str] = set()
-        for day_schedule in schedule_response.data:
-            for item in day_schedule:
-                normalized_code = self._normalize_course_code(item.course_code)
-                if not normalized_code:
-                    continue
-                schedule_codes.add(normalized_code)
-        # Add online classes to schedule codes
-        for course_code in schedule_response.preferences.classes:
-            normalized_code = self._normalize_course_code(course_code)
-            if not normalized_code:
-                continue
-            schedule_codes.add(normalized_code)
-
-        # Get all existing student courses for this student
         async with self.uow:
-            course_repo = self.uow.get_repo(CourseRepository)
-            existing_registrations = await course_repo.fetch_registered_courses(student_sub)
+            repo = self.uow.get_repo(CourseRepository)
+            existing = await repo.fetch_registered_courses(student_sub)
 
-        # Map existing courses: course_code -> (StudentCourse, Course)
-        existing_courses_map = {}
-        for reg in existing_registrations:
-            normalized_code = self._normalize_course_code(reg.course.course_code)
-            if not normalized_code:
-                continue
-            if normalized_code not in existing_courses_map:
-                existing_courses_map[normalized_code] = (reg, reg.course)
-
-            # also map reversed and parts to avoid duplicate inserts for cross-listed codes
-            if "/" in normalized_code:
-                parts = [p.strip() for p in normalized_code.split("/") if p.strip()]
-                if len(parts) == 2:
-                    reversed_code = "/".join(reversed(parts))
-                    if reversed_code not in existing_courses_map:
-                        existing_courses_map[reversed_code] = (reg, reg.course)
-                for part in parts:
-                    if part and part not in existing_courses_map:
-                        existing_courses_map[part] = (reg, reg.course)
-
-        # Determine which courses to add and which to keep/delete
-        matched_existing_codes: set[str] = set()
-        courses_to_add: list[str] = []
-        courses_to_keep: list[str] = []
-
-        for schedule_code in schedule_codes:
-            if schedule_code in existing_courses_map:
-                courses_to_keep.append(schedule_code)
-                matched_existing_codes.add(schedule_code)
-            else:
-                courses_to_add.append(schedule_code)
-
-        courses_to_delete = set(existing_courses_map.keys()) - matched_existing_codes
-
-        # Delete courses no longer in schedule.
-        # TODO: add batch delete instead for loop
-        async with self.uow:
-            course_repo = self.uow.get_repo(CourseRepository)
-            for course_code in courses_to_delete:
-                student_course, _ = existing_courses_map[course_code]
-                await course_repo.delete_student_course(student_course)
-
-        # Resolve registrar courses before opening the registration transaction.
-        # `_get_or_create_course` may call the registrar, so keeping the UoW open
-        # around this loop would recreate the pool-starvation issue.
-        resolved_courses: list[Course] = []
-        for course_code in courses_to_add:
-            course = await self._get_or_create_course(
-                course_code=course_code,
-                term_value=current_term_value,
+        offerings = [
+            reg.course
+            for reg in existing
+            if self._belongs_to_sync_term(reg.course, term, unique_label)
+        ]
+        resolved_ids: set[int] = set()
+        for code in schedule_codes:
+            exact = [
+                course
+                for course in offerings
+                if self._normalize_course_code(course.course_code) == code
+            ]
+            candidates = exact or [
+                course
+                for course in offerings
+                if set(self._normalize_course_code(course.course_code).split("/"))
+                & set(code.split("/"))
+            ]
+            course = (
+                candidates[0]
+                if len(candidates) == 1
+                else await self._get_or_create_course(code, term.value)
             )
             if course is not None:
-                resolved_courses.append(course)
-
-        added_courses: list[StudentCourse] = []
-        async with self.uow:
-            course_repo = self.uow.get_repo(CourseRepository)
-            for course in resolved_courses:
-                registration_data = schemas.RegisteredCourseCreate(
-                    course_id=course.id,
-                    student_sub=student_sub,
-                )
-                added_courses.append(await course_repo.add_student_course(registration_data))
-
-        # Build response with all current courses
-        all_current_courses = []
-
-        # Add kept courses
-        for course_code in courses_to_keep:
-            student_course, course = existing_courses_map[course_code]
-            all_current_courses.append(
-                schemas.RegisteredCourseResponse(
-                    id=student_course.id,
-                    course=schemas.BaseCourseSchema.model_validate(course),
-                    items=[
-                        schemas.BaseCourseItem.model_validate(item) for item in student_course.items
-                    ],
-                )
-            )
-
-        # Add newly added courses
-        for student_course in added_courses:
-            all_current_courses.append(
-                schemas.RegisteredCourseResponse(
-                    id=student_course.id,
-                    course=schemas.BaseCourseSchema.model_validate(student_course.course),
-                    items=[],
-                )
-            )
-
-        # Upsert schedule snapshot
-        schedule_entries = [[item.model_dump() for item in day] for day in schedule_response.data]
-        preferences = schedule_response.preferences.model_dump()
-        async with self.uow:
-            course_repo = self.uow.get_repo(CourseRepository)
-            await course_repo.upsert_schedule(
-                student_sub=student_sub,
-                term_value=current_term_value,
-                term_label=current_term_label,
-                schedule_data=schedule_entries,
-                preferences=preferences,
-            )
+                resolved_ids.add(course.id)
 
         synced_at = datetime.now(timezone.utc)
+        async with self.uow:
+            repo = self.uow.get_repo(CourseRepository)
+            # Re-read after the lock so another sync cannot insert or remove
+            # the same registrations between this read and the snapshot write.
+            await repo.lock_registrations_for_sync(student_sub)
+            existing = await repo.fetch_registered_courses(student_sub)
+            kept = [reg for reg in existing if reg.course_id in resolved_ids]
+            removed = [
+                reg
+                for reg in existing
+                if reg.course_id not in resolved_ids
+                and self._belongs_to_sync_term(reg.course, term, unique_label)
+            ]
+            for reg in removed:
+                await repo.delete_student_course(reg)
+
+            added = [
+                await repo.add_student_course(
+                    schemas.RegisteredCourseCreate(course_id=course_id, student_sub=student_sub)
+                )
+                for course_id in sorted(resolved_ids - {reg.course_id for reg in kept})
+            ]
+            await repo.upsert_schedule(
+                student_sub=student_sub,
+                term_value=term.value,
+                term_label=term.label,
+                schedule_data=[
+                    [item.model_dump() for item in day] for day in schedule_response.data
+                ],
+                preferences=schedule_response.preferences.model_dump(),
+            )
+            synced_courses = [
+                schemas.RegisteredCourseResponse(
+                    id=reg.id,
+                    course=schemas.BaseCourseSchema.model_validate(reg.course),
+                    items=[schemas.BaseCourseItem.model_validate(item) for item in reg.items],
+                )
+                for reg in kept
+            ] + [
+                schemas.RegisteredCourseResponse(
+                    id=reg.id, course=schemas.BaseCourseSchema.model_validate(reg.course), items=[]
+                )
+                for reg in added
+            ]
 
         return schemas.RegistrarSyncResponse(
-            synced_courses=all_current_courses,
-            total_synced=len(all_current_courses),
-            added_count=len(courses_to_add),
-            deleted_count=len(courses_to_delete),
-            kept_count=len(courses_to_keep),
+            synced_courses=synced_courses,
+            total_synced=len(synced_courses),
+            added_count=len(added),
+            deleted_count=len(removed),
+            kept_count=len(kept),
             schedule=schedule_response,
-            term_label=current_term_label,
-            term_value=current_term_value,
+            term_label=term.label,
+            term_value=term.value,
             last_synced_at=synced_at,
         )
 
@@ -849,7 +795,7 @@ class StudentCourseService:
             ]
 
             course_title = course_titles.get(normalized_code)
-            section = self._find_catalog_section(
+            section = find_catalog_section(
                 hit=course_catalog_hits.get(normalized_code),
                 weekday=valid_occurrences[0][0],
                 start_time=time(start_hh, start_mm),

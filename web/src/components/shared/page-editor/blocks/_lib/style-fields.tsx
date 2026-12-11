@@ -83,6 +83,14 @@ export const rootRadiusOptions = radiusOptions.filter(
   (option) => option.value !== ""
 )
 
+export const rootContentWidthOptions = [
+  { label: "Compact (640px)", value: "640px" },
+  { label: "Reading (768px)", value: "768px" },
+  { label: "Balanced (960px)", value: "960px" },
+  { label: "Wide (1280px)", value: "1280px" },
+  { label: "Full width", value: "100%" },
+]
+
 // --- Shared style props ---------------------------------------------------
 
 export type ComponentStyleProps = {

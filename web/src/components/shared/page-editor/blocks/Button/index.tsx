@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactElement } from "react"
+import { createElement, type CSSProperties, type ReactElement } from "react"
 import { type ComponentConfig, type Fields } from "@puckeditor/core"
 
 import {
@@ -91,6 +91,167 @@ const {
   icon: iconField,
 } = buttonFields
 
+export type PageButtonLinkProps = {
+  button: {
+    href: string
+    variant?: "primary" | "secondary"
+    label: string
+    description?: string
+    size?: "small" | "large"
+    icon?: string
+    iconPosition?: IconPosition
+    iconOnly?: boolean
+  } & ComponentStyleProps
+  isEditing?: boolean
+  className?: string
+}
+
+/**
+ * Shared Button renderer used by standalone `Button` and `Card` action buttons
+ * so every button property behaves identically across blocks.
+ */
+export function PageButtonLink({
+  button,
+  isEditing = false,
+  className = "w-full sm:w-auto",
+}: PageButtonLinkProps) {
+  const {
+    href,
+    variant = "primary",
+    label,
+    description,
+    size = "large",
+    icon,
+    iconPosition = "left",
+    iconOnly = false,
+    textColor,
+    backgroundColor,
+    radius,
+    fontFamily,
+  } = button
+
+  const showIcon = Boolean(icon && icon !== "none")
+  const onlyIcon = iconOnly && showIcon
+  const stacked = iconPosition === "top" || iconPosition === "bottom"
+
+  const variantStyle: CSSProperties =
+    variant === "primary"
+      ? {
+          backgroundColor: "var(--nuspace-accent, #1d4ed8)",
+          color: PRIMARY_TEXT,
+        }
+      : {
+          backgroundColor: "transparent",
+          color: "var(--nuspace-page-text, #0f172a)",
+          border: `1px solid ${
+            backgroundColor || "var(--nuspace-accent, #1d4ed8)"
+          }`,
+        }
+
+  const style: CSSProperties = {
+    display: "inline-flex",
+    flexDirection: stacked ? "column" : "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    fontWeight: 500,
+    textDecoration: "none",
+    boxSizing: "border-box",
+    maxWidth: "100%",
+    ...variantStyle,
+    ...(textColor ? { color: textColor } : {}),
+    ...(backgroundColor ? { backgroundColor } : {}),
+    borderRadius: resolveRadius(radius),
+    fontFamily: fontFamily || undefined,
+    padding: onlyIcon
+      ? size === "large"
+        ? "14px"
+        : "10px"
+      : size === "large"
+        ? stacked
+          ? "16px 20px"
+          : "12px 24px"
+        : stacked
+          ? "10px 12px"
+          : "8px 16px",
+    fontSize: size === "large" ? "16px" : "14px",
+  }
+
+  const iconSize = onlyIcon ? (size === "large" ? 20 : 16) : 16
+  const iconStyle = { width: iconSize, height: iconSize, flexShrink: 0 }
+  const iconNode = showIcon
+    ? createElement(getIcon(icon), {
+        key: "icon",
+        style: iconStyle,
+        "aria-hidden": true,
+      })
+    : null
+
+  const contents: ReactElement[] = []
+  if (onlyIcon && iconNode) {
+    contents.push(iconNode)
+  } else {
+    const textNode = (
+      <span
+        key="text"
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          lineHeight: 1.2,
+          minWidth: 0,
+          overflowWrap: "anywhere",
+        }}
+      >
+        <span style={{ minWidth: 0 }}>{label}</span>
+        {description ? (
+          <span
+            style={{
+              fontSize: "0.8em",
+              fontWeight: 400,
+              opacity: 0.85,
+              lineHeight: 1.35,
+              minWidth: 0,
+            }}
+          >
+            {description}
+          </span>
+        ) : null}
+      </span>
+    )
+    if (iconNode) {
+      switch (iconPosition) {
+        case "left":
+          contents.push(iconNode, textNode)
+          break
+        case "right":
+          contents.push(textNode, iconNode)
+          break
+        case "top":
+          contents.push(iconNode, textNode)
+          break
+        case "bottom":
+          contents.push(textNode, iconNode)
+          break
+      }
+    } else {
+      contents.push(textNode)
+    }
+  }
+
+  return (
+    <a
+      href={isEditing ? "#" : safeHref(href) || "#"}
+      style={style}
+      className={className}
+      tabIndex={isEditing ? -1 : undefined}
+      aria-label={onlyIcon ? label || undefined : undefined}
+    >
+      {contents}
+    </a>
+  )
+}
+
 export const Button: ComponentConfig<ButtonProps> = {
   label: "Button",
   fields: buttonFields,
@@ -127,135 +288,7 @@ export const Button: ComponentConfig<ButtonProps> = {
     iconPosition: "left",
     iconOnly: false,
   },
-  render: ({
-    href,
-    variant,
-    label,
-    description,
-    size,
-    icon,
-    iconPosition,
-    iconOnly,
-    puck,
-    textColor,
-    backgroundColor,
-    radius,
-    fontFamily,
-  }) => {
-    const Icon = getIcon(icon)
-    const showIcon = icon && icon !== "none"
-    const onlyIcon = iconOnly && !!showIcon
-    const stacked = iconPosition === "top" || iconPosition === "bottom"
-
-    const variantStyle: CSSProperties =
-      variant === "primary"
-        ? {
-            backgroundColor: "var(--nuspace-accent, #1d4ed8)",
-            color: PRIMARY_TEXT,
-          }
-        : {
-            backgroundColor: "transparent",
-            color: "var(--nuspace-page-text, #0f172a)",
-            border: `1px solid ${
-              backgroundColor || "var(--nuspace-accent, #1d4ed8)"
-            }`,
-          }
-
-    const style: CSSProperties = {
-      display: "inline-flex",
-      flexDirection: stacked ? "column" : "row",
-      alignItems: "center",
-      justifyContent: "center",
-      gap: 8,
-      fontWeight: 500,
-      textDecoration: "none",
-      boxSizing: "border-box",
-      maxWidth: "100%",
-      ...variantStyle,
-      ...(textColor ? { color: textColor } : {}),
-      ...(backgroundColor ? { backgroundColor } : {}),
-      borderRadius: resolveRadius(radius),
-      fontFamily: fontFamily || undefined,
-      padding: onlyIcon
-        ? size === "large"
-          ? "14px"
-          : "10px"
-        : size === "large"
-          ? stacked
-            ? "16px 20px"
-            : "12px 24px"
-          : stacked
-            ? "10px 12px"
-            : "8px 16px",
-      fontSize: size === "large" ? "16px" : "14px",
-    }
-
-    const iconSize = onlyIcon ? (size === "large" ? 20 : 16) : 16
-    const iconStyle = { width: iconSize, height: iconSize, flexShrink: 0 }
-
-    const contents: ReactElement[] = []
-    if (onlyIcon) {
-      contents.push(<Icon key="icon" style={iconStyle} aria-hidden />)
-    } else {
-      const textNode = (
-        <span
-          key="text"
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            lineHeight: 1.2,
-            minWidth: 0,
-            overflowWrap: "anywhere",
-          }}
-        >
-          <span style={{ minWidth: 0 }}>{label}</span>
-          {description ? (
-            <span
-              style={{
-                fontSize: "0.8em",
-                fontWeight: 400,
-                opacity: 0.85,
-                lineHeight: 1.35,
-                minWidth: 0,
-              }}
-            >
-              {description}
-            </span>
-          ) : null}
-        </span>
-      )
-      if (showIcon) {
-        const iconNode = <Icon key="icon" style={iconStyle} aria-hidden />
-        switch (iconPosition) {
-          case "left":
-            contents.push(iconNode, textNode)
-            break
-          case "right":
-            contents.push(textNode, iconNode)
-            break
-          case "top":
-            contents.push(iconNode, textNode)
-            break
-          case "bottom":
-            contents.push(textNode, iconNode)
-            break
-        }
-      } else {
-        contents.push(textNode)
-      }
-    }
-
-    return (
-      <a
-        href={puck.isEditing ? "#" : safeHref(href) || "#"}
-        style={style}
-        className="w-full sm:w-auto"
-        tabIndex={puck.isEditing ? -1 : undefined}
-        aria-label={onlyIcon ? label || undefined : undefined}
-      >
-        {contents}
-      </a>
-    )
-  },
+  render: ({ puck, ...props }) => (
+    <PageButtonLink button={props} isEditing={puck.isEditing} />
+  ),
 }

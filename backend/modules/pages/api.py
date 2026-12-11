@@ -37,6 +37,23 @@ async def add_page(
         raise_slug_taken()
 
 
+@router.get("/page-templates", response_model=schemas.ListPageTemplates)
+async def list_page_templates(
+    page_service: PageService = Depends(get_page_service),
+) -> schemas.ListPageTemplates:
+    """List active curated Page templates ordered by `sort_order`."""
+    return await page_service.list_page_templates()
+
+
+@router.get("/page-templates/{slug}", response_model=schemas.PageTemplateResponse)
+async def get_page_template(
+    slug: str,
+    page_service: PageService = Depends(get_page_service),
+) -> schemas.PageTemplateResponse:
+    """Fetch a curated Page template by slug for `/t/<slug>` preview or `/create`."""
+    return await page_service.get_page_template(slug)
+
+
 @router.get("/pages", response_model=schemas.ListPage)
 async def get_pages(
     request: Request,
@@ -46,24 +63,16 @@ async def get_pages(
     infra: Infra = Depends(get_infra),
     page_service: PageService = Depends(get_page_service),
     keyword: str | None = Query(default=None, description="Search keyword for page name"),
+    has_content: bool = Query(default=False, description="Only Pages with non-empty blocks"),
 ) -> schemas.ListPage:
-    """The public directory: pages anyone may browse.
-
-    `public`, plus `internal` for a signed-in viewer. Never a `private` page,
-    not even the caller's own — a private page is not a directory entry, and
-    one that appeared here only because its owner happened to be signed in
-    would be the one page in the app that was never meant to be listed.
-
-    The pages you own or administer, at any visibility, are a different
-    question with a different answer, so they are a different endpoint:
-    `GET /pages/mine`.
-    """
+    """The public directory: pages anyone may browse."""
     return await page_service.list_browsable_pages(
         infra=infra,
         user=user,
         page=page,
         size=size,
         keyword=keyword,
+        has_content=has_content,
     )
 
 
@@ -80,6 +89,7 @@ async def get_my_pages(
     visibility: list[PageVisibility] | None = Query(default=None),
     sort: PageSort | None = None,
     order: Literal["asc", "desc"] = "desc",
+    has_content: bool = Query(default=False, description="Only Pages with non-empty blocks"),
 ) -> schemas.ListPage:
     """The pages the caller runs: the ones they own and the ones they administer,
     at whatever visibility, owned first.
@@ -116,11 +126,11 @@ async def get_my_pages(
 
     `sort` and `visibility` are **silently ignored when `keyword` is set**. The
     keyword path short-circuits to Meilisearch, which ranks by relevance and
-    has `filterable_attributes=None`, so there is no facet to filter on either.
+    is not asked to filter on `visibility`, although the index now carries it
+    as a filterable attribute (`modules/pages/search_indexes.py`).
     No error, just wrong rows — which is how you get "the sort button does
-    nothing". My Pages has no search box today, so this is unreachable. Adding
-    one means `filterableAttributes` in `modules/pages/search_indexes.py` plus
-    a reindex, not just a UI control.
+    nothing". My Pages has no search box today, so this is unreachable.
+    Adding one means passing the filter to Meilisearch, not just a UI control.
     """
     return await page_service.list_my_pages(
         infra=infra,
@@ -132,6 +142,29 @@ async def get_my_pages(
         visibility=visibility,
         sort=sort,
         order=order,
+        has_content=has_content,
+    )
+
+
+@router.get("/pages/saved", response_model=schemas.ListPage)
+async def get_saved_pages(
+    request: Request,
+    user: Annotated[tuple[dict, dict], Depends(get_creds_or_401)],
+    size: int = Query(20, ge=1, le=100),
+    page: int = 1,
+    infra: Infra = Depends(get_infra),
+    page_service: PageService = Depends(get_page_service),
+    keyword: str | None = Query(default=None, description="Search keyword for saved pages"),
+    visibility: list[PageVisibility] | None = Query(default=None),
+) -> schemas.ListPage:
+    """Pages the caller bookmarked that are still visible to them (ADR 0011)."""
+    return await page_service.list_saved_pages(
+        infra=infra,
+        user=user,
+        page=page,
+        size=size,
+        keyword=keyword,
+        visibility=visibility,
     )
 
 
@@ -173,6 +206,40 @@ async def delete_page(
 ):
     """Deletes a page. Owner or site admin only."""
     await page_service.delete_page(infra=infra, slug=slug, user=user)
+
+
+@router.put("/pages/{slug}/vote", response_model=schemas.PageVoteResponse)
+async def vote_page(
+    request: Request,
+    slug: str,
+    body: schemas.PageVoteRequest,
+    user: Annotated[tuple[dict, dict], Depends(get_creds_or_401)],
+    page_service: PageService = Depends(get_page_service),
+) -> schemas.PageVoteResponse:
+    """Set or clear the caller's vote (+1, -1, or 0) on a visible Page."""
+    return await page_service.vote_page(slug=slug, value=body.value, user=user)
+
+
+@router.put("/pages/{slug}/save", response_model=schemas.PageSaveResponse)
+async def save_page(
+    request: Request,
+    slug: str,
+    user: Annotated[tuple[dict, dict], Depends(get_creds_or_401)],
+    page_service: PageService = Depends(get_page_service),
+) -> schemas.PageSaveResponse:
+    """Bookmark a visible Page for the caller (idempotent)."""
+    return await page_service.save_page(slug=slug, user=user)
+
+
+@router.delete("/pages/{slug}/save", response_model=schemas.PageSaveResponse)
+async def unsave_page(
+    request: Request,
+    slug: str,
+    user: Annotated[tuple[dict, dict], Depends(get_creds_or_401)],
+    page_service: PageService = Depends(get_page_service),
+) -> schemas.PageSaveResponse:
+    """Remove a Page bookmark for the caller (idempotent)."""
+    return await page_service.unsave_page(slug=slug, user=user)
 
 
 @router.patch("/pages/{slug}/owner", response_model=schemas.PageResponse)

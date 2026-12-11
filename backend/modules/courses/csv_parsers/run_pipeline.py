@@ -77,7 +77,8 @@ def convert_pdfs(pdf_dir: Path, txt_dir: Path):
 
 
 ROW_LINE = re.compile(
-    r"^(?P<code>[A-Z&/ ]+\d+[A-Z]?)[ ,]*(?P<title>.+?)\s+(?P<section>\d+)\s+"
+    r"^(?P<code>NUR *\d+ */ *[LC](?=[ :,])|[A-Z&/ ]+\d+(?:\.\d+)?[A-Z]?)[ :,]*"
+    r"(?P<title>.+?)\s+(?P<section>\d+)\s+"
     r"(?P<grades>\d+)\s+(?P<avg>[0-9.]+)\s+(?P<std>[0-9.]+)\s+(?P<median>[0-9.]+)\s+"
     r"(?P<pA>[0-9.]+)\s+(?P<pB>[0-9.]+)\s+(?P<pC>[0-9.]+)\s+(?P<pD>[0-9.]+)\s+(?P<pF>[0-9.]+)\s+"
     r"(?P<pP>[0-9.]+)\s+(?P<pI>[0-9.]+)\s+(?P<pAU>[0-9.]+)(?:\s+(?P<pW>[0-9.]+))?\s+(?P<letters>\d+)"

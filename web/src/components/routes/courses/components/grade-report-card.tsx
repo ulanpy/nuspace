@@ -1,179 +1,275 @@
-import { Card } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
+import { useState } from "react"
+import { UsersIcon } from "lucide-react"
+
 import { Badge } from "@/components/ui/badge"
+import { Card, CardContent, CardHeader } from "@/components/ui/card"
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
 
-import { difficultyLabel } from "@/lib/courses/comparison"
+import { difficultyLabel, gradeBands } from "@/lib/courses/grades"
 import { formatGpa, formatPoints } from "@/lib/courses/gpa"
 import type { GradeReport } from "@/lib/courses"
 
-/**
- * The distribution bands, in the order they stack.
- *
- * A/B/C/D/F are the graded outcomes; P (pass), I (incomplete), AU (audit) and
- * W/AW (withdrawn) are not grades at all but do account for enrolled students,
- * so leaving them out would make the bar not add up.
- */
-const BANDS = [
-  { key: "pct_A", label: "A", className: "bg-chart-2" },
-  { key: "pct_B", label: "B", className: "bg-chart-1" },
-  { key: "pct_C", label: "C", className: "bg-chart-4" },
-  { key: "pct_D", label: "D", className: "bg-chart-5" },
-  { key: "pct_F", label: "F", className: "bg-destructive" },
-  { key: "pct_P", label: "P", className: "bg-chart-3" },
-  { key: "pct_I", label: "I", className: "bg-muted-foreground/40" },
-  { key: "pct_AU", label: "AU", className: "bg-muted-foreground/30" },
-  { key: "pct_W_AW", label: "W", className: "bg-muted-foreground/20" },
-] as const satisfies readonly {
-  key: keyof GradeReport
-  label: string
-  className: string
-}[]
-
-interface Band {
-  label: string
-  className: string
-  pct: number
+const DIFFICULTY_TONE: Record<string, string> = {
+  Easy: "text-success",
+  Moderate: "text-primary",
+  Hard: "text-warning",
+  "Very Hard": "text-destructive",
 }
 
-function bands(report: GradeReport): Band[] {
-  return BANDS.flatMap(({ key, label, className }) => {
-    const pct = report[key]
-    return typeof pct === "number" && pct > 0 ? [{ label, className, pct }] : []
-  })
+const LETTER_BANDS = [
+  { key: "pct_A", label: "A", tone: "bg-success/75" },
+  { key: "pct_B", label: "B", tone: "bg-primary/75" },
+  { key: "pct_C", label: "C", tone: "bg-warning/75" },
+  {
+    key: "pct_D",
+    label: "D",
+    tone: "bg-[color-mix(in_oklab,var(--warning),var(--destructive)_45%)] opacity-80",
+  },
+  { key: "pct_F", label: "F", tone: "bg-destructive/75" },
+] as const
+
+// Recover a count only when one integer could have produced the reported share.
+function letterGradeCount(
+  pct: number | null,
+  total: number | null,
+  roundingMargin: number
+): number | null {
+  if (pct == null || total == null || total <= 0) return null
+  const first = Math.max(
+    0,
+    Math.ceil(((pct - roundingMargin) * total) / 100 - 1e-9)
+  )
+  const last = Math.min(
+    total,
+    Math.floor(((pct + roundingMargin) * total) / 100 + 1e-9)
+  )
+  return first === last ? first : null
 }
 
-/**
- * The distribution as one stacked bar.
- *
- * Described in text beside it rather than through the bar itself — the
- * segments are the same information as the legend below, and announcing both
- * would read every percentage twice.
- */
-function DistributionBar({ report }: { report: GradeReport }) {
-  const segments = bands(report)
-  if (segments.length === 0) return null
+function GradeColumn({
+  label,
+  tone,
+  count,
+  total,
+  pct,
+}: {
+  label: string
+  tone: string
+  count: number | null
+  total: number | null
+  pct: number | null
+}) {
+  const [open, setOpen] = useState(false)
+  const value = pct === null ? "—" : `${formatPoints(pct)}%`
+  const chartValue = pct === null ? "—" : `${Number(pct.toFixed(1))}%`
+  const barHeight = `${Math.min(100, Math.max(0, pct ?? 0))}%`
+  const details =
+    count !== null
+      ? `${count} of ${total} students (${value})`
+      : pct === null
+        ? "Grade distribution unavailable"
+        : `Estimated ${value} · Grade count unavailable`
 
   return (
-    <div className="space-y-1.5">
-      <div
-        className="flex h-2 overflow-hidden rounded-full bg-muted"
-        aria-hidden
-      >
-        {segments.map(({ label, className, pct }) => (
-          <div
-            key={label}
-            className={className}
-            style={{ width: `${String(pct)}%` }}
-          />
-        ))}
-      </div>
-
-      <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-        {segments.map(({ label, className, pct }) => (
-          <li key={label} className="flex items-center gap-1">
-            <span
-              className={cn("size-2 shrink-0 rounded-full", className)}
-              aria-hidden
-            />
-            <span className="tabular-nums">
-              {label} {formatPoints(pct)}%
+    <li className="min-w-0">
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger
+          type="button"
+          openOnHover
+          aria-label={`Grade ${label}, ${details}`}
+          className="flex w-full flex-col items-center gap-0.5 rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          onFocus={(event) => {
+            if (event.currentTarget.matches(":focus-visible")) setOpen(true)
+          }}
+          onBlur={() => setOpen(false)}
+        >
+          <span className="flex w-full justify-center pt-[13px]" aria-hidden>
+            <span className="relative h-16 w-3">
+              {pct !== null && pct > 0 && (
+                <span
+                  className={cn(
+                    "absolute inset-x-0 bottom-0 rounded-t-[2px]",
+                    tone
+                  )}
+                  style={{ height: barHeight }}
+                />
+              )}
+              <span
+                className="absolute left-1/2 mb-1 -translate-x-1/2 text-[9px] leading-none whitespace-nowrap text-muted-foreground"
+                style={{ bottom: barHeight }}
+              >
+                {chartValue}
+              </span>
             </span>
-          </li>
-        ))}
-      </ul>
-    </div>
+          </span>
+          <span className="text-muted-foreground">{label}</span>
+        </PopoverTrigger>
+        <PopoverContent
+          side="top"
+          initialFocus={false}
+          className="w-max max-w-52 gap-0.5 text-xs"
+        >
+          <strong>Grade {label}</strong>
+          <span className="text-muted-foreground">{details}</span>
+        </PopoverContent>
+      </Popover>
+    </li>
+  )
+}
+
+function GradeDistribution({ report }: { report: GradeReport }) {
+  // Registrar used whole percentages for these older reports. The source
+  // denominator includes other outcomes, including W/AW when reported.
+  const roundingMargin =
+    report.term === "FA2023" || report.term === "SP2024" ? 0.5 : 0.05
+  const bands = LETTER_BANDS.map((band) => ({
+    ...band,
+    reported: report[band.key],
+    count: letterGradeCount(
+      report[band.key],
+      report.letters_count,
+      roundingMargin
+    ),
+  }))
+  const letterTotal = bands.reduce((sum, band) => sum + (band.count ?? 0), 0)
+  const hasCounts =
+    letterTotal > 0 &&
+    letterTotal <= (report.letters_count ?? 0) &&
+    bands.every((band) => band.count !== null)
+  const reportedTotal = bands.reduce(
+    (sum, band) => sum + (band.reported ?? 0),
+    0
+  )
+  const canEstimate =
+    reportedTotal > 0 && bands.every((band) => band.reported !== null)
+  const otherGrades = gradeBands(report).filter(
+    ({ key }) => key === "pct_P" || key === "pct_I" || key === "pct_AU"
+  )
+
+  return (
+    <section
+      aria-label="Grade distribution"
+      className="w-full max-w-44 text-center @sm:justify-self-end"
+    >
+      {hasCounts || canEstimate ? (
+        <ul className="grid grid-cols-5 gap-1 text-center text-[10px] tabular-nums">
+          {bands.map(({ key, label, tone, count, reported }) => (
+            <GradeColumn
+              key={key}
+              label={label}
+              tone={tone}
+              count={hasCounts ? count : null}
+              total={hasCounts ? letterTotal : null}
+              pct={
+                hasCounts
+                  ? ((count ?? 0) / letterTotal) * 100
+                  : ((reported ?? 0) / reportedTotal) * 100
+              }
+            />
+          ))}
+        </ul>
+      ) : (
+        <p className="text-xs text-muted-foreground">
+          Letter-grade distribution unavailable.
+        </p>
+      )}
+      {otherGrades.length > 0 && (
+        <p className="text-xs text-muted-foreground tabular-nums">
+          {otherGrades
+            .map(({ label, pct }) => `${label} ${formatPoints(pct)}%`)
+            .join(" · ")}
+        </p>
+      )}
+    </section>
   )
 }
 
 export function GradeReportCard({
   report,
-  selected = false,
-  compareDisabled = false,
-  onToggleCompare,
+  jointCourseCodes,
 }: {
   report: GradeReport
-  selected?: boolean
-  compareDisabled?: boolean
-  onToggleCompare?: () => void
+  jointCourseCodes?: string[]
 }) {
+  const level = difficultyLabel(report.avg_gpa, report.std_dev)
+  const withdrew = report.pct_W_AW
+
   return (
-    <Card className="space-y-3 p-4">
-      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+    <Card size="sm" className="h-full gap-2">
+      <CardHeader>
         <div className="min-w-0">
-          <h3 className="font-semibold">
-            {report.course_code}
-            {report.section && (
-              <span className="font-normal text-muted-foreground">
-                {" "}
-                · {report.section}
-              </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <h4 className="font-semibold">
+              {report.section
+                ? `Section ${report.section}`
+                : "Section statistics"}
+            </h4>
+            {report.term && (
+              <Badge variant="secondary" className="shrink-0 text-[11px]">
+                {report.term}
+              </Badge>
             )}
-          </h3>
-          {report.course_title && (
-            <p className="text-sm text-muted-foreground">
-              {report.course_title}
-            </p>
-          )}
-          <p className="text-xs text-muted-foreground">
-            {[
-              report.faculty,
-              report.term,
-              report.grades_count === null
-                ? null
-                : `${String(report.grades_count)} students`,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </p>
-          <div className="mt-2 flex flex-wrap gap-1">
-            <Badge variant="secondary">{difficultyLabel(report.avg_gpa)}</Badge>
             <Badge
-              variant={(report.pct_W_AW ?? 0) >= 10 ? "destructive" : "outline"}
+              variant="outline"
+              className={cn(
+                "shrink-0 text-[11px]",
+                DIFFICULTY_TONE[level] ?? "text-muted-foreground"
+              )}
             >
-              {report.pct_W_AW === null
-                ? "Withdrawals unknown"
-                : `${formatPoints(report.pct_W_AW)}% withdrew`}
+              {level}
             </Badge>
           </div>
+          {!!jointCourseCodes?.length && (
+            <p className="mt-1 text-xs text-muted-foreground">
+              Joint section · {jointCourseCodes.join(" / ")}
+            </p>
+          )}
+          <p className="mt-1.5 text-sm text-muted-foreground">
+            <UsersIcon
+              className="mr-1 inline size-3.5 align-text-bottom"
+              aria-hidden
+            />
+            {report.faculty && (
+              <span className="font-medium text-foreground">
+                {report.faculty}
+                {report.grades_count !== null && " · "}
+              </span>
+            )}
+            {report.grades_count !== null &&
+              `based on ${String(report.grades_count)} students`}
+          </p>
         </div>
+      </CardHeader>
 
-        <dl className="flex shrink-0 gap-4 text-right">
-          <div>
-            <dt className="text-xs text-muted-foreground">Average</dt>
-            <dd className="text-lg font-semibold tabular-nums">
-              {formatGpa(report.avg_gpa)}
-            </dd>
+      <CardContent className="@container">
+        <div className="grid gap-2 border-t border-border/60 pt-1.5 @sm:grid-cols-[minmax(0,1fr)_11rem] @sm:items-center">
+          <div className="min-w-0 space-y-1">
+            <div className="flex items-baseline gap-1.5">
+              <span className="text-3xl leading-none font-bold tracking-tight tabular-nums">
+                {formatGpa(report.avg_gpa)}
+              </span>
+              <span className="text-xs text-muted-foreground">GPA</span>
+            </div>
+            <div className="flex flex-wrap gap-x-3 text-xs text-muted-foreground tabular-nums">
+              <span>Median {formatGpa(report.median_gpa)}</span>
+              {report.std_dev !== null && (
+                <span>±{formatGpa(report.std_dev)} std dev</span>
+              )}
+            </div>
+            <p className="text-xs text-muted-foreground tabular-nums">
+              {withdrew === null
+                ? "Withdrawal data not reported"
+                : `${formatPoints(withdrew)}% withdrew`}
+            </p>
           </div>
-          <div>
-            <dt className="text-xs text-muted-foreground">Median</dt>
-            <dd className="text-lg font-semibold tabular-nums">
-              {formatGpa(report.median_gpa)}
-            </dd>
-          </div>
-          <div>
-            {/* Spread matters as much as the average: a 3.0 mean with a 0.2
-                deviation is a very different course from one with 0.9. */}
-            <dt className="text-xs text-muted-foreground">Spread</dt>
-            <dd className="text-lg font-semibold tabular-nums">
-              {report.std_dev === null ? "—" : `±${formatGpa(report.std_dev)}`}
-            </dd>
-          </div>
-        </dl>
-        {onToggleCompare && (
-          <Button
-            size="sm"
-            variant={selected ? "default" : "outline"}
-            aria-pressed={selected}
-            disabled={compareDisabled && !selected}
-            onClick={onToggleCompare}
-          >
-            {selected ? "Selected" : "Compare"}
-          </Button>
-        )}
-      </div>
-
-      <DistributionBar report={report} />
+          <GradeDistribution report={report} />
+        </div>
+      </CardContent>
     </Card>
   )
 }

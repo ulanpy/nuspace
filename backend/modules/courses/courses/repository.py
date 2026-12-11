@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Dict, List, Sequence
 
+from backend.modules.auth.models import User
 from backend.modules.courses.courses import schemas
 from backend.modules.courses.models.grade_report import (
     Course,
@@ -10,7 +11,10 @@ from backend.modules.courses.models.grade_report import (
     StudentCourse,
     StudentSchedule,
 )
+from backend.modules.courses.search_indexes import COURSES_INDEX
+from httpx import AsyncClient
 from sqlalchemy import case, func, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -25,6 +29,20 @@ class CourseRepository:
         stmt = select(Course).where(Course.catalog_id == catalog_id)
         result = await self.db_session.execute(stmt)
         return result.scalars().first()
+
+    async def find_unique_course_for_term(self, course_code: str, term_id: str) -> Course | None:
+        result = await self.db_session.scalars(
+            select(Course)
+            .where(Course.course_code == course_code, Course.catalog_term_id == term_id)
+            .limit(2)
+        )
+        matches = result.all()
+        return matches[0] if len(matches) == 1 else None
+
+    async def lock_registrations_for_sync(self, student_sub: str) -> None:
+        await self.db_session.execute(
+            select(User.sub).where(User.sub == student_sub).with_for_update()
+        )
 
     async def fetch_registered_courses(self, student_sub: str) -> List[StudentCourse]:
         stmt = (
@@ -196,11 +214,24 @@ class CourseRepository:
         return result.scalars().first()
 
     async def create_course(self, data: schemas.CourseCreate) -> Course:
-        course = Course(**data.model_dump())
-        self.db_session.add(course)
-        await self.db_session.flush()
-        await self.db_session.refresh(course)
-        return course
+        stmt = (
+            insert(Course)
+            .values(**data.model_dump())
+            .on_conflict_do_nothing(index_elements=[Course.catalog_id])
+            .returning(Course)
+        )
+        course = (await self.db_session.execute(stmt)).scalar_one_or_none()
+        if course is not None:
+            return course
+        return (
+            await self.db_session.execute(
+                select(Course).where(Course.catalog_id == data.catalog_id)
+            )
+        ).scalar_one()
+
+    @staticmethod
+    async def upsert_search(meilisearch_client: AsyncClient, course: Course) -> None:
+        await COURSES_INDEX.upsert(meilisearch_client, course)
 
     async def fetch_courses_by_ids(
         self,

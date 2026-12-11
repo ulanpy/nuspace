@@ -1,0 +1,128 @@
+import { useEffect, useState } from "react"
+import { Link } from "@tanstack/react-router"
+
+import type { CourseInfoSearch } from "@/routes/_app/courses/stats"
+import { qk } from "@/api/query-keys"
+import { SearchFilter } from "@/components/shared/list-filters"
+import { CardGrid, CardGridSkeleton } from "@/components/shared/page/card-grid"
+import { EmptyState } from "@/components/shared/query/boundary"
+import { InfiniteList } from "@/components/shared/query/infinite-list"
+import { Card } from "@/components/ui/card"
+import { useDebounced } from "@/hooks/use-debounced"
+import { useInfiniteList } from "@/hooks/use-infinite-list"
+import { fetchCourseInfoPage, type CourseInfoSummary } from "@/lib/courses"
+import { normalizeKeyword } from "@/lib/courses/grades"
+import { shortCourseDescription } from "@/lib/courses/syllabus"
+
+function CourseCard({
+  course,
+  search,
+}: {
+  course: CourseInfoSummary
+  search: CourseInfoSearch
+}) {
+  const summary =
+    course.prerequisites || shortCourseDescription(course.description)
+  const showCode = course.title !== course.code
+  const hasCredits = Number.isFinite(course.credits)
+  return (
+    <Card className="h-full gap-0 p-0">
+      <Link
+        to="/courses/stats"
+        search={{ ...search, course: course.code }}
+        className="group/course flex h-full flex-col gap-0.5 rounded-xl px-3.5 py-3 transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+      >
+        {(showCode || hasCredits) && (
+          <div className="flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
+            {showCode && <span>{course.code}</span>}
+            {hasCredits && (
+              <span className="ml-auto shrink-0 tabular-nums">
+                {course.credits} ECTS
+              </span>
+            )}
+          </div>
+        )}
+        <h2 className="text-base/snug font-semibold text-wrap wrap-break-word group-hover/course:text-primary group-focus-visible/course:text-primary">
+          {course.title}
+        </h2>
+        {summary && (
+          <p
+            lang="en"
+            className="mt-0.5 line-clamp-2 text-xs/relaxed text-muted-foreground"
+          >
+            {summary}
+          </p>
+        )}
+      </Link>
+    </Card>
+  )
+}
+
+export function CourseDirectoryScreen({
+  search,
+  onSearchChange,
+}: {
+  search: CourseInfoSearch
+  onSearchChange: (
+    updater: (previous: CourseInfoSearch) => CourseInfoSearch,
+    replace?: boolean
+  ) => void
+}) {
+  const { keyword: urlKeyword } = search
+  const keyword = normalizeKeyword(urlKeyword ?? "")
+  const [draft, setDraft] = useState(urlKeyword ?? "")
+  const [seenKeyword, setSeenKeyword] = useState(urlKeyword)
+  const normalized = normalizeKeyword(draft)
+  const settled = useDebounced(normalized, 180)
+
+  if (seenKeyword !== urlKeyword) {
+    setSeenKeyword(urlKeyword)
+    if (settled !== keyword) setDraft(urlKeyword ?? "")
+  }
+
+  useEffect(() => {
+    if (settled !== normalized || settled === keyword) return
+    onSearchChange((previous) => ({ ...previous, keyword: settled }), true)
+  }, [keyword, normalized, onSearchChange, settled])
+
+  const list = useInfiniteList({
+    queryKey: qk.courses.infoCatalog({ keyword }),
+    size: 18,
+    fetchPage: ({ page, size }) => fetchCourseInfoPage({ page, size, keyword }),
+  })
+
+  return (
+    <section aria-label="Course Catalog" className="space-y-4">
+      <SearchFilter
+        value={draft}
+        label="Search courses"
+        placeholder="Search by course code or title"
+        className="w-full sm:max-w-sm"
+        onChange={setDraft}
+      />
+      <InfiniteList
+        items={list.items}
+        getKey={(course) => course.id}
+        renderItem={(course) => <CourseCard course={course} search={search} />}
+        pending={<CardGridSkeleton count={6} />}
+        isPending={list.isPending}
+        isError={list.isError}
+        error={list.error}
+        refetch={() => void list.refetch()}
+        hasNextPage={list.hasNextPage}
+        isFetchingNextPage={list.isFetchingNextPage}
+        fetchNextPage={() => void list.fetchNextPage()}
+        empty={
+          <EmptyState
+            title={keyword ? "No matching courses" : "No courses available"}
+            description={
+              keyword ? `Nothing found for “${keyword}”.` : undefined
+            }
+          />
+        }
+      >
+        {(cards) => <CardGrid>{cards}</CardGrid>}
+      </InfiniteList>
+    </section>
+  )
+}

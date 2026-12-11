@@ -1,32 +1,45 @@
-import { Outlet } from "@tanstack/react-router"
+import { useEffect, useRef, type ReactNode } from "react"
+import { Link } from "@tanstack/react-router"
 
 import { Page } from "@/components/shared/page"
-import { RouteTabs } from "@/components/shared/route-tabs"
+import { COURSES_SECTIONS } from "./sections"
 
-/**
- * The four tabs are real child routes, not `useState`.
- *
- * That makes each one linkable, back-button-able and separately code-split —
- * the schedule builder and degree audit are the two heaviest screens in the
- * app, and tab state in a single component meant shipping both to every student
- * who only wanted to check a grade.
- */
-const TABS = [
-  { to: "/courses", label: "My Courses", exact: true },
-  { to: "/courses/statistics", label: "Statistics" },
-  { to: "/courses/schedule", label: "Schedule Builder" },
-  { to: "/courses/audit", label: "Degree Audit" },
-] as const
+export function CoursesPage({ children }: { children: ReactNode }) {
+  const navRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const nav = navRef.current
+    const active = nav?.querySelector("a[data-status=active]")
+    if (!nav || !active) return
 
-export function CoursesLayout() {
+    const strip = nav.getBoundingClientRect()
+    const tab = active.getBoundingClientRect()
+    if (tab.right > strip.right) nav.scrollLeft += tab.right - strip.right
+    if (tab.left < strip.left) nav.scrollLeft -= strip.left - tab.left
+  }, [])
+
   return (
-    <Page
-      title="Courses"
-      description="Manage your classes, assignments, GPA and semester planning."
-    >
-      <RouteTabs label="Courses sections" tabs={TABS} />
+    <Page>
+      <div className="space-y-3">
+        <h1 className="sr-only">Courses</h1>
+        <nav ref={navRef} aria-label="Courses" className="overflow-x-auto">
+          <div className="flex min-w-max items-center gap-1 border-b border-border">
+            {COURSES_SECTIONS.map(({ to, label, icon: Icon, exact }) => (
+              <Link
+                key={to}
+                to={to}
+                preload={to === "/courses/stats" ? "render" : undefined}
+                activeOptions={{ exact, includeSearch: false }}
+                className="inline-flex min-h-11 items-center gap-2 border-b-2 border-transparent px-3 text-sm font-medium whitespace-nowrap text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-[status=active]:border-primary data-[status=active]:text-foreground"
+              >
+                <Icon className="size-4 shrink-0" aria-hidden />
+                {label}
+              </Link>
+            ))}
+          </div>
+        </nav>
 
-      <Outlet />
+        {children}
+      </div>
     </Page>
   )
 }

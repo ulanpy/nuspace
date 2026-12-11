@@ -1,13 +1,24 @@
 import { useRef, useState } from "react"
+import { useQuery } from "@tanstack/react-query"
 import { FileUp, Loader2, ShieldCheck } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 
-import { useRegistrarPdfSync, useRegistrarSync } from "@/lib/courses"
-import { registrarErrorMessage } from "@/lib/courses"
+import {
+  registrarErrorMessage,
+  registrarSyncTermsQueryOptions,
+  useRegistrarPdfSync,
+  useRegistrarSync,
+} from "@/lib/courses"
 import type { RegistrarSyncResponse } from "@/lib/courses"
 
 function SyncSummary({ result }: { result: RegistrarSyncResponse }) {
@@ -28,6 +39,8 @@ function SyncSummary({ result }: { result: RegistrarSyncResponse }) {
 }
 
 export function RegistrarSync() {
+  const [termId, setTermId] = useState("")
+  const terms = useQuery(registrarSyncTermsQueryOptions())
   const [password, setPassword] = useState("")
   const [usePdf, setUsePdf] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
@@ -37,23 +50,57 @@ export function RegistrarSync() {
 
   const active = usePdf ? pdfSync : sync
   const result = active.data
+  const selectedTerm =
+    terms.data?.find((term) => term.value === termId) ?? terms.data?.[0]
 
   return (
-    <Card className="space-y-4 p-4">
-      <div>
-        <h2 className="font-semibold">Sync with the registrar</h2>
-        <p className="text-sm text-muted-foreground">
-          Pulls your registered courses and weekly schedule for the current
-          term.
-        </p>
+    <div className="space-y-4">
+      <div className="space-y-1">
+        <Label htmlFor="registrar-sync-term">Schedule semester</Label>
+        <Select
+          value={selectedTerm?.value ?? null}
+          onValueChange={(value) => setTermId(value ?? "")}
+          disabled={!terms.data?.length || active.isPending}
+        >
+          <SelectTrigger id="registrar-sync-term" className="w-full">
+            <SelectValue placeholder="Select a semester">
+              {selectedTerm?.label}
+            </SelectValue>
+          </SelectTrigger>
+          <SelectContent alignItemWithTrigger={false}>
+            {terms.data?.map((term) => (
+              <SelectItem key={term.value} value={term.value}>
+                {term.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {terms.isPending && (
+          <p className="text-xs text-muted-foreground">Loading semesters…</p>
+        )}
+        {terms.isError && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => void terms.refetch()}
+          >
+            Retry loading semesters
+          </Button>
+        )}
+        {terms.isSuccess && !terms.data.length && (
+          <p className="text-xs text-muted-foreground">
+            The schedule catalog has no available semesters.
+          </p>
+        )}
       </div>
-
       {usePdf ? (
         <form
           onSubmit={(event) => {
             event.preventDefault()
             const file = fileRef.current?.files?.[0]
-            if (file) pdfSync.mutate(file)
+            if (file && selectedTerm)
+              pdfSync.mutate({ file, termId: selectedTerm.value })
           }}
           className="space-y-3"
         >
@@ -73,7 +120,11 @@ export function RegistrarSync() {
           </div>
 
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" size="sm" disabled={pdfSync.isPending}>
+            <Button
+              type="submit"
+              size="sm"
+              disabled={pdfSync.isPending || !selectedTerm}
+            >
               {pdfSync.isPending && (
                 <Loader2 className="animate-spin" aria-hidden />
               )}
@@ -96,12 +147,19 @@ export function RegistrarSync() {
         <form
           onSubmit={(event) => {
             event.preventDefault()
-            sync.mutate(password, {
-              // Held only long enough to make the request.
-              onSettled: () => {
-                setPassword("")
+            if (!selectedTerm) return
+            sync.mutate(
+              {
+                password,
+                term_id: selectedTerm.value,
               },
-            })
+              {
+                // Held only long enough to make the request.
+                onSettled: () => {
+                  setPassword("")
+                },
+              }
+            )
           }}
           className="space-y-3"
         >
@@ -132,7 +190,9 @@ export function RegistrarSync() {
             <Button
               type="submit"
               size="sm"
-              disabled={sync.isPending || password.length === 0}
+              disabled={
+                sync.isPending || !selectedTerm || password.length === 0
+              }
             >
               {sync.isPending && (
                 <Loader2 className="animate-spin" aria-hidden />
@@ -161,6 +221,6 @@ export function RegistrarSync() {
       )}
 
       {result && <SyncSummary result={result} />}
-    </Card>
+    </div>
   )
 }

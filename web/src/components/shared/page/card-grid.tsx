@@ -59,8 +59,35 @@ export function CardGridSkeleton({
 }: {
   columns?: keyof typeof columnClasses
   count?: number
-  variant?: "default" | "banner"
+  variant?: "default" | "banner" | "compact"
 }) {
+  if (variant === "compact") {
+    return (
+      <CardGrid columns={columns} aria-hidden>
+        {Array.from({ length: count }, (_, index) => (
+          <div key={index} className="flex items-center gap-2 sm:gap-2.5">
+            <div className="flex w-9 shrink-0 flex-col items-center gap-1.5">
+              <Skeleton className="size-4 rounded-sm" />
+              <Skeleton className="h-3 w-5" />
+              <Skeleton className="size-4 rounded-sm" />
+            </div>
+            <Card className="min-w-0 flex-1 gap-0 p-3">
+              <div className="flex items-start gap-3">
+                <Skeleton className="aspect-video w-24 shrink-0 self-center rounded-md sm:w-28" />
+                <div className="min-w-0 flex-1 space-y-1">
+                  <Skeleton className="h-5 w-40" />
+                  <Skeleton className="h-6 w-1/3" />
+                  <Skeleton className="h-10 w-3/4" />
+                </div>
+                <Skeleton className="size-7 shrink-0 rounded-md" />
+              </div>
+            </Card>
+          </div>
+        ))}
+      </CardGrid>
+    )
+  }
+
   if (variant === "banner") {
     return (
       <CardGrid columns={columns} aria-hidden>

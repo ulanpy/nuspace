@@ -2,7 +2,11 @@ import { createFileRoute } from "@tanstack/react-router"
 import { useCallback } from "react"
 import { z } from "zod"
 
-import { Page } from "@/components/routes/courses/audit"
+import { CourseSignIn } from "@/components/routes/courses/components/course-prompt"
+import { useSession } from "@/hooks/use-session"
+import { CoursesPage } from "@/components/layouts/courses"
+
+import { DegreeAuditScreen } from "@/components/routes/courses/audit"
 
 const auditSearchSchema = z.object({
   /**
@@ -26,6 +30,7 @@ export const Route = createFileRoute("/_app/courses/audit/")({
 })
 
 function DegreeAuditRoute() {
+  const session = useSession()
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
 
@@ -38,5 +43,13 @@ function DegreeAuditRoute() {
     [navigate]
   )
 
-  return <Page search={search} onSearchChange={onSearchChange} />
+  return (
+    <CoursesPage>
+      {session ? (
+        <DegreeAuditScreen search={search} onSearchChange={onSearchChange} />
+      ) : (
+        <CourseSignIn section="audit" />
+      )}
+    </CoursesPage>
+  )
 }

@@ -1,12 +1,14 @@
 from datetime import datetime
 from typing import List, Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from backend.common.schemas import ResourcePermissions, ShortUserResponse
 from backend.modules.media.schemas import MediaResponse
 from backend.modules.pages.models.page import PageVisibility
 from backend.modules.shared.slug import validate_slug
+
+CONTENT_TEXT_MAX_LENGTH = 100_000
 
 
 class PageCreateRequest(BaseModel):
@@ -35,6 +37,11 @@ class PageCreateRequest(BaseModel):
         description="Free-form page content",
         example={},
     )
+    content_text: str = Field(
+        default="",
+        max_length=CONTENT_TEXT_MAX_LENGTH,
+        description="The text inside the page's blocks, for search",
+    )
     visibility: PageVisibility = Field(
         default=PageVisibility.public,
         description="Who may see this page",
@@ -58,6 +65,7 @@ class BasePage(BaseModel):
     slug: str
     page_content: dict
     owner: str | None = None
+    vote_score: int = 0
     created_at: datetime
     updated_at: datetime
 
@@ -71,6 +79,21 @@ class PageResponse(BasePage):
     owner_user: ShortUserResponse | None = None
     media: List[MediaResponse] = []
     permissions: ResourcePermissions = ResourcePermissions()
+    my_vote: Literal[-1, 0, 1] = 0
+    is_saved: bool = False
+
+
+class PageVoteRequest(BaseModel):
+    value: Literal[-1, 0, 1]
+
+
+class PageVoteResponse(BaseModel):
+    vote_score: int
+    my_vote: Literal[-1, 0, 1]
+
+
+class PageSaveResponse(BaseModel):
+    is_saved: bool
 
 
 class AdminResponse(BaseModel):
@@ -125,6 +148,11 @@ class PageUpdateRequest(BaseModel):
         default=None,
         description="Free-form page content",
     )
+    content_text: str | None = Field(
+        default=None,
+        max_length=CONTENT_TEXT_MAX_LENGTH,
+        description="The text inside the page's blocks, for search",
+    )
     visibility: PageVisibility | None = Field(
         default=None,
         description="Who may see this page",
@@ -174,3 +202,24 @@ class ListPageAdmins(BaseModel):
     page: int
     size: int
     has_next: bool
+
+
+class PageTemplateListItem(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    slug: str
+    name: str
+    description: str | None = None
+    thumbnail: str | None = None
+    sort_order: int = 0
+
+
+class PageTemplateResponse(PageTemplateListItem):
+    page_content: dict
+    created_at: datetime
+    updated_at: datetime
+
+
+class ListPageTemplates(BaseModel):
+    items: List[PageTemplateListItem] = Field(default_factory=list)

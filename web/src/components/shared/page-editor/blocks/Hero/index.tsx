@@ -469,10 +469,11 @@ export const Hero: ComponentConfig<HeroProps> = {
       >
         {onBackground && <HeroBackground filename={image?.url ?? ""} />}
         <div
-          className={`relative z-10 mx-auto flex w-full max-w-[1280px] flex-col ${
+          className={`relative z-10 mx-auto flex w-full flex-col ${
             row ? "sm:flex-row" : ""
           }`}
           style={{
+            maxWidth: "var(--nuspace-max-width, 1280px)",
             rowGap: vertical,
             columnGap: horizontal,
             paddingLeft: layout?.paddingX,

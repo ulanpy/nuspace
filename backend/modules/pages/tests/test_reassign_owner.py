@@ -38,6 +38,7 @@ def _page_stub(**overrides):
         "owner": "old-owner",
         "slug": "club",
         "page_content": {},
+        "vote_score": 0,
         "created_at": datetime(2026, 1, 1, tzinfo=timezone.utc),
         "updated_at": datetime(2026, 1, 1, tzinfo=timezone.utc),
         "owner_user": None,
@@ -72,6 +73,8 @@ def _service(*, owner="old-owner", is_new_owner_an_admin=False, new_owner_exists
     repo.get_by_id = _async_return(page)
     repo.load_relations = _async_return(None)
     repo.list_media = _async_return([])
+    repo.get_viewer_votes = _async_return({})
+    repo.get_viewer_saved_ids = _async_return(set())
     return PageService(uow=uow, media_attachment_resolver=_resolver()), repo, page
 
 

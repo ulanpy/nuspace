@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-import os
 from threading import Lock
 from time import monotonic
 from typing import TYPE_CHECKING, Any
@@ -102,15 +101,10 @@ class _RouteRateLimitSampler(Sampler):
         return "RouteRateLimitSampler{normal and critical token buckets}"
 
 
-def tracing_enabled() -> bool:
-    """Local tracing switch; keeps the HTTP boundary and exporter in sync."""
-    return os.getenv("TRACING_ENABLED", "true").lower() in {"1", "true", "yes"}
-
-
 def setup_tracing() -> bool:
     """Configure exporter, batching and library instrumentors once per process."""
-    if not tracing_enabled():
-        logger.info("OTel tracing disabled (TRACING_ENABLED is false)")
+    if not config.OBSERVABILITY_ENABLED:
+        logger.info("OTel tracing disabled by configuration")
         return False
 
     endpoint = config.OTEL_EXPORTER_OTLP_ENDPOINT.strip() or None

@@ -1,6 +1,7 @@
 import json
 import re
 import time
+from dataclasses import dataclass
 from typing import Any
 
 import httpx
@@ -8,12 +9,20 @@ from backend.modules.courses.registrar.http import (
     ensure_registrar_response,
     registrar_unavailable_from_request_error,
 )
+from backend.modules.courses.registrar.schemas import ScheduleView
 from httpx import Cookies
 
 HOST = "https://registrar.nu.edu.kz"
 LOGIN_PATH = "/index.php"
 SCHEDULE_HTML_PATH = "/my-registrar/personal-schedule"
 SCHEDULE_JSON_PATH = "/my-registrar/personal-schedule/json"
+
+
+@dataclass(frozen=True)
+class TimetableCandidate:
+    view: ScheduleView
+    term_name: str | None
+    raw: dict[str, Any]
 
 
 class RegistrarClient:
@@ -90,6 +99,11 @@ class RegistrarClient:
         does not indicate a registration window or guarantee that the tab has
         rows; both ``current`` and ``reg`` can be available at once.
         """
+        settings = await self._get_personal_schedule_settings()
+        access = settings.get("access")
+        return access if isinstance(access, dict) else {}
+
+    async def _get_personal_schedule_settings(self) -> dict[str, Any]:
         client = await self._ensure_client()
         try:
             response = await client.get(SCHEDULE_HTML_PATH)
@@ -103,8 +117,8 @@ class RegistrarClient:
         try:
             payload = html.split(marker, 1)[1].split("})", 1)[0] + "}"
             data = json.loads(payload)
-            access = data["personalSchedule"]["access"]
-            return access if isinstance(access, dict) else {}
+            settings = data["personalSchedule"]
+            return settings if isinstance(settings, dict) else {}
         except (json.JSONDecodeError, KeyError, IndexError, TypeError):
             return {}
 
@@ -151,7 +165,9 @@ class RegistrarClient:
         except json.JSONDecodeError:
             return response.text
 
-    async def fetch_schedule(self, username: str, password: str) -> dict[str, Any]:
+    async def fetch_schedule(
+        self, username: str, password: str, schedule_view: ScheduleView | None = None
+    ) -> dict[str, Any]:
         """
         Fetch personal timetable.
 
@@ -169,7 +185,14 @@ class RegistrarClient:
         access = await self._get_schedule_access()
 
         # A non-empty registration view wins during registration/add-drop.
-        if access.get("reg") == 1:
+        if schedule_view is not None:
+            if schedule_view == "reg" and access.get("reg") != 1:
+                raise ValueError(
+                    "Registrar does not expose a registration schedule for this account"
+                )
+            schedule_type = schedule_view
+            primary = await self._get_schedule(schedule_type)
+        elif access.get("reg") == 1:
             registration = await self._get_schedule("reg")
             if self._schedule_entry_count(registration) > 0:
                 schedule_type = "reg"
@@ -181,6 +204,30 @@ class RegistrarClient:
             schedule_type = "current"
             primary = await self._get_schedule(schedule_type)
 
+        return await self._with_schedule_table(schedule_type, primary)
+
+    async def fetch_schedule_candidates(
+        self, username: str, password: str
+    ) -> list[TimetableCandidate]:
+        await self.login(username=username, password=password)
+        settings = await self._get_personal_schedule_settings()
+        access = settings.get("access")
+        term_fields: dict[ScheduleView, str] = {"current": "curTermName", "reg": "regTermName"}
+        candidates = []
+        for view, field in term_fields.items():
+            if view == "reg" and (not isinstance(access, dict) or access.get(view) != 1):
+                continue
+            name = settings.get(field)
+            candidates.append(
+                TimetableCandidate(
+                    view=view,
+                    term_name=name.strip() if isinstance(name, str) and name.strip() else None,
+                    raw=await self._with_schedule_table(view, await self._get_schedule(view)),
+                )
+            )
+        return candidates
+
+    async def _with_schedule_table(self, schedule_type: str, primary: Any) -> dict[str, Any]:
         table = await self._get_student_schedule_table(schedule_type)
         if isinstance(primary, dict):
             return {**primary, "student_schedule_table": table}

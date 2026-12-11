@@ -21,6 +21,7 @@ describe("session profile payload", () => {
     const parsed = currentUserSchema.parse({
       sub: "user-1",
       email: "ada@example.com",
+      handle: "ada-lovelace",
       given_name: "Ada",
       family_name: "Lovelace",
       name: "Ada Lovelace",

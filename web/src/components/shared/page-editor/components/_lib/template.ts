@@ -9,7 +9,21 @@ import type { ComponentConfig, Config } from "@puckeditor/core"
  * Dotted keys reach nested props (Hero's photo lives under `image.url`).
  */
 export const CONTENT_FIELDS: Record<string, readonly string[]> = {
+  Accordion: ["items"],
   Button: ["label", "description", "href"],
+  Callout: ["title", "text"],
+  Card: [
+    "title",
+    "subtitle",
+    "description",
+    "badge",
+    "buttons",
+    "buttonLabel",
+    "buttonHref",
+    "image",
+    "alt",
+  ],
+  Divider: [],
   Flex: [],
   Grid: [],
   Heading: ["text"],
@@ -87,8 +101,9 @@ function transformBlock(block: TemplateBlock, config: Config): TemplateBlock {
 
   let props: Record<string, unknown> = { ...block.props }
   for (const field of CONTENT_FIELDS[block.type] ?? []) {
-    const placeholder =
-      getAtPath(defaults, field) ?? emptyFor(getAtPath(props, field))
+    const current = getAtPath(props, field)
+    const placeholder = getAtPath(defaults, field) ?? emptyFor(current)
+    if (placeholder === undefined && current === undefined) continue
     props = setAtPath(props, field, placeholder)
   }
   for (const key of slotKeysOf(component.fields)) {

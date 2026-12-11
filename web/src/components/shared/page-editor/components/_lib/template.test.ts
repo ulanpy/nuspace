@@ -127,3 +127,95 @@ test("handles empty and missing content", () => {
     []
   )
 })
+
+test("clears authored fields on Card, Callout, Accordion and keeps Divider", () => {
+  const cfg = {
+    components: {
+      Card: {
+        defaultProps: {
+          title: "Card title",
+          subtitle: "",
+          description: "Short description for this item.",
+          badge: "",
+          buttons: [],
+          image: "",
+          alt: "",
+          backgroundColor: "#ffffff",
+        },
+        fields: {},
+      },
+      Callout: {
+        defaultProps: {
+          title: "Note",
+          text: "Default note",
+          tone: "subtle",
+        },
+        fields: {},
+      },
+      Accordion: {
+        defaultProps: {
+          items: [{ question: "Question", answer: "Answer details go here." }],
+        },
+        fields: {},
+      },
+      Divider: {
+        defaultProps: { thickness: "1px", width: "full", align: "center" },
+        fields: {},
+      },
+    },
+  } as unknown as Config
+
+  const source = {
+    root: {},
+    content: [
+      {
+        type: "Card",
+        props: {
+          title: "Hoodie",
+          subtitle: "9 000 KZT",
+          badge: "In Stock",
+          buttons: [{ label: "Buy", href: "/buy" }],
+          image: "hoodie.jpg",
+          backgroundColor: "#f8fafc",
+        },
+      },
+      {
+        type: "Callout",
+        props: { title: "Important", text: "Pickup Friday", tone: "warning" },
+      },
+      {
+        type: "Accordion",
+        props: { items: [{ question: "Sizes?", answer: "S-XL" }] },
+      },
+      {
+        type: "Divider",
+        props: { thickness: "2px", width: "half", align: "center" },
+      },
+    ],
+  }
+
+  const result = applyTemplate(source, cfg)
+  assert.deepEqual(result.content[0].props, {
+    title: "Card title",
+    subtitle: "",
+    description: "Short description for this item.",
+    badge: "",
+    buttons: [],
+    image: "",
+    alt: "",
+    backgroundColor: "#f8fafc",
+  })
+  assert.deepEqual(result.content[1].props, {
+    title: "Note",
+    text: "Default note",
+    tone: "warning",
+  })
+  assert.deepEqual(result.content[2].props, {
+    items: [{ question: "Question", answer: "Answer details go here." }],
+  })
+  assert.deepEqual(result.content[3].props, {
+    thickness: "2px",
+    width: "half",
+    align: "center",
+  })
+})

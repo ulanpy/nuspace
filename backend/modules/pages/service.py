@@ -8,7 +8,7 @@ from backend.common.schemas import Infra, ShortUserResponse
 from backend.common.utils import response_builder
 from backend.common.utils.enums import ResourceAction
 from backend.core.database.uow import UnitOfWork
-from backend.modules.auth.models import UserRole
+from backend.modules.auth.dependencies import is_guest
 from backend.modules.media.models import EntityType, Media, MediaFormat
 from backend.modules.media.schemas import MediaResponse
 from backend.modules.pages import schemas
@@ -21,10 +21,11 @@ from backend.modules.pages.constants import (
 )
 from backend.modules.pages.interfaces import MediaAttachmentResolver
 from backend.modules.pages.models.page import Page, PageAdmin, PageVisibility
-from backend.modules.pages.policy import PagePolicy
+from backend.modules.pages.policy import PagePolicy, page_visibility
 from backend.modules.pages.repository import PageRepository
 from backend.modules.pages.utils import get_page_permissions
 from backend.modules.shared.media_ownership import delete_owned_media
+from backend.modules.shared.visibility import tiers_open_to, visible_to
 
 
 class PageService:
@@ -35,10 +36,6 @@ class PageService:
     ):
         self.uow = uow
         self.media_attachment_resolver = media_attachment_resolver
-
-    @staticmethod
-    def _is_site_admin(user: tuple[dict, dict]) -> bool:
-        return user[1]["role"] == UserRole.admin.value
 
     async def _ensure_user_exists(self, sub: str) -> None:
         async with self.uow:
@@ -58,7 +55,7 @@ class PageService:
 
     @staticmethod
     def _build_admin_link_url(infra: Infra, page: Page, raw_token: str) -> str:
-        origin = infra.config.HOME_URL.rstrip("/")
+        origin = infra.config.service_origin("my")
         return f"{origin}/p/{page.slug}?admin={raw_token}"
 
     async def create_page(
@@ -196,16 +193,17 @@ class PageService:
         page: int,
         size: int,
         keyword: str | None,
+        has_content: bool = False,
     ) -> schemas.ListPage:
-        """The public directory behind `/mynuspace`.
-
-        Pages anyone may browse, and never a `private` one — not the caller's
-        own either. `repo.list_browsable_pages` puts that in the WHERE, so
-        there is no parameter here that could ask for more: this list has one
-        answer and it is the same for every caller.
-        """
+        """The public directory behind `/pages`."""
         return await self._list_pages(
-            infra=infra, user=user, page=page, size=size, keyword=keyword, scope="browsable"
+            infra=infra,
+            user=user,
+            page=page,
+            size=size,
+            keyword=keyword,
+            scope="browsable",
+            has_content=has_content,
         )
 
     async def list_my_pages(
@@ -220,38 +218,9 @@ class PageService:
         visibility: list[PageVisibility] | None = None,
         sort: PageSort | None = None,
         order: Literal["asc", "desc"] = "desc",
+        has_content: bool = False,
     ) -> schemas.ListPage:
-        """The pages behind the My Pages table on `/account`.
-
-        Every page you run — you own it, or you are an admin of it — in one
-        list, at whatever visibility. `private` is in here and only here,
-        because this is where you manage your pages and a private page you made
-        is the reason to be here.
-
-        ### Why the `role` filter is back
-
-        It was removed in `b176a18`, and the reasoning behind that is still
-        right about the bug and wrong about the cure. The Owned and Admin tabs
-        did render identical rows that both just link to the page, and the
-        `Owner`/`Admin` badge on each row already says which relationship it
-        is — so the split "bought a way to hide rows, and every version of the
-        visibility rules underneath it leaked across the two tabs."
-
-        The leak was real, and it was one specific clause's fault. `mine` used
-        to carry a visibility OR containing `owner = me`, so `role=admin`
-        compiled to `(visible OR administered-by-me)` where `visible` already
-        meant "or owned by me" — every owned page came back under both tabs.
-        That is a *disjointness* bug, and it is fixed by making `role=admin`
-        mean "administered by me AND NOT owned by me", not by removing the
-        ability to ask.
-
-        The user asked for Owned/Admin filtering, so the filter is back. The
-        constraint it has to keep is in `PageRepository._list_conditions`:
-        **do not let these two values overlap.** A page you own *and* administer
-        belongs under `owner` only. The alternative is not "the tab is ugly",
-        it is "the same row appears twice", which is the bug that got the
-        parameter deleted in the first place.
-        """
+        """The pages the caller runs (owned or co-administered)."""
         return await self._list_pages(
             infra=infra,
             user=user,
@@ -263,6 +232,7 @@ class PageService:
             visibility=visibility,
             sort=sort,
             order=order,
+            has_content=has_content,
         )
 
     async def _list_pages(
@@ -278,6 +248,7 @@ class PageService:
         visibility: list[PageVisibility] | None = None,
         sort: PageSort | None = None,
         order: Literal["asc", "desc"] = "desc",
+        has_content: bool = False,
     ) -> schemas.ListPage:
         """Shared plumbing for the two lists: they page, resolve media and
         build permissions identically, and differ only in the WHERE.
@@ -287,12 +258,15 @@ class PageService:
         pages the caller does not run, so it has no relationship to filter by
         and no owner-first ordering to disturb.
 
-        No policy check here: this is a list, so there is no single page to
-        check, and the repository puts the visibility restriction in the WHERE
-        itself. Asking anyway dereferenced a `None` page.
+        No `PagePolicy` check here: this is a list, so there is no single page
+        to check, and asking anyway dereferenced a `None` page. The WHERE is
+        narrowed by `tiers_open_to`, and every row it returns is then put to
+        `visible_to`, the same predicate a read by slug asks. The WHERE is
+        built from that predicate, so it should drop nothing; the second
+        question is what makes the predicate, not the query, the enforcement.
         """
-        is_guest = bool(user[1].get("is_guest"))
-        if scope == "mine" and is_guest:
+        guest = is_guest(user)
+        if scope == "mine" and guest:
             # `/pages/mine` is about the caller's own pages, and a guest has
             # none. Reachable only by a hand-written URL, since the UI shows
             # the table to signed-in users only.
@@ -301,16 +275,18 @@ class PageService:
             )
 
         admin_page_ids: set[int] = set()
+        votes_by_page: dict[int, Literal[-1, 1]] = {}
+        saved_ids: set[int] = set()
 
         async with self.uow:
             repo = self.uow.get_repo(PageRepository)
-            if not is_guest:
+            if not guest:
                 admin_page_ids = await repo.admin_page_ids(user[0]["sub"])
             pages, count, keyword_no_results = await repo.list_pages(
                 page=page,
                 size=size,
-                viewer_sub=None if is_guest else user[0]["sub"],
-                is_site_admin=self._is_site_admin(user),
+                viewer_sub=None if guest else user[0]["sub"],
+                tiers=tiers_open_to(user),
                 scope=scope,
                 keyword=keyword,
                 meilisearch_client=infra.meilisearch_client,
@@ -318,11 +294,29 @@ class PageService:
                 visibility=visibility,
                 sort=sort,
                 order=order,
+                has_content=has_content,
             )
-            media_objs: List[Media] = await repo.list_media(
-                page_ids=[page.id for page in pages],
-                media_formats=[MediaFormat.profile, MediaFormat.banner],
+            pages = [
+                p
+                for p in pages
+                if visible_to(
+                    user,
+                    page_visibility(p, user[0]["sub"], is_page_admin=p.id in admin_page_ids),
+                )
+            ]
+            page_ids = [p.id for p in pages]
+            media_objs: List[Media] = (
+                await repo.list_media(
+                    page_ids=page_ids,
+                    media_formats=[MediaFormat.profile, MediaFormat.banner],
+                )
+                if page_ids
+                else []
             )
+            if not guest and page_ids:
+                viewer_sub = user[0]["sub"]
+                votes_by_page = await repo.get_viewer_votes(page_ids, viewer_sub)
+                saved_ids = await repo.get_viewer_saved_ids(page_ids, viewer_sub)
 
         if keyword_no_results:
             return schemas.ListPage(
@@ -334,6 +328,87 @@ class PageService:
                 has_next=False,
             )
 
+        return await self._build_list_response(
+            pages=pages,
+            count=count,
+            page=page,
+            size=size,
+            user=user,
+            admin_page_ids=admin_page_ids,
+            media_objs=media_objs,
+            votes_by_page=votes_by_page,
+            saved_ids=saved_ids,
+        )
+
+    async def list_saved_pages(
+        self,
+        infra: Infra,
+        user: tuple[dict, dict],
+        *,
+        page: int,
+        size: int,
+        keyword: str | None = None,
+        visibility: list[PageVisibility] | None = None,
+    ) -> schemas.ListPage:
+        """Pages bookmarked by the caller that remain visible to them (ADR 0011)."""
+        viewer_sub = user[0]["sub"]
+        async with self.uow:
+            repo = self.uow.get_repo(PageRepository)
+            admin_page_ids = await repo.admin_page_ids(viewer_sub)
+            pages, count = await repo.list_saved_pages(
+                page=page,
+                size=size,
+                viewer_sub=viewer_sub,
+                tiers=tiers_open_to(user),
+                keyword=keyword,
+                visibility=visibility,
+            )
+            pages = [
+                p
+                for p in pages
+                if visible_to(
+                    user,
+                    page_visibility(p, viewer_sub, is_page_admin=p.id in admin_page_ids),
+                )
+            ]
+            page_ids = [p.id for p in pages]
+            media_objs: List[Media] = (
+                await repo.list_media(
+                    page_ids=page_ids,
+                    media_formats=[MediaFormat.profile, MediaFormat.banner],
+                )
+                if page_ids
+                else []
+            )
+            votes_by_page = (
+                await repo.get_viewer_votes(page_ids, viewer_sub) if page_ids else {}
+            )
+
+        return await self._build_list_response(
+            pages=pages,
+            count=count,
+            page=page,
+            size=size,
+            user=user,
+            admin_page_ids=admin_page_ids,
+            media_objs=media_objs,
+            votes_by_page=votes_by_page,
+            saved_ids={p.id for p in pages},
+        )
+
+    async def _build_list_response(
+        self,
+        *,
+        pages: List[Page],
+        count: int,
+        page: int,
+        size: int,
+        user: tuple[dict, dict],
+        admin_page_ids: set[int],
+        media_objs: List[Media],
+        votes_by_page: dict[int, Literal[-1, 1]],
+        saved_ids: set[int],
+    ) -> schemas.ListPage:
         media_results: List[List[MediaResponse]] = (
             await self.media_attachment_resolver.map_to_resources(
                 media_objects=media_objs, resources=pages
@@ -343,11 +418,13 @@ class PageService:
         page_responses: List[schemas.PageResponse] = [
             response_builder.build_schema(
                 schemas.PageResponse,
-                schemas.PageResponse.model_validate(page),
+                schemas.PageResponse.model_validate(p),
                 media=media,
-                permissions=get_page_permissions(page, user, admin_page_ids=admin_page_ids),
+                permissions=get_page_permissions(p, user, admin_page_ids=admin_page_ids),
+                my_vote=votes_by_page.get(p.id, 0),
+                is_saved=p.id in saved_ids,
             )
-            for page, media in zip(pages, media_results)
+            for p, media in zip(pages, media_results)
         ]
 
         total_pages: int = response_builder.calculate_pages(count=count, size=size)
@@ -360,31 +437,68 @@ class PageService:
             has_next=page < total_pages,
         )
 
+    async def vote_page(
+        self, slug: str, value: Literal[-1, 0, 1], user: tuple[dict, dict]
+    ) -> schemas.PageVoteResponse:
+        viewer_sub = user[0]["sub"]
+        async with self.uow:
+            repo = self.uow.get_repo(PageRepository)
+            page = await repo.get_by_slug(slug)
+            if page is None:
+                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Page not found")
+            is_page_admin = await repo.is_admin(page.id, viewer_sub)
+            PagePolicy(user=user, is_page_admin=is_page_admin).check_visible(page)
+            vote_score, my_vote = await repo.set_vote(page.id, viewer_sub, value)
+        return schemas.PageVoteResponse(vote_score=vote_score, my_vote=my_vote)
+
+    async def save_page(self, slug: str, user: tuple[dict, dict]) -> schemas.PageSaveResponse:
+        viewer_sub = user[0]["sub"]
+        async with self.uow:
+            repo = self.uow.get_repo(PageRepository)
+            page = await repo.get_by_slug(slug)
+            if page is None:
+                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Page not found")
+            is_page_admin = await repo.is_admin(page.id, viewer_sub)
+            PagePolicy(user=user, is_page_admin=is_page_admin).check_visible(page)
+            await repo.save_page(page.id, viewer_sub)
+        return schemas.PageSaveResponse(is_saved=True)
+
+    async def unsave_page(self, slug: str, user: tuple[dict, dict]) -> schemas.PageSaveResponse:
+        viewer_sub = user[0]["sub"]
+        async with self.uow:
+            repo = self.uow.get_repo(PageRepository)
+            page = await repo.get_by_slug(slug)
+            if page is None:
+                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Page not found")
+            is_page_admin = await repo.is_admin(page.id, viewer_sub)
+            PagePolicy(user=user, is_page_admin=is_page_admin).check_visible(page)
+            await repo.unsave_page(page.id, viewer_sub)
+        return schemas.PageSaveResponse(is_saved=False)
+
+    async def list_page_templates(self) -> schemas.ListPageTemplates:
+        async with self.uow:
+            templates = await self.uow.get_repo(PageRepository).list_active_templates()
+        return schemas.ListPageTemplates(
+            items=[schemas.PageTemplateListItem.model_validate(tpl) for tpl in templates]
+        )
+
+    async def get_page_template(self, slug: str) -> schemas.PageTemplateResponse:
+        async with self.uow:
+            template = await self.uow.get_repo(PageRepository).get_active_template_by_slug(slug)
+        if template is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Template not found")
+        return schemas.PageTemplateResponse.model_validate(template)
+
     async def get_page_response(
         self, infra: Infra, slug: str, user: tuple[dict, dict]
     ) -> schemas.PageResponse:
+        page = await self.get_readable_page(slug, user)
+        return await self._build_page_response(page, infra, user)
+
+    async def get_readable_page(self, slug: str, user: tuple[dict, dict]) -> Page:
         page, policy = await self._load_page_and_policy(slug, user)
         await policy.check_permission(action=ResourceAction.READ, page=page)
-        return await self._build_page_response(page, infra, user)
-
-    async def get_page_response_by_id(
-        self, infra: Infra, page_id: int, user: tuple[dict, dict]
-    ) -> schemas.PageResponse:
-        """Same as `get_page_response`, for callers that hold an id and not a slug.
-
-        The OG routes are addressed by `?id=`, and the frontend and the Telegram
-        preview URL both build them that way.
-        """
-        async with self.uow:
-            repo = self.uow.get_repo(PageRepository)
-            page = await repo.get_by_id(page_id)
-            if page is None:
-                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Page not found")
-            is_page_admin = await repo.is_admin(page.id, user[0]["sub"])
-        await PagePolicy(user=user, is_page_admin=is_page_admin).check_permission(
-            action=ResourceAction.READ, page=page
-        )
-        return await self._build_page_response(page, infra, user)
+        return page
 
     @staticmethod
     def _to_admin_responses(admins: List[PageAdmin]) -> List[schemas.AdminResponse]:
@@ -402,14 +516,23 @@ class PageService:
     async def _build_page_response(
         self, page: Page, infra: Infra, user: tuple[dict, dict]
     ) -> schemas.PageResponse:
+        guest = is_guest(user)
         user_is_admin = False
+        my_vote: Literal[-1, 0, 1] = 0
+        is_saved = False
         async with self.uow:
             repo = self.uow.get_repo(PageRepository)
             page = await repo.get_by_id(page.id)
             if page is None:
                 raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Page not found")
             await repo.load_relations(page, ["owner_user"])
-            user_is_admin = await repo.is_admin(page.id, user[0]["sub"])
+            if not guest:
+                viewer_sub = user[0]["sub"]
+                user_is_admin = await repo.is_admin(page.id, viewer_sub)
+                votes = await repo.get_viewer_votes([page.id], viewer_sub)
+                saved = await repo.get_viewer_saved_ids([page.id], viewer_sub)
+                my_vote = votes.get(page.id, 0)
+                is_saved = page.id in saved
             media_objs: List[Media] = await repo.list_media(
                 page_ids=[page.id],
                 media_formats=[MediaFormat.profile, MediaFormat.banner],
@@ -430,6 +553,8 @@ class PageService:
             ),
             media=media_results[0] if media_results else [],
             permissions=get_page_permissions(page, user, admin_page_ids=admin_page_ids),
+            my_vote=my_vote,
+            is_saved=is_saved,
         )
 
     @staticmethod

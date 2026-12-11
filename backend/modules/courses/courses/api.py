@@ -13,14 +13,23 @@ from backend.core.configs.config import config
 from backend.modules.auth.dependencies import get_creds_or_401, get_creds_or_guest
 from backend.modules.courses.courses import schemas
 from backend.modules.courses.courses.dependencies import get_student_course_service
-from backend.modules.courses.courses.errors import CourseLookupError, SemesterResolutionError
+from backend.modules.courses.courses.errors import CourseLookupError
 from backend.modules.courses.courses.policy import StudentCoursePolicy
 from backend.modules.courses.courses.service import StudentCourseService
 from backend.modules.courses.registrar.errors import RegistrarUnavailableError
+from backend.modules.courses.registrar.schemas import SemesterOption
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Query, status
 from fastapi.responses import Response
 
 router = APIRouter(tags=["Student Courses"])
+
+
+@router.get("/registered_courses/sync/terms", response_model=list[SemesterOption])
+async def list_registered_course_sync_terms(
+    _user: Annotated[tuple[dict, dict], Depends(get_creds_or_401)],
+    service: StudentCourseService = Depends(get_student_course_service),
+):
+    return await service.list_sync_semesters()
 
 
 @router.post("/registered_courses/sync", response_model=schemas.RegistrarSyncResponse)
@@ -29,26 +38,7 @@ async def sync_courses_from_registrar(
     user: Annotated[tuple[dict, dict], Depends(get_creds_or_401)],
     service: StudentCourseService = Depends(get_student_course_service),
 ):
-    """
-    Syncs courses from the university registrar for the authenticated student.
-
-    **Access Policy:**
-    - Students can only sync their own courses
-
-    **Parameters:**
-    - `data`: Registrar credentials (password)
-
-    **Returns:**
-    - List of synced courses with total count
-
-    **Process:**
-    1. Fetches student's schedule from registrar
-    2. Determines current semester based on current date
-    3. For each course in the schedule:
-       - Checks if course exists in local database
-       - If not, fetches course details from registrar and creates it
-       - Creates StudentCourse registration if not already registered
-    """
+    """Import a personal Registrar timetable for the selected semester."""
     try:
         student_sub = user[0].get("sub")
         student_username = (
@@ -58,14 +48,13 @@ async def sync_courses_from_registrar(
             student_sub=student_sub,
             password=data.password,
             username=student_username,
+            term_id=data.term_id,
+            schedule_view=data.schedule_view,
         )
         return sync_result
 
     except CourseLookupError as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
-
-    except SemesterResolutionError as e:
-        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
 
     except ValueError as e:
         if str(e) == "Invalid registrar credentials":
@@ -96,13 +85,11 @@ async def sync_courses_from_schedule_pdf(
         return await service.sync_courses_from_schedule_pdf(
             student_sub=student_sub,
             pdf_file=data.pdf_file,
+            term_id=data.term_id,
         )
 
     except CourseLookupError as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
-
-    except SemesterResolutionError as e:
-        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
 
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))

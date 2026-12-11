@@ -1,11 +1,25 @@
 from enum import Enum as PyEnum
 
-from sqlalchemy import BigInteger, Column, DateTime, ForeignKey
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    CheckConstraint,
+    Column,
+    DateTime,
+    ForeignKey,
+    Text,
+    select,
+    text,
+    true,
+)
 from sqlalchemy import Enum as SQLEnum
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from backend.common.datetime_utils import utc_now
 from backend.core.database.models.base import Base
+from backend.modules.pages.models.page import PageVisibility
 
 
 class UserRole(PyEnum):
@@ -23,6 +37,7 @@ class UserScope(PyEnum):
 
 class User(Base):
     __tablename__ = "users"
+    __table_args__ = (CheckConstraint("validate_handle(handle)", name="chk_users_handle"),)
 
     sub: Mapped[str] = mapped_column(primary_key=True, nullable=False, unique=True)
     email: Mapped[str] = mapped_column(nullable=False, unique=True, index=True)
@@ -35,6 +50,10 @@ class User(Base):
     updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
     sg_assigned_at = Column(DateTime(timezone=True), nullable=True, index=True)
     telegram_id: Mapped[int] = mapped_column(BigInteger, unique=True, nullable=True, index=True)
+    # Whether attended events that are cancelled or moved reach this person on Telegram.
+    event_notifications: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=true()
+    )
 
     # SG hierarchy column lives on users; one-way load only (no reverse graph on User).
     department_id: Mapped[int] = mapped_column(
@@ -46,4 +65,41 @@ class User(Base):
         index=True,
     )
 
+    # Structured Profile (#434, #454). Every account gets an auto-generated
+    # mandatory handle and defaults to `internal` ("Members only").
+    handle: Mapped[str] = mapped_column(Text, nullable=False, unique=True, index=True)
+    profile_visibility: Mapped[PageVisibility] = mapped_column(
+        SQLEnum(PageVisibility, name="page_visibility"),
+        nullable=False,
+        default=PageVisibility.internal,
+        server_default=PageVisibility.internal.value,
+    )
+    bio: Mapped[str | None] = mapped_column(Text, nullable=True)
+    links: Mapped[list[dict]] = mapped_column(
+        JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
+    )
+    # Bucket object names (#435). No `media` row represents them: its entity_id
+    # is a bigint and cannot hold `sub`. A custom picture overrides `picture`.
+    profile_picture: Mapped[str | None] = mapped_column(Text, nullable=True)
+    profile_banner: Mapped[str | None] = mapped_column(Text, nullable=True)
+
     department = relationship("Department", foreign_keys=[department_id])
+
+    # The department's name as a search document field (profiles index, #440).
+    # The instance reads a loaded `department`; the class is a scalar subquery
+    # so a rebuild can select it from SQL like any column.
+    @hybrid_property
+    def department_name(self) -> str | None:
+        return self.department.name if self.department else None
+
+    @department_name.inplace.expression
+    @classmethod
+    def _department_name_expression(cls):
+        from backend.modules.sgotinish.models import Department
+
+        return (
+            select(Department.name)
+            .where(Department.id == cls.department_id)
+            .scalar_subquery()
+            .label("department_name")
+        )

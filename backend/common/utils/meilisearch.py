@@ -1,5 +1,5 @@
 import asyncio
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from enum import Enum
 from typing import Any, Sequence, Type
 
@@ -71,7 +71,7 @@ async def upsert(
     if primary_key not in json_values:
         raise ValueError(f"Document must contain a '{primary_key}' field")
 
-    response = await client.post(f"/indexes/{storage_name}/documents", json=json_values)
+    response = await client.post(f"/indexes/{storage_name}/documents", json=[json_values])
     return response.json()
 
 
@@ -127,43 +127,78 @@ async def delete(
     return response.json()
 
 
+DEFAULT_BATCH_SIZE = 1000
+
+
+def to_plain(value: Any) -> Any:
+    """An enum member as its value; every other value as it is."""
+    return value.value if isinstance(value, Enum) else value
+
+
+def to_document(values: Mapping[str, Any]) -> dict[str, Any]:
+    """A row or ORM-column mapping as a JSON-ready document."""
+    return {key: to_plain(value) for key, value in values.items()}
+
+
+async def upsert_many(client: AsyncClient, storage_name: str, documents: Sequence[dict]) -> dict:
+    """Add or replace several documents in one request. The write is asynchronous."""
+    if not documents:
+        return {}
+    response = await client.post(f"/indexes/{storage_name}/documents", json=list(documents))
+    return response.json()
+
+
+async def document_batches(
+    db_manager: AsyncDatabaseManager,
+    model: Type[DeclarativeBase],
+    document_columns: Sequence[str],
+    primary_key: str = "id",
+    make_document: Callable[[Mapping[str, Any]], dict[str, Any]] = to_document,
+    batch_size: int = DEFAULT_BATCH_SIZE,
+) -> AsyncIterator[list[dict[str, Any]]]:
+    """Read by primary key, releasing the database connection before each yield."""
+    if batch_size < 1:
+        raise ValueError("batch_size must be positive")
+    pk_column = getattr(model, primary_key)
+    columns = [
+        pk_column,
+        *(getattr(model, name) for name in document_columns if name != primary_key),
+    ]
+    last_key = None
+    while True:
+        stmt = select(*columns).order_by(pk_column).limit(batch_size)
+        if last_key is not None:
+            stmt = stmt.where(pk_column > last_key)
+        async with db_manager.async_session_maker() as session:
+            rows = (await session.execute(stmt)).mappings().all()
+        if not rows:
+            return
+
+        last_key = rows[-1][primary_key]
+        yield [make_document(row) for row in rows]
+
+
 async def sync_with_db(
     meilisearch_client: AsyncClient,
     storage_name: str,
     db_manager: AsyncDatabaseManager,
     model: Type[DeclarativeBase],
-    columns_for_searching: list[str],
+    document_columns: Sequence[str],
     primary_key: str = "id",
-    document_transformer: Callable[[dict[str, Any]], dict[str, Any]] | None = None,
-):
-    async with db_manager.async_session_maker() as session:
-        pk_column = getattr(model, primary_key)
-        columns_to_select = [pk_column] + [getattr(model, col) for col in columns_for_searching]
-        result = await session.execute(select(*columns_to_select))
-        raw = result.mappings().all()  # list of RowMapping
-
-        # === NEW: convert enums to plain values ===
-        data = []
-        for row in raw:
-            doc = {}
-            for key, val in row.items():
-                if isinstance(val, Enum):
-                    doc[key] = val.value
-                else:
-                    doc[key] = val
-            if document_transformer:
-                doc = document_transformer(doc)
-            data.append(doc)
-
-    try:
+    make_document: Callable[[Mapping[str, Any]], dict[str, Any]] = to_document,
+    batch_size: int = DEFAULT_BATCH_SIZE,
+    after_batch: Callable[[Sequence[dict[str, Any]]], Awaitable[None]] | None = None,
+) -> int:
+    """Copy table rows into Meilisearch and wait for each batch to finish."""
+    written = 0
+    async for documents in document_batches(
+        db_manager, model, document_columns, primary_key, make_document, batch_size
+    ):
         response = await meilisearch_client.post(
-            "/indexes", json={"uid": storage_name, "primaryKey": primary_key}
+            f"/indexes/{storage_name}/documents", json=documents
         )
         await wait_for_task(meilisearch_client, response)
-        response = await meilisearch_client.post(
-            f"/indexes/{storage_name}/documents",
-            json=data,
-        )
-        await wait_for_task(meilisearch_client, response)
-    except Exception as e:
-        print(f"Meilisearch error: {e}")
+        if after_batch:
+            await after_batch(documents)
+        written += len(documents)
+    return written

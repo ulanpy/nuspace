@@ -9,6 +9,7 @@ export type StudentSchedule = components["schemas"]["StudentScheduleResponse"]
 export type ScheduleItem = components["schemas"]["UserScheduleItem"]
 /** One course section's published grade distribution for a past term. */
 export type GradeReport = components["schemas"]["BaseGradeReportSchema"]
+export type CourseInfoSummary = components["schemas"]["CourseInfoSummary"]
 export type RegistrarSyncResponse =
   components["schemas"]["RegistrarSyncResponse"]
 

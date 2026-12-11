@@ -3,6 +3,9 @@ import type { components, operations } from "@/api/schema"
 export type Page = components["schemas"]["PageResponse"]
 export type PageCreate = components["schemas"]["PageCreateRequest"]
 export type PageUpdate = components["schemas"]["PageUpdateRequest"]
+export type PageTemplateListItem =
+  components["schemas"]["PageTemplateListItem"]
+export type PageTemplate = components["schemas"]["PageTemplateResponse"]
 export type PageAdmin = components["schemas"]["AdminResponse"]
 export type PageAdminPage = components["schemas"]["ListPageAdmins"]
 export type AdminLink = components["schemas"]["AdminLinkResponse"]
@@ -42,3 +45,7 @@ export type MyPagesQuery = NonNullable<
 export type PageSort = components["schemas"]["PageSort"]
 export type PageAdminSort = components["schemas"]["PageAdminSort"]
 export type PageOrder = NonNullable<MyPagesQuery["order"]>
+
+export type PageVoteValue = -1 | 0 | 1
+export type PageVoteResponse = components["schemas"]["PageVoteResponse"]
+export type PageSaveResponse = components["schemas"]["PageSaveResponse"]

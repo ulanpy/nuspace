@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Any, List
+from typing import Any, List, Literal
 
 from backend.modules.courses.registrar.schemas import (
     SchedulePreferences,
@@ -27,7 +27,7 @@ class CourseCreate(BaseModel):
 class BaseCourseSchema(BaseModel):
     id: int
     catalog_id: str
-    catalog_term_id: str
+    catalog_term_id: str | None
     course_code: str
     pre_req: str | None
     anti_req: str | None
@@ -134,10 +134,13 @@ class ListBaseCourseResponse(BaseModel):
 
 
 class RegistrarSyncRequest(BaseModel):
+    term_id: str = Field(min_length=1, max_length=32)
+    schedule_view: Literal["current", "reg", "auto"] = "auto"
     password: str = Field(min_length=1, description="Registrar password")
 
 
 class RegistrarSyncPdfRequest(BaseModel):
+    term_id: str = Field(min_length=1, max_length=32)
     pdf_file: bytes = Field(
         ...,
         description="Base64-encoded registrar personal schedule PDF.",

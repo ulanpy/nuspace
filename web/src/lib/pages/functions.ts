@@ -2,14 +2,20 @@ import {
   queryOptions,
   useMutation,
   useQueryClient,
+  type InfiniteData,
   type QueryClient,
+  type QueryKey,
 } from "@tanstack/react-query"
+import { toast } from "sonner"
 import { api, unwrap } from "@/api/client"
+import { apiErrorMessage } from "@/api/errors"
 import { qk } from "@/api/query-keys"
+import type { Paginated } from "@/hooks/use-infinite-list"
 import { pollForMedia } from "@/lib/media"
 import { useMediaUpload, type UploadItem } from "@/hooks/use-media-upload"
 import { assertValidImageBatch } from "@/lib/media"
 import { saveWithMedia } from "@/lib/media"
+import type { Profile } from "@/lib/profiles/types"
 import type {
   AdminLink,
   AdminLinkAcceptResult,
@@ -21,8 +27,10 @@ import type {
   PageSort,
   PageUpdate,
   PageVisibilityValue,
+  PageVoteValue,
 } from "./types"
-import { PAGE_OWNERSHIP } from "./constants"
+import { MAX_PAGES_PER_OWNER, PAGE_OWNERSHIP } from "./constants"
+import { hostOf, serviceByKey } from "@/lib/hosts"
 
 /**
  * One page of the public directory, for `useInfiniteList`.
@@ -34,17 +42,24 @@ import { PAGE_OWNERSHIP } from "./constants"
  * right combination, and the My Pages "All" tab passed none at all.
  */
 export function fetchBrowsablePages(
-  { keyword }: { keyword?: string },
+  { keyword, hasContent }: { keyword?: string; hasContent?: boolean },
   { page, size }: { page: number; size: number }
 ) {
   return unwrap(
     api.GET("/pages", {
-      params: { query: { page, size, keyword } },
+      params: {
+        query: {
+          page,
+          size,
+          keyword,
+          ...(hasContent ? { has_content: true } : {}),
+        },
+      },
     })
   )
 }
 
-/** One page of the My Pages table: every page you own or administer. */
+/** One page of the My Pages list: every page you own or administer. */
 export function fetchMyPages(
   {
     keyword,
@@ -52,18 +67,56 @@ export function fetchMyPages(
     visibility,
     sort,
     order,
+    hasContent,
   }: {
     keyword?: string
     role?: PageOwnership
     visibility?: PageVisibilityValue[]
     sort?: PageSort
     order?: PageOrder
+    hasContent?: boolean
   },
   { page, size }: { page: number; size: number }
 ) {
   return unwrap(
     api.GET("/pages/mine", {
-      params: { query: { page, size, keyword, role, visibility, sort, order } },
+      params: {
+        query: {
+          page,
+          size,
+          keyword,
+          role,
+          visibility,
+          sort,
+          order,
+          ...(hasContent ? { has_content: true } : {}),
+        },
+      },
+    })
+  )
+}
+
+/** One page of the viewer's saved Pages (`GET /pages/saved`). */
+export function fetchSavedPages(
+  {
+    keyword,
+    visibility,
+  }: {
+    keyword?: string
+    visibility?: PageVisibilityValue[]
+  },
+  { page, size }: { page: number; size: number }
+) {
+  return unwrap(
+    api.GET("/pages/saved", {
+      params: {
+        query: {
+          page,
+          size,
+          keyword,
+          visibility,
+        },
+      },
     })
   )
 }
@@ -80,23 +133,128 @@ export function fetchMyPages(
 export function myPagesQueryOptions({
   page,
   size,
+  keyword,
   role,
   visibility,
   sort,
   order,
+  hasContent,
 }: {
   page: number
   size: number
+  keyword?: string
   role?: PageOwnership
   visibility?: PageVisibilityValue[]
   sort?: PageSort
   order?: PageOrder
+  hasContent?: boolean
 }) {
   return queryOptions({
-    queryKey: qk.pages.mine({ page, size, role, visibility, sort, order }),
+    queryKey: qk.pages.mine({
+      page,
+      size,
+      keyword,
+      role,
+      visibility,
+      sort,
+      order,
+      hasContent,
+    }),
     queryFn: () =>
-      fetchMyPages({ role, visibility, sort, order }, { page, size }),
+      fetchMyPages(
+        { keyword, role, visibility, sort, order, hasContent },
+        { page, size }
+      ),
   })
+}
+
+export function pageTemplatesQueryOptions() {
+  return queryOptions({
+    queryKey: qk.pageTemplates.list(),
+    queryFn: () => unwrap(api.GET("/page-templates")),
+  })
+}
+
+export function pageTemplateQueryOptions(slug: string) {
+  return queryOptions({
+    queryKey: qk.pageTemplates.detail(slug),
+    queryFn: () =>
+      unwrap(
+        api.GET("/page-templates/{slug}", {
+          params: { path: { slug } },
+        })
+      ),
+  })
+}
+
+/**
+ * A Page's global address, `my.nuspace.kz/p/chess-club`, on the `my` host
+ * of the environment `hostname` is in (production when it is in none).
+ */
+export function pageAddress(slug: string, hostname: string): string {
+  const environment = hostOf(hostname)?.environment ?? "production"
+  return `${serviceByKey("my").hosts[environment]}/p/${slug}`
+}
+
+/**
+ * Candidate replacement slugs when a chosen Page slug collides (`<handle>-<slug>`
+ * and `<slug>-2`).
+ */
+export function suggestAvailableSlugs(
+  slug: string,
+  ownerHandle: string | undefined,
+  taken: ReadonlySet<string> = new Set(),
+  reserved: readonly string[] = []
+): string[] {
+  const cleanSlug = slug.trim().toLowerCase()
+  const cleanHandle = ownerHandle?.trim().toLowerCase()
+  const candidates: string[] = []
+  if (cleanSlug.length === 0) return candidates
+
+  if (cleanHandle) {
+    const prefix = `${cleanHandle}-`
+    const withHandle = cleanSlug.startsWith(prefix)
+      ? cleanSlug
+      : `${prefix}${cleanSlug}`.slice(0, 50).replace(/-+$/, "")
+    if (withHandle && withHandle !== cleanSlug) {
+      candidates.push(withHandle)
+    }
+  }
+
+  const suffix = `${cleanSlug.slice(0, 48).replace(/-+$/, "")}-2`
+  if (suffix && suffix !== cleanSlug && !candidates.includes(suffix)) {
+    candidates.push(suffix)
+  }
+
+  return candidates.filter(
+    (candidate) => !taken.has(candidate) && !reserved.includes(candidate)
+  )
+}
+
+/** Whether a Page's Puck document contains at least one block. */
+export function hasNonEmptyContent(
+  pageContent: Record<string, unknown> | null | undefined
+): boolean {
+  const content = pageContent?.content
+  return Array.isArray(content) && content.length > 0
+}
+
+/**
+ * Merge owned/administered and browsable Pages for `/create` Copy Existing,
+ * deduplicating by `id` and dropping empty-design Pages.
+ */
+export function mergeUniqueNonEmptyPages(
+  mine: readonly Page[],
+  browsable: readonly Page[]
+): Page[] {
+  const seen = new Set<number>()
+  const merged: Page[] = []
+  for (const page of [...mine, ...browsable]) {
+    if (seen.has(page.id) || !hasNonEmptyContent(page.page_content)) continue
+    seen.add(page.id)
+    merged.push(page)
+  }
+  return merged
 }
 
 function fetchPage(slug: string) {
@@ -194,6 +352,7 @@ export function useCreatePage() {
     },
     onSuccess: async (result) => {
       await queryClient.invalidateQueries({ queryKey: qk.pages.all() })
+      await queryClient.invalidateQueries({ queryKey: qk.profiles.details() })
       if (result.successfulUploadCount > 0) {
         refreshWhenMediaLands(
           queryClient,
@@ -248,6 +407,7 @@ export function useUpdatePage() {
     },
     onSuccess: async (result, { slug }) => {
       await queryClient.invalidateQueries({ queryKey: qk.pages.all() })
+      await queryClient.invalidateQueries({ queryKey: qk.profiles.details() })
       if (result.successfulUploadCount > 0) {
         // The slug may have been edited in the same request, so poll the
         // entity's current address from the PATCH response, not the stale one
@@ -354,6 +514,7 @@ export function useDeletePage() {
       ),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: qk.pages.all() })
+      await queryClient.invalidateQueries({ queryKey: qk.profiles.details() })
     },
   })
 }
@@ -452,18 +613,270 @@ export function useLeavePage() {
 }
 
 /** Redeems a shareable admin-access link. Idempotent. */
+export function acceptPageAdminLink(token: string): Promise<AdminLinkAcceptResult> {
+  return unwrap(
+    api.POST("/pages/admin-links/accept", {
+      body: { token },
+    })
+  )
+}
+
 export function useAcceptPageAdminLink() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: (token: string): Promise<AdminLinkAcceptResult> =>
+    mutationFn: acceptPageAdminLink,
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: qk.pages.all() })
+      await queryClient.invalidateQueries({ queryKey: qk.profiles.details() })
+    },
+  })
+}
+
+export interface PageEngagementFields {
+  slug: string
+  vote_score: number
+  my_vote: PageVoteValue
+  is_saved: boolean
+}
+
+function isPageEngagementItem(value: unknown): value is PageEngagementFields {
+  if (typeof value !== "object" || value === null) return false
+  return (
+    "slug" in value &&
+    typeof value.slug === "string" &&
+    "vote_score" in value &&
+    typeof value.vote_score === "number" &&
+    "my_vote" in value &&
+    (value.my_vote === -1 || value.my_vote === 0 || value.my_vote === 1) &&
+    "is_saved" in value &&
+    typeof value.is_saved === "boolean"
+  )
+}
+
+function isInfinitePageChunk(value: unknown): value is Paginated<Page> {
+  if (typeof value !== "object" || value === null) return false
+  if ("items" in value && value.items !== undefined) {
+    return Array.isArray(value.items) && value.items.every(isPageEngagementItem)
+  }
+  return "total" in value && "page" in value && "size" in value
+}
+
+function isInfinitePageList(
+  value: unknown
+): value is InfiniteData<Paginated<Page>> {
+  if (typeof value !== "object" || value === null) return false
+  return (
+    "pages" in value &&
+    Array.isArray(value.pages) &&
+    value.pages.every(isInfinitePageChunk) &&
+    "pageParams" in value &&
+    Array.isArray(value.pageParams)
+  )
+}
+
+function isProfileWithPages(value: unknown): value is Profile {
+  if (typeof value !== "object" || value === null) return false
+  return (
+    "handle" in value &&
+    typeof value.handle === "string" &&
+    "pages" in value &&
+    Array.isArray(value.pages) &&
+    value.pages.every(isPageEngagementItem)
+  )
+}
+
+export function applyOptimisticVote<T extends PageEngagementFields>(
+  item: T,
+  nextVote: PageVoteValue
+): T {
+  const currentVote = item.my_vote ?? 0
+  if (currentVote === nextVote) return item
+  return {
+    ...item,
+    my_vote: nextVote,
+    vote_score: item.vote_score + (nextVote - currentVote),
+  }
+}
+
+export function patchInfinitePageList(
+  infinite: InfiniteData<Paginated<Page>>,
+  slug: string,
+  updater: <T extends PageEngagementFields>(item: T) => T
+): InfiniteData<Paginated<Page>> {
+  let changed = false
+  const nextPages = infinite.pages.map((chunk) => {
+    if (!chunk.items) return chunk
+    let chunkChanged = false
+    const nextItems = chunk.items.map((item) => {
+      if (item.slug !== slug) return item
+      const updated = updater(item)
+      if (updated !== item) chunkChanged = true
+      return updated
+    })
+    if (!chunkChanged) return chunk
+    changed = true
+    return { ...chunk, items: nextItems }
+  })
+  return changed ? { ...infinite, pages: nextPages } : infinite
+}
+
+export function patchProfilePageList(
+  profile: Profile,
+  slug: string,
+  updater: <T extends PageEngagementFields>(item: T) => T
+): Profile {
+  const pages = profile.pages ?? []
+  let changed = false
+  const nextPages = pages.map((item) => {
+    if (item.slug !== slug) return item
+    const updated = updater(item)
+    if (updated !== item) changed = true
+    return updated
+  })
+  return changed ? { ...profile, pages: nextPages } : profile
+}
+
+export function patchPageEngagementInQueryData(
+  data: unknown,
+  slug: string,
+  updater: <T extends PageEngagementFields>(item: T) => T
+): unknown {
+  if (isInfinitePageList(data)) {
+    return patchInfinitePageList(data, slug, updater)
+  }
+  if (isProfileWithPages(data)) {
+    return patchProfilePageList(data, slug, updater)
+  }
+  if (isPageEngagementItem(data) && data.slug === slug) {
+    return updater(data)
+  }
+  return data
+}
+
+function patchCachedPageEngagement(
+  queryClient: QueryClient,
+  slug: string,
+  updater: <T extends PageEngagementFields>(item: T) => T
+): Array<[QueryKey, unknown]> {
+  const snapshots: Array<[QueryKey, unknown]> = []
+  for (const prefix of [qk.pages.all(), qk.profiles.details()]) {
+    for (const [key, data] of queryClient.getQueriesData({ queryKey: prefix })) {
+      const next = patchPageEngagementInQueryData(data, slug, updater)
+      if (next !== data) {
+        snapshots.push([key, data])
+        queryClient.setQueryData(key, next)
+      }
+    }
+  }
+  return snapshots
+}
+
+/** Upvote, downvote, or clear the caller's vote on a Page with optimistic cache patching. */
+export function useVotePage() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ slug, value }: { slug: string; value: PageVoteValue }) =>
       unwrap(
-        api.POST("/pages/admin-links/accept", {
-          body: { token },
+        api.PUT("/pages/{slug}/vote", {
+          params: { path: { slug } },
+          body: { value },
+        })
+      ),
+    onMutate: async ({ slug, value }) => {
+      await queryClient.cancelQueries({ queryKey: qk.pages.all() })
+      await queryClient.cancelQueries({ queryKey: qk.profiles.details() })
+      const snapshots = patchCachedPageEngagement(queryClient, slug, (item) =>
+        applyOptimisticVote(item, value)
+      )
+      return { snapshots }
+    },
+    onSuccess: (result, { slug }) => {
+      patchCachedPageEngagement(queryClient, slug, (item) => ({
+        ...item,
+        vote_score: result.vote_score,
+        my_vote: result.my_vote,
+      }))
+    },
+    onError: (error, _variables, context) => {
+      for (const [key, previous] of context?.snapshots ?? []) {
+        queryClient.setQueryData(key, previous)
+      }
+      toast.error(apiErrorMessage(error, "Could not update vote. Try again."))
+    },
+  })
+}
+
+/** Bookmark or unbookmark a Page with optimistic in-place cache patching. */
+export function useToggleSavePage() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ slug, saved }: { slug: string; saved: boolean }) =>
+      saved
+        ? unwrap(
+            api.PUT("/pages/{slug}/save", {
+              params: { path: { slug } },
+            })
+          )
+        : unwrap(
+            api.DELETE("/pages/{slug}/save", {
+              params: { path: { slug } },
+            })
+          ),
+    onMutate: async ({ slug, saved }) => {
+      await queryClient.cancelQueries({ queryKey: qk.pages.all() })
+      await queryClient.cancelQueries({ queryKey: qk.profiles.details() })
+      const snapshots = patchCachedPageEngagement(queryClient, slug, (item) =>
+        item.is_saved === saved ? item : { ...item, is_saved: saved }
+      )
+      return { snapshots }
+    },
+    onSuccess: (result, { slug }) => {
+      patchCachedPageEngagement(queryClient, slug, (item) => ({
+        ...item,
+        is_saved: result.is_saved,
+      }))
+      void queryClient.invalidateQueries({
+        queryKey: qk.pages.savedAll(),
+        refetchType: "inactive",
+      })
+    },
+    onError: (error, _variables, context) => {
+      for (const [key, previous] of context?.snapshots ?? []) {
+        queryClient.setQueryData(key, previous)
+      }
+      toast.error(
+        apiErrorMessage(error, "Could not update bookmark. Try again.")
+      )
+    },
+  })
+}
+
+/** Publishes Puck editor design changes (`page_content` + `content_text`). */
+export function usePublishPage() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({
+      slug,
+      pageContent,
+      contentText,
+    }: {
+      slug: string
+      pageContent: Record<string, unknown>
+      contentText: string
+    }) =>
+      unwrap(
+        api.PATCH("/pages/{slug}", {
+          params: { path: { slug } },
+          body: { page_content: pageContent, content_text: contentText },
         })
       ),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: qk.pages.all() })
+      await queryClient.invalidateQueries({ queryKey: qk.profiles.details() })
     },
   })
 }
@@ -490,33 +903,6 @@ export function adminPageActions(
   }
 }
 
-/**
- * Whether the server will accept an edit to this field, for this user.
- *
- * Read `editable_fields` and not a role check — see the equivalent on events.
- *
- * Note the server's editable_fields list also names `page_content` and
- * `owner`. `owner` has no matching field on `PageUpdateRequest` and is changed
- * through a dedicated endpoint, so it is not editable here. The rest (`name`,
- * `description`, `slug`, `visibility`) map directly onto the PATCH body.
- */
-/**
- * Which of the two relationships a page has with the signed-in user.
- *
- * The FK `page.owner`, never `page.owner_user?.sub`. `backend/modules/pages/
- * policy.py:26-28` carries the same rule and the same reason: the relationship
- * is `None` on an ownerless page, and the check runs on every read. The two
- * disagree in the one case that matters — `owner_user` is a `ShortUserResponse
- * | None` that can name someone other than the FK's holder, so reading the
- * nested attribute answers a different question than the one being asked.
- *
- * "Not the owner" is read as `"admin"`, which is only correct for a list the
- * server already filtered to the pages you own or administer — `/pages/mine`,
- * which is where this is called. `ResourcePermissions` has no "I am an admin"
- * flag, and `can_manage_admins` is not one: a site admin gets it too. So this
- * cannot be used to ask "does this viewer administer the page", and pretending
- * otherwise is the `pinnedSelf` inference this replaced.
- */
 export function pageOwnership(page: Page, meSub: string): PageOwnership {
   return page.owner === meSub ? "owner" : "admin"
 }
@@ -555,6 +941,25 @@ export function sortingToSearch<T extends PageSort | PageAdminSort>(
   }
 }
 
+/**
+ * Whether the server will accept an edit to this field, for this user.
+ *
+ * Read `editable_fields` and not a role check — see the equivalent on events.
+ */
 export function canEditField(page: Page, field: string): boolean {
   return page.permissions.editable_fields.includes(field)
+}
+
+/**
+ * The account page's Page stats, from two totals the API already returns: how
+ * many Pages the viewer owns, and how many they own or administer. An owned
+ * Page is also administered by its owner, and the API counts it once, so the
+ * administered figure is what is left over.
+ */
+export function pageStats({ owned, total }: { owned: number; total: number }) {
+  return {
+    owned,
+    administered: Math.max(total - owned, 0),
+    remaining: Math.max(MAX_PAGES_PER_OWNER - owned, 0),
+  }
 }

@@ -14,6 +14,7 @@ class ShortUserResponse(BaseModel):
     name: str
     surname: str
     picture: str
+    handle: str | None = None
 
     class Config:
         from_attributes = True

@@ -4,6 +4,7 @@ export { spacingOptions } from "./options"
 export {
   FONTS,
   fontOptions,
+  rootContentWidthOptions,
   rootFontOptions,
   rootRadiusOptions,
   getComponentStyle,
@@ -36,3 +37,4 @@ export type { PageButton } from "./button-fields"
 export { contrastColor } from "./contrast"
 export { isSafeHref, safeHref } from "./sanitize"
 export { pageRootColors, pageChromeStyle } from "./root-style"
+export { pageContentText, stripHtml, CONTENT_TEXT_MAX_LENGTH } from "./content-text"

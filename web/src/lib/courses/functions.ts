@@ -125,40 +125,14 @@ export function useDeleteCourseItem() {
   })
 }
 
-/** Terms that have published grade statistics, newest first. */
-export function gradeTermsQueryOptions() {
-  return queryOptions({
-    queryKey: qk.courses.gradeTerms(),
-    queryFn: () => unwrap(api.GET("/grades/terms")),
-    staleTime: Infinity,
-  })
-}
-
-/**
- * One page of grade statistics.
- *
- * `keyword` goes to Meilisearch and `term` narrows in SQL; either may be
- * omitted. Kept as a plain fetcher rather than queryOptions because the
- * statistics list paginates through `useInfiniteList`.
- */
-export function fetchGradesPage(params: {
+export function fetchCourseInfoPage(params: {
   page: number
   size: number
   keyword?: string
-  term?: string
 }) {
   return unwrap(
-    api.GET("/grades", {
-      params: {
-        query: {
-          page: params.page,
-          size: params.size,
-          keyword: params.keyword ?? null,
-          // dev's /grades takes one or more term codes as a repeatable param,
-          // typed as an array; the page picks a single term, so send a 1-item list.
-          term: params.term ? [params.term] : null,
-        },
-      },
+    api.GET("/course-info/catalog", {
+      params: { query: params },
     })
   )
 }
@@ -254,6 +228,13 @@ export function useImportCourseTemplate() {
   })
 }
 
+export function registrarSyncTermsQueryOptions() {
+  return queryOptions({
+    queryKey: qk.courses.syncTerms(),
+    queryFn: () => unwrap(api.GET("/registered_courses/sync/terms")),
+  })
+}
+
 /**
  * Sync registered courses straight from the registrar.
  *
@@ -266,8 +247,12 @@ export function useRegistrarSync() {
   const client = useQueryClient()
 
   return useMutation({
-    mutationFn: (password: string) =>
-      unwrap(api.POST("/registered_courses/sync", { body: { password } })),
+    mutationFn: (body: { password: string; term_id: string }) =>
+      unwrap(
+        api.POST("/registered_courses/sync", {
+          body: { ...body, schedule_view: "auto" },
+        })
+      ),
     onSuccess: () => refreshCourses(client),
   })
 }
@@ -283,10 +268,10 @@ export function useRegistrarPdfSync() {
   const client = useQueryClient()
 
   return useMutation({
-    mutationFn: async (file: File) =>
+    mutationFn: async ({ file, termId }: { file: File; termId: string }) =>
       unwrap(
         api.POST("/registered_courses/sync/pdf", {
-          body: { pdf_file: await toBase64(file) },
+          body: { pdf_file: await toBase64(file), term_id: termId },
         })
       ),
     onSuccess: () => refreshCourses(client),

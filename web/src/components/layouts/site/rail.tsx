@@ -1,0 +1,249 @@
+import { useState } from "react"
+import { Link } from "@tanstack/react-router"
+import { MenuIcon } from "lucide-react"
+
+import logoUrl from "@/assets/nuspace_logo.svg"
+import { Button } from "@/components/ui/button"
+import {
+  Sheet,
+  SheetContent,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet"
+import type { CurrentUser } from "@/lib/user"
+import { cn } from "@/lib/utils"
+import type { RailSection } from "./types"
+
+const ROW_BASE_CLASS =
+  "flex min-h-10 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-[background-color,color] duration-(--duration-fast) focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+
+const ROW_DEFAULT_CLASS = cn(
+  ROW_BASE_CLASS,
+  "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground data-[status=active]:bg-sidebar-accent data-[status=active]:text-sidebar-accent-foreground"
+)
+
+const ROW_FORCED_ACTIVE_CLASS = cn(
+  ROW_BASE_CLASS,
+  "bg-sidebar-accent text-sidebar-accent-foreground"
+)
+
+const FOOTER_LINKS = [
+  { label: "About", to: "/about" },
+  { label: "Privacy", to: "/privacy" },
+  { label: "Terms", to: "/terms" },
+] as const
+
+function RailFooterNav() {
+  return (
+    <nav aria-label="Footer" className="mt-auto flex flex-col gap-0.5 pt-4">
+      {FOOTER_LINKS.map((item) => (
+        <Link
+          key={item.label}
+          to={item.to}
+          className="rounded-lg px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-sidebar-accent/60 hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
+          {item.label}
+        </Link>
+      ))}
+    </nav>
+  )
+}
+
+function RailRow({
+  section,
+  user,
+  activeSection,
+  onNavigate,
+}: {
+  section: RailSection
+  user: CurrentUser | null
+  activeSection?: string | null
+  onNavigate?: () => void
+}) {
+  const { label, icon: Icon, trailing: Trailing, badge: Badge } = section
+  const isForcedActive =
+    activeSection !== undefined &&
+    section.id !== undefined &&
+    section.id === activeSection
+
+  const content = (
+    <>
+      <Icon className="size-5 shrink-0" aria-hidden />
+      <span className="truncate">{label}</span>
+      {Badge ? (
+        <span className="ml-auto">
+          <Badge />
+        </span>
+      ) : null}
+      {Trailing ? (
+        <Trailing
+          className="ml-auto size-4 shrink-0 text-muted-foreground"
+          aria-hidden
+        />
+      ) : null}
+    </>
+  )
+
+  if (section.href !== undefined) {
+    return (
+      <a
+        href={section.href}
+        onClick={onNavigate}
+        aria-current={isForcedActive ? "page" : undefined}
+        className={isForcedActive ? ROW_FORCED_ACTIVE_CLASS : ROW_DEFAULT_CLASS}
+      >
+        {content}
+      </a>
+    )
+  }
+
+  if (section.linkProps !== undefined) {
+    const resolved = section.linkProps(user)
+    return (
+      <Link
+        {...resolved}
+        activeOptions={{ exact: section.exact ?? false }}
+        onClick={onNavigate}
+        aria-current={isForcedActive ? "page" : undefined}
+        className={isForcedActive ? ROW_FORCED_ACTIVE_CLASS : ROW_DEFAULT_CLASS}
+      >
+        {content}
+      </Link>
+    )
+  }
+
+  return (
+    <Link
+      to={section.to}
+      activeOptions={{ exact: section.exact ?? false }}
+      onClick={onNavigate}
+      aria-current={isForcedActive ? "page" : undefined}
+      className={isForcedActive ? ROW_FORCED_ACTIVE_CLASS : ROW_DEFAULT_CLASS}
+    >
+      {content}
+    </Link>
+  )
+}
+
+function RailNav({
+  sections,
+  user,
+  activeSection,
+  onNavigate,
+}: {
+  sections: readonly RailSection[]
+  user: CurrentUser | null
+  activeSection?: string | null
+  onNavigate?: () => void
+}) {
+  return (
+    <nav className="flex flex-col gap-1" aria-label="Sections">
+      {sections.map((section) => (
+        <RailRow
+          key={section.id ?? section.label}
+          section={section}
+          user={user}
+          activeSection={activeSection}
+          onNavigate={onNavigate}
+        />
+      ))}
+    </nav>
+  )
+}
+
+/**
+ * The host's sections beside the content, from `md` up.
+ */
+export function Rail({
+  sections,
+  user,
+  activeSection,
+  centered = false,
+  footerInRail = false,
+}: {
+  sections: readonly RailSection[]
+  user: CurrentUser | null
+  activeSection?: string | null
+  centered?: boolean
+  footerInRail?: boolean
+}) {
+  if (centered) {
+    return (
+      <aside className="hidden w-48 shrink-0 bg-sidebar md:block">
+        <div className="sticky top-14 flex h-[calc(100svh-3.5rem)] flex-col overflow-y-auto py-6">
+          <RailNav
+            sections={sections}
+            user={user}
+            activeSection={activeSection}
+          />
+          {footerInRail ? <RailFooterNav /> : null}
+        </div>
+      </aside>
+    )
+  }
+
+  return (
+    <aside className="sticky top-14 hidden max-h-[calc(100svh-3.5rem)] w-64 shrink-0 self-start overflow-y-auto bg-sidebar p-2 md:block">
+      <RailNav sections={sections} user={user} activeSection={activeSection} />
+      {footerInRail ? <RailFooterNav /> : null}
+    </aside>
+  )
+}
+
+/**
+ * The same sections as a sheet from the header's burger, below `md` where
+ * there is no room for the rail. Choosing a section closes it.
+ */
+export function RailSheet({
+  sections,
+  user,
+  activeSection,
+  brand = "Nuspace",
+  footerInRail = false,
+}: {
+  sections: readonly RailSection[]
+  user: CurrentUser | null
+  activeSection?: string | null
+  brand?: string
+  footerInRail?: boolean
+}) {
+  const [open, setOpen] = useState(false)
+
+  return (
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="md:hidden"
+            aria-label="Open sections"
+          >
+            <MenuIcon className="size-5" aria-hidden />
+          </Button>
+        }
+      />
+      <SheetContent
+        side="left"
+        className="flex w-64 flex-col gap-0 bg-sidebar p-0 text-sidebar-foreground"
+      >
+        <SheetTitle className="sr-only">Sections</SheetTitle>
+        <div className="flex h-14 shrink-0 items-center gap-2 px-4">
+          <img src={logoUrl} alt="" aria-hidden className="size-6" />
+          <span className="text-lg font-semibold tracking-tight">{brand}</span>
+        </div>
+        <div className="flex flex-1 flex-col overflow-y-auto p-2">
+          <RailNav
+            sections={sections}
+            user={user}
+            activeSection={activeSection}
+            onNavigate={() => {
+              setOpen(false)
+            }}
+          />
+          {footerInRail ? <RailFooterNav /> : null}
+        </div>
+      </SheetContent>
+    </Sheet>
+  )
+}

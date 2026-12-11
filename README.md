@@ -71,7 +71,34 @@ docker compose up --build
 docker-compose up --build
 ```
 
-### 4. Verify Setup
+Local FastAPI trace and profile export is off by default. To enable it, set
+`OBSERVABILITY_ENABLED=true` in `infra/.env` and run this from `infra/`:
+
+```bash
+docker compose --profile monitoring up -d
+```
+
+### 4. Fill the search indexes
+
+Meilisearch keeps its indexes on a volume, and the app does not rebuild them when it starts. On a fresh volume they are empty; fill them from Postgres once (and again after a bulk change made outside the app):
+
+```bash
+docker compose exec fastapi /nuros/backend/.venv/bin/python -m backend.bootstrap.rebuild_search
+```
+
+To populate Course Info with syllabi and historical grade reports, follow the
+[local Course Info setup](backend/modules/courses/course_info/README.md#seed-a-local-development-environment).
+
+With Gemini configured, fill missing vectors from existing Pages, Events, Course
+Info, and prepared syllabus sections after migrations and imports:
+
+```bash
+docker compose exec fastapi /nuros/backend/.venv/bin/python -m backend.bootstrap.backfill_search_embeddings
+```
+
+The command preserves existing vectors and can be rerun after an interruption.
+
+### 5. Verify Setup
 
 Access the application at [localhost](http://localhost) to confirm everything is running correctly.
 

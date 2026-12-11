@@ -4,8 +4,17 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any, Dict
 
+from backend.bootstrap.meilisearch import create_meilisearch_client, ensure_index
+from backend.common.utils.meilisearch import wait_for_task
 from backend.core.database.manager import AsyncDatabaseManager
+from backend.core.database.model_registry import import_models
+from backend.modules.courses.course_info.catalog import CourseCatalog
 from backend.modules.courses.models.grade_report import GradeReport
+from backend.modules.courses.search_indexes import COURSE_INFO_INDEX, GRADE_REPORTS_INDEX
+from backend.modules.search.embeddings import configure_for_import
+from httpx import AsyncClient
+from sqlalchemy import select
+from sqlalchemy.orm import selectinload
 
 logger = logging.getLogger(__name__)
 
@@ -34,7 +43,7 @@ def resolve_grades_csv_path(csv_arg: str) -> Path:
         resolved.relative_to(csvs)
     except ValueError as e:
         raise ValueError(
-            f"CSV must be inside {csvs} (got {resolved}). " "Pass a basename or a path under csvs/."
+            f"CSV must be inside {csvs} (got {resolved}). Pass a basename or a path under csvs/."
         ) from e
 
     if not resolved.is_file():
@@ -116,67 +125,68 @@ def csv_row_to_grade_report(row: Dict[str, str]) -> GradeReport:
 
 
 async def dump_csv_to_database(
-    csv_file_path: str, db_manager: AsyncDatabaseManager, batch_size: int = 100
+    csv_file_path: str,
+    db_manager: AsyncDatabaseManager,
+    meilisearch_client: AsyncClient,
+    batch_size: int = 100,
 ) -> Dict[str, int]:
-    """
-    Dump CSV data into the PostgreSQL database without duplicate checking.
-
-    Args:
-        csv_file_path: Path to the CSV file
-        db_manager: Database manager instance
-        batch_size: Number of records to process in each batch
-
-    Returns:
-        Dictionary with statistics: {'inserted': int, 'errors': int}
-    """
-    csv_path = Path(csv_file_path)
-    if not csv_path.exists():
-        raise FileNotFoundError(f"CSV file not found: {csv_file_path}")
-
-    stats = {"inserted": 0, "errors": 0}
+    """Import new reports, link course identities, and safely replay identical rows."""
+    import_models()
+    stats = {"inserted": 0, "reused": 0, "unlinked": 0, "errors": 0}
+    with Path(csv_file_path).open(newline="", encoding="utf-8-sig") as csvfile:
+        candidates = []
+        for row_num, row in enumerate(csv.DictReader(csvfile), start=2):
+            try:
+                report = csv_row_to_grade_report(row)
+                if not report.course_code:
+                    raise ValueError("Missing course code")
+                candidates.append(report)
+            except (ValueError, TypeError, ArithmeticError) as exc:
+                stats["errors"] += 1
+                logger.warning("Skipped invalid grade CSV row %s: %s", row_num, exc)
 
     async with db_manager.async_session_maker() as session:
-        try:
-            with open(csv_path, "r", encoding="utf-8") as csvfile:
-                reader = csv.DictReader(csvfile)
+        async with session.begin():
+            catalog = await CourseCatalog.load(session)
+            terms = {report.term for report in candidates}
+            where = GradeReport.term.in_(terms)
+            if None in terms:
+                where = where | GradeReport.term.is_(None)
+            existing = {
+                report.content_key(): report
+                for report in await session.scalars(
+                    select(GradeReport).options(selectinload(GradeReport.course_infos)).where(where)
+                )
+            }
+            selected = {}
+            for report in candidates:
+                values = report.content_key()
+                if values in existing:
+                    stats["reused"] += 1
+                    selected[values] = existing[values]
+                    continue
+                report.course_infos = []
+                session.add(report)
+                existing[values] = selected[values] = report
+                stats["inserted"] += 1
 
-                batch = []
-                for row_num, row in enumerate(
-                    reader, start=2
-                ):  # Start at 2 because header is row 1
-                    try:
-                        # Convert CSV row to GradeReport instance
-                        grade_report = csv_row_to_grade_report(row)
+            reports = list(selected.values())
+            stats["unlinked"] = await catalog.link_grades(reports, create_missing=True)
+            # Include reused course identities so a retry can repair its index write.
+            course_ids = {course.id for report in reports for course in report.course_infos}
+            courses = [catalog.courses[course_id] for course_id in sorted(course_ids)]
 
-                        # Add record to batch (no duplicate checking)
-                        session.add(grade_report)
-                        stats["inserted"] += 1
-                        batch.append(grade_report)
+        await ensure_index(meilisearch_client, COURSE_INFO_INDEX)
+        for index, rows in ((GRADE_REPORTS_INDEX, reports), (COURSE_INFO_INDEX, courses)):
+            for offset in range(0, len(rows), batch_size):
+                documents = [index.to_document(row) for row in rows[offset : offset + batch_size]]
+                task = await meilisearch_client.post(
+                    f"/indexes/{index.uid}/documents", json=documents
+                )
+                await wait_for_task(meilisearch_client, task)
+                await index.embed_documents(documents)
 
-                        # Process batch when it reaches batch_size
-                        if len(batch) >= batch_size:
-                            await session.commit()
-                            logger.info(f"Processed batch of {len(batch)} records")
-                            batch = []
-
-                    except Exception as e:
-                        stats["errors"] += 1
-                        logger.error(f"Error processing row {row_num}: {e}")
-                        logger.error(f"Row data: {row}")
-                        continue
-
-                # Process remaining records in the last batch
-                if batch:
-                    await session.commit()
-                    logger.info(f"Processed final batch of {len(batch)} records")
-
-                logger.info(f"CSV dump completed. Stats: {stats}")
-                return stats
-
-        except Exception as e:
-            await session.rollback()
-            logger.error(f"Error during CSV dump: {e}")
-            raise
+    return stats
 
 
 async def dump_grades_csv(csv_file_path: str, batch_size: int = 100) -> Dict[str, int]:
@@ -194,12 +204,18 @@ async def dump_grades_csv(csv_file_path: str, batch_size: int = 100) -> Dict[str
 
     # Create database manager
     db_manager = AsyncDatabaseManager()
+    meilisearch_client = create_meilisearch_client()
 
     try:
-        return await dump_csv_to_database(
-            csv_file_path=str(resolved), db_manager=db_manager, batch_size=batch_size
-        )
+        with configure_for_import(db_manager.async_session_maker):
+            return await dump_csv_to_database(
+                csv_file_path=str(resolved),
+                db_manager=db_manager,
+                meilisearch_client=meilisearch_client,
+                batch_size=batch_size,
+            )
     finally:
+        await meilisearch_client.aclose()
         await db_manager.async_engine.dispose()
 
 
@@ -336,7 +352,7 @@ if __name__ == "__main__":
                         )
             else:
                 stats = await dump_grades_csv(csv_file_path=args.csv_file)
-                print(f"Inserted: {stats['inserted']}, errors: {stats['errors']}")
+                print(stats)
         except (ValueError, FileNotFoundError) as e:
             print(f"Error: {e}", file=sys.stderr)
             raise SystemExit(1) from e

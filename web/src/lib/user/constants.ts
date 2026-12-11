@@ -17,6 +17,7 @@ export const userRoleSchema = z.enum(USER_ROLES)
 export const currentUserSchema = z.object({
   sub: z.string(),
   email: z.email(),
+  handle: z.string().min(1),
   given_name: z.string(),
   family_name: z.string(),
   name: z.string(),

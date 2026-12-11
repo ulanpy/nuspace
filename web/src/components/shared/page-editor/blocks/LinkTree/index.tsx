@@ -97,8 +97,9 @@ export const LinkTree: ComponentConfig<LinkTreeProps> = {
     return (
       <section className="flex w-full" style={sectionStyle}>
         <div
-          className="relative z-10 mx-auto flex w-full max-w-[1280px]"
+          className="relative z-10 mx-auto flex w-full"
           style={{
+            maxWidth: "var(--nuspace-max-width, 1280px)",
             paddingLeft: layout?.paddingX,
             paddingRight: layout?.paddingX,
           }}

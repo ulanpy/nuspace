@@ -39,6 +39,7 @@ def _page_stub(**overrides):
         "owner": "old-owner",
         "slug": "club",
         "page_content": {},
+        "vote_score": 0,
         "created_at": datetime(2026, 1, 1, tzinfo=timezone.utc),
         "updated_at": datetime(2026, 1, 1, tzinfo=timezone.utc),
         "owner_user": None,
@@ -65,6 +66,8 @@ def _service(*, owned_pages=0, existing_images=0):
     repo.count_page_images = _async_return(existing_images)
     repo.load_relations = _async_return(None)
     repo.list_media = _async_return([])
+    repo.get_viewer_votes = _async_return({})
+    repo.get_viewer_saved_ids = _async_return(set())
 
     uow = MagicMock()
     uow.get_repo = MagicMock(return_value=repo)

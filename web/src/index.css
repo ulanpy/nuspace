@@ -4,6 +4,11 @@
    points at that folder and misses every component it renders. This has to sit
    beside the @import above: a @source in any other file is never compiled. */
 @source "./**/*.{ts,tsx}";
+
+/* `ui-workbench/references/` is material to look at, not part of the app, and it
+   sits under the workbench's Vite root, which is the automatic source base. Left
+   alone, every .tsx in there has its utilities compiled into this stylesheet. */
+@source not "../ui-workbench/references";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/onest";
@@ -171,7 +176,7 @@
   --chart-3: hsl(36.7 76% 60.3%);
   --chart-4: hsl(262 67.6% 74.2%);
   --chart-5: hsl(193.2 66.5% 57.4%);
-  --sidebar: hsl(215.8 31.8% 11.7%);
+  --sidebar: hsl(215.8 40.9% 7.6%);
   --sidebar-foreground: hsl(214 36.4% 92.8%);
   --sidebar-primary: hsl(215.8 87.1% 70%);
   --sidebar-primary-foreground: hsl(214 36.4% 92.8%);
