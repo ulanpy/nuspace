@@ -44,7 +44,7 @@ function GradeBreakdown({ items }: { items: readonly CourseItem[] }) {
 
   return (
     <div className="space-y-2">
-      <p className="text-[13px] font-medium text-muted-foreground">
+      <p className="text-meta font-medium text-muted-foreground">
         Grade breakdown
       </p>
       <div
@@ -59,7 +59,7 @@ function GradeBreakdown({ items }: { items: readonly CourseItem[] }) {
           />
         ))}
       </div>
-      <ul className="flex flex-wrap gap-3 text-xs text-muted-foreground">
+      <ul className="flex flex-wrap gap-3 text-caption text-muted-foreground">
         {segments.map((segment) => {
           const { label, tone } = BREAKDOWN_TONES[segment.kind]
           return (
@@ -80,8 +80,8 @@ function GradeBreakdown({ items }: { items: readonly CourseItem[] }) {
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="mt-1 text-base font-semibold tabular-nums">{value}</dd>
+      <dt className="text-caption text-muted-foreground">{label}</dt>
+      <dd className="mt-1 text-title tabular-nums">{value}</dd>
     </div>
   )
 }
@@ -122,18 +122,18 @@ export function CourseDetail({
         <div className="flex min-w-0 items-center gap-2">
           <span
             className={cn(
-              "flex size-8 shrink-0 items-center justify-center rounded-lg text-[11px] font-bold",
+              "flex size-8 shrink-0 items-center justify-center rounded-lg text-caption font-bold",
               accent.chip
             )}
           >
             {courseCodeChip(course.course_code)}
           </span>
           <div className="min-w-0">
-            <h2 className="truncate text-lg/tight font-semibold">
+            <h2 className="truncate text-title">
               {course.course_code}
             </h2>
             {course.title && (
-              <p className="truncate text-[13px] text-muted-foreground">
+              <p className="truncate text-meta text-muted-foreground">
                 {course.title}
               </p>
             )}
@@ -142,14 +142,14 @@ export function CourseDetail({
 
         <dl className="flex items-center gap-4">
           <div className="text-right">
-            <dt className="text-[11px] text-muted-foreground">Grade</dt>
-            <dd className="text-base font-semibold">
+            <dt className="text-caption text-muted-foreground">Grade</dt>
+            <dd className="text-title">
               {score === null ? "—" : scoreToLetter(score)}
             </dd>
           </div>
           <div className="text-right">
-            <dt className="text-[11px] text-muted-foreground">GPA</dt>
-            <dd className="text-base font-semibold tabular-nums">
+            <dt className="text-caption text-muted-foreground">GPA</dt>
+            <dd className="text-title tabular-nums">
               {formatGpa(gpa)}
             </dd>
           </div>
@@ -161,7 +161,7 @@ export function CourseDetail({
           <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
             <ClipboardListIcon className="size-5" aria-hidden />
           </div>
-          <p className="text-sm font-medium">No assignments yet</p>
+          <p className="text-body font-medium">No assignments yet</p>
           <Button size="sm" onClick={onAdd}>
             <PlusIcon aria-hidden />
             Add assignment
@@ -169,7 +169,7 @@ export function CourseDetail({
         </div>
       ) : (
         <>
-          <Table className="text-[13px] text-muted-foreground">
+          <Table className="text-meta text-muted-foreground">
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <TableHead className="h-auto pr-3 pb-2 text-muted-foreground">
@@ -211,7 +211,7 @@ export function CourseDetail({
                           state moves under the name instead of vanishing. */}
                       <span
                         className={cn(
-                          "block text-xs font-medium @md:hidden",
+                          "block text-caption font-medium @md:hidden",
                           done ? "text-success" : "text-warning"
                         )}
                       >
@@ -240,7 +240,7 @@ export function CourseDetail({
                     <TableCell className="py-2 pr-3 @max-md:hidden">
                       <span
                         className={cn(
-                          "text-xs font-medium",
+                          "text-caption font-medium",
                           done ? "text-success" : "text-warning"
                         )}
                       >

@@ -16,11 +16,11 @@ function Metric({
 }) {
   return (
     <div className="min-w-22">
-      <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
+      <dt className="flex items-center gap-1.5 text-caption text-muted-foreground">
         <Icon className="size-3.5 shrink-0" aria-hidden />
         {label}
       </dt>
-      <dd className="mt-1 text-base leading-none font-semibold tabular-nums">
+      <dd className="mt-1 text-title tabular-nums">
         {value}
       </dd>
     </div>
@@ -37,10 +37,10 @@ export function GpaSummaryCard({ summary }: { summary: GpaSummary }) {
   return (
     <Card className="gap-4 rounded-lg border border-border px-4 py-3.5 ring-0 sm:flex-row sm:items-center sm:gap-6 sm:px-5">
       <div className="flex shrink-0 items-baseline gap-2">
-        <p className="text-[2rem] leading-none font-semibold tracking-tight tabular-nums">
+        <p className="text-display tabular-nums">
           {formatGpa(current)}
         </p>
-        <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+        <span className="text-meta text-muted-foreground">
           GPA
         </span>
       </div>
@@ -61,7 +61,7 @@ export function GpaSummaryCard({ summary }: { summary: GpaSummary }) {
             style={{ width: `${String(gpaBarFill(current ?? 0))}%` }}
           />
         </div>
-        <div className="mt-1.5 flex w-full justify-between gap-4 text-xs text-muted-foreground tabular-nums">
+        <div className="mt-1.5 flex w-full justify-between gap-4 text-caption text-muted-foreground tabular-nums">
           <span>0.0</span>
           {excludedCount > 0 && (
             <span>

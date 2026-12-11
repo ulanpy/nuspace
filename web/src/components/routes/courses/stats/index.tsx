@@ -42,7 +42,7 @@ function CourseCard({
         className="group/course flex h-full flex-col gap-0.5 rounded-xl px-3.5 py-3 transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
       >
         {(showCode || hasCredits) && (
-          <div className="flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
+          <div className="flex items-baseline justify-between gap-2 text-caption text-muted-foreground">
             {showCode && <span>{course.code}</span>}
             {hasCredits && (
               <span className="ml-auto shrink-0 tabular-nums">
@@ -51,13 +51,13 @@ function CourseCard({
             )}
           </div>
         )}
-        <h2 className="text-base/snug font-semibold text-wrap wrap-break-word group-hover/course:text-primary group-focus-visible/course:text-primary">
+        <h2 className="text-title text-wrap wrap-break-word group-hover/course:text-primary group-focus-visible/course:text-primary">
           {course.title}
         </h2>
         {summary && (
           <p
             lang="en"
-            className="mt-0.5 line-clamp-2 text-xs/relaxed text-muted-foreground"
+            className="mt-0.5 line-clamp-2 text-caption text-muted-foreground"
           >
             {summary}
           </p>

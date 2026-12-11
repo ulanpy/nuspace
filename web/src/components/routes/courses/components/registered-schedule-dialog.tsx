@@ -59,7 +59,7 @@ export function RegisteredScheduleDialog({
             schedule && (
               <div className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-sm text-muted-foreground">
+                  <p className="text-meta text-muted-foreground">
                     {schedule.term_label ?? "Current term"}
                     {schedule.last_synced_at &&
                       ` · synced ${new Date(schedule.last_synced_at).toLocaleString()}`}
@@ -160,7 +160,7 @@ export function RegisteredScheduleDialog({
                     >
                       <h3 className="font-medium">{day.label}</h3>
                       {day.items.length === 0 ? (
-                        <p className="mt-2 text-sm text-muted-foreground">
+                        <p className="mt-2 text-meta text-muted-foreground">
                           No classes
                         </p>
                       ) : (
@@ -168,7 +168,7 @@ export function RegisteredScheduleDialog({
                           {day.items.map((item) => (
                             <li
                               key={`${item.course_code}-${item.label}-${formatScheduleTime(item)}`}
-                              className="text-sm"
+                              className="text-body"
                             >
                               <p className="font-medium">
                                 {formatScheduleTime(item)} · {item.course_code}

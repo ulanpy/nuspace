@@ -103,7 +103,7 @@ export function CourseTemplateTools({
               return (
                 <div className="space-y-3">
                   {templates.length === 0 && (
-                    <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
+                    <p className="rounded-lg border border-dashed p-6 text-center text-meta text-muted-foreground">
                       No classmate has shared a setup on this page yet.
                     </p>
                   )}
@@ -117,7 +117,7 @@ export function CourseTemplateTools({
                           <p className="font-medium">
                             {template.student.name} {template.student.surname}
                           </p>
-                          <p className="text-xs text-muted-foreground">
+                          <p className="text-caption text-muted-foreground">
                             {template.template_items.length} assignments ·{" "}
                             {template.template_items
                               .reduce(
@@ -138,7 +138,7 @@ export function CourseTemplateTools({
                           Import
                         </Button>
                       </div>
-                      <ul className="space-y-1 text-sm text-muted-foreground">
+                      <ul className="space-y-1 text-meta text-muted-foreground">
                         {template.template_items.slice(0, 5).map((item) => (
                           <li
                             key={item.id}

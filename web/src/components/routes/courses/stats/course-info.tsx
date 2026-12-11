@@ -137,7 +137,7 @@ export function CourseInfoScreen({
           <Card className="gap-0 p-0">
             <header className="flex flex-wrap items-start justify-between gap-3 px-5 pt-5 pb-4 sm:px-6 sm:pt-6">
               <div className="min-w-0 space-y-1.5">
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-meta text-muted-foreground">
                   <span className="font-medium">{course.code}</span>
                   {Number.isFinite(course.credits) && (
                     <span>· {course.credits} ECTS</span>
@@ -145,7 +145,7 @@ export function CourseInfoScreen({
                 </div>
                 <h2
                   id="course-title"
-                  className="text-2xl font-semibold text-wrap wrap-break-word sm:text-3xl"
+                  className="text-headline sm:text-display text-wrap wrap-break-word"
                 >
                   {course.title}
                 </h2>
@@ -215,7 +215,7 @@ export function CourseInfoScreen({
                     ))}
                   />
                 ) : (
-                  <p className="text-sm text-muted-foreground">
+                  <p className="text-meta text-muted-foreground">
                     {reports.length
                       ? "No statistics match these filters."
                       : "No grade statistics available."}

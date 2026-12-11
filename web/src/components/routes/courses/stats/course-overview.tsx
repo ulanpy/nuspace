@@ -61,12 +61,12 @@ export function CourseOverview({
           {description ? (
             <p
               lang="en"
-              className="max-w-[75ch] text-sm/relaxed whitespace-pre-line text-foreground"
+              className="max-w-[75ch] text-body whitespace-pre-line text-foreground"
             >
               {description}
             </p>
           ) : (
-            <p className="text-sm text-muted-foreground">
+            <p className="text-meta text-muted-foreground">
               No course description available.
             </p>
           )}
@@ -135,11 +135,11 @@ export function CourseOverview({
               Course outline
             </h3>
             {topics.length === 1 ? (
-              <p className="text-sm/relaxed wrap-break-word whitespace-pre-line text-foreground">
+              <p className="text-body wrap-break-word whitespace-pre-line text-foreground">
                 {topics[0]}
               </p>
             ) : (
-              <ol className="list-decimal space-y-1 pl-5 text-sm/normal wrap-break-word text-foreground">
+              <ol className="list-decimal space-y-1 pl-5 text-body wrap-break-word text-foreground">
                 {topics.map((topic, index) => (
                   <li key={index}>{topic}</li>
                 ))}
@@ -154,7 +154,7 @@ export function CourseOverview({
           open={linkedExtraSection ? true : undefined}
           className="group/syllabus border-t"
         >
-          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-sm py-2 text-sm font-medium hover:text-primary focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-sm py-2 text-body font-medium hover:text-primary focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
             More from the syllabus
             <ChevronDownIcon
               aria-hidden
@@ -172,7 +172,7 @@ export function CourseOverview({
                 {extra.entries.map((entry, index) => (
                   <p
                     key={index}
-                    className="text-sm/relaxed wrap-break-word whitespace-pre-line text-muted-foreground"
+                    className="text-body wrap-break-word whitespace-pre-line text-muted-foreground"
                   >
                     {entry}
                   </p>
