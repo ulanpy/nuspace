@@ -47,7 +47,7 @@ function PersonCard({ person }: { person: ProfileListItem }) {
           fallback={
             <span
               aria-hidden
-              className="grid size-full place-items-center bg-page/15 text-sm font-semibold text-page"
+              className="grid size-full place-items-center bg-page/15 text-body font-semibold text-page"
             >
               {initials}
             </span>
@@ -56,13 +56,13 @@ function PersonCard({ person }: { person: ProfileListItem }) {
 
         <div className="min-w-0 flex-1">
           <div className="space-y-0.5">
-            <h3 className="truncate text-sm/5 font-semibold">{fullName}</h3>
-            <p className="truncate text-xs/4 text-muted-foreground">
+            <h3 className="truncate text-body font-semibold">{fullName}</h3>
+            <p className="truncate text-caption text-muted-foreground">
               @{person.handle}
             </p>
           </div>
           {person.bio ? (
-            <p className="mt-1.5 line-clamp-2 text-sm/5 text-muted-foreground">
+            <p className="mt-1.5 line-clamp-2 text-body text-muted-foreground">
               {person.bio}
             </p>
           ) : null}

@@ -78,7 +78,7 @@ function EditBannerDialogBody({
             fallback={
               <span
                 aria-hidden
-                className="grid size-full place-items-center bg-page/10 text-xs text-muted-foreground"
+                className="grid size-full place-items-center bg-page/10 text-caption text-muted-foreground"
               >
                 {emptyLabel}
               </span>
@@ -123,7 +123,7 @@ function EditBannerDialogBody({
           ) : null}
         </div>
 
-        {error ? <p className="text-xs text-destructive">{error}</p> : null}
+        {error ? <p className="text-caption text-destructive">{error}</p> : null}
       </div>
 
       <DialogFooter>

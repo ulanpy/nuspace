@@ -40,7 +40,7 @@ export function EventMediaCarousel({
         {images.length > 1 && (
           <>
             <span
-              className="absolute top-3 right-3 rounded-full bg-background/85 px-2 py-1 text-sm font-medium shadow-sm backdrop-blur-sm"
+              className="absolute top-3 right-3 rounded-full bg-background/85 px-2 py-1 text-meta font-medium tabular-nums shadow-sm backdrop-blur-sm"
               aria-label={`Poster ${index + 1} of ${images.length}`}
             >
               {index + 1} / {images.length}

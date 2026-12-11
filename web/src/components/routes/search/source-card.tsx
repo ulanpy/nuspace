@@ -41,7 +41,7 @@ export function SourceCard({ source }: { source: SearchResult }) {
 
   return (
     <article className="pt-3 pb-4">
-      <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
+      <div className="flex items-center gap-1.5 text-meta text-muted-foreground">
         <span className="flex size-4 shrink-0 items-center justify-center rounded-full bg-muted">
           <Icon aria-hidden className="size-2.5 text-muted-foreground" />
         </span>
@@ -65,13 +65,13 @@ export function SourceCard({ source }: { source: SearchResult }) {
       </div>
 
       <a href={source.url} className="mt-1 block">
-        <h2 className="line-clamp-2 text-xl/snug font-normal text-primary hover:underline">
+        <h2 className="line-clamp-2 text-title text-primary hover:underline">
           {source.title}
         </h2>
       </a>
 
       {source.snippet ? (
-        <p className="mt-1 text-sm/relaxed text-pretty text-muted-foreground">
+        <p className="mt-1 text-body text-pretty text-muted-foreground">
           {snippetSegments(source.snippet).map((segment, position) =>
             segment.match ? (
               <strong key={position} className="font-bold text-foreground">
@@ -85,7 +85,7 @@ export function SourceCard({ source }: { source: SearchResult }) {
       ) : null}
 
       {facts.length > 0 ? (
-        <p className="mt-1.5 text-sm/relaxed text-muted-foreground">
+        <p className="mt-1.5 text-body text-muted-foreground">
           {facts.join(" · ")}
         </p>
       ) : null}

@@ -25,7 +25,7 @@ export function TelegramConnectPrompt({
       <SendIcon className="size-5 text-primary" aria-hidden />
       <div className="min-w-48 flex-1">
         <p className="font-medium">{title}</p>
-        <p className="text-sm text-muted-foreground">
+        <p className="text-meta text-muted-foreground">
           Link Telegram to receive Nuspace notifications and updates.
         </p>
       </div>

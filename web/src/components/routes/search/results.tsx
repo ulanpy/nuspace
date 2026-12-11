@@ -102,7 +102,7 @@ function SearchUnavailable({
       <EmptyState
         title="The rest of Nuspace"
         action={
-          <ul className="space-y-1 text-sm">
+          <ul className="space-y-1 text-body">
             {destinations(window.location.hostname).map((destination) => (
               <li key={destination.key}>
                 <a href={destination.href} className="hover:underline">
@@ -129,10 +129,10 @@ function DestinationCard({ destination }: { destination: Destination }) {
       className="group flex items-center justify-between gap-3 rounded-lg border px-4 py-3 hover:bg-muted"
     >
       <span className="min-w-0">
-        <span className="block text-xl/snug text-primary group-hover:underline">
+        <span className="block text-title text-primary group-hover:underline">
           {destination.name}
         </span>
-        <span className="block truncate text-sm text-muted-foreground">
+        <span className="block truncate text-meta text-muted-foreground">
           {destination.host}
         </span>
       </span>
@@ -251,7 +251,7 @@ export function Results({ q, kind }: { q: string; kind?: SearchFilter }) {
   return (
     <div className="max-w-2xl space-y-3">
       <KindChips q={q} kind={kind} counts={first?.counts} />
-      <p className="text-sm text-muted-foreground" aria-live="polite">
+      <p className="text-meta text-muted-foreground" aria-live="polite">
         {query.isError && !query.data
           ? "Search is unavailable"
           : first

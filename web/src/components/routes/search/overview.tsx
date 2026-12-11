@@ -59,12 +59,12 @@ function Frame({
     >
       <div className="flex items-center px-4 pt-3.5">
         <SparklesIcon aria-hidden className="size-4 text-primary" />
-        <span className="ml-2 text-sm font-medium text-foreground">
+        <span className="ml-2 text-body font-medium text-foreground">
           AI Overview
         </span>
       </div>
       {children}
-      <p className="border-t px-4 py-2 text-xs text-muted-foreground">
+      <p className="border-t px-4 py-2 text-caption text-muted-foreground">
         {DISCLAIMER}
       </p>
     </section>
@@ -74,7 +74,7 @@ function Frame({
 function Pending({ title }: { title?: string }) {
   return (
     <Frame busy={!title}>
-      <output className="block px-4 pt-3 text-sm text-muted-foreground empty:hidden">
+      <output className="block px-4 pt-3 text-meta text-muted-foreground empty:hidden">
         {title}
       </output>
       <div className="space-y-2.5 px-4 py-3" aria-hidden>
@@ -94,7 +94,7 @@ export function OverviewSignIn() {
       aria-label="AI Overview"
       className="mt-2 mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-muted px-4 py-3"
     >
-      <p className="flex items-center gap-2 text-sm font-medium">
+      <p className="flex items-center gap-2 text-body font-medium">
         <SparklesIcon aria-hidden className="size-4 shrink-0 text-primary" />
         Sign in to see AI Overview
       </p>
@@ -134,7 +134,7 @@ function Answered({
     <Frame>
       <div
         id={answerId}
-        className="space-y-2 px-4 py-3 text-sm/relaxed text-pretty wrap-break-word text-foreground [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:whitespace-pre-line [&_strong]:font-semibold [&_ul]:list-disc [&_ul]:pl-5"
+        className="space-y-2 px-4 py-3 text-body text-pretty wrap-break-word text-foreground [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:whitespace-pre-line [&_strong]:font-semibold [&_ul]:list-disc [&_ul]:pl-5"
       >
         <ReactMarkdown
           allowedElements={["a", "br", "em", "li", "ol", "p", "strong", "ul"]}
@@ -174,13 +174,13 @@ function Answered({
                 href={defaultUrlTransform(cited.url) || undefined}
                 className="w-36 shrink-0"
               >
-                <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <div className="flex items-center gap-1.5 text-caption text-muted-foreground">
                   <span className="flex size-4 shrink-0 items-center justify-center rounded-full bg-background">
                     {Icon ? <Icon aria-hidden className="size-2.5" /> : null}
                   </span>
                   <span className="truncate">{source?.host ?? cited.url}</span>
                 </div>
-                <p className="mt-1 line-clamp-2 text-sm/snug text-foreground">
+                <p className="mt-1 line-clamp-2 text-body text-foreground">
                   {cited.title}
                 </p>
               </a>

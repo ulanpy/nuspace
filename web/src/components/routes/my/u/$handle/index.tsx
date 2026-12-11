@@ -4,7 +4,6 @@ import { useQuery, useSuspenseQuery } from "@tanstack/react-query"
 import {
   CameraIcon,
   CheckIcon,
-  ExternalLinkIcon,
   GlobeIcon,
   LockIcon,
   PaletteIcon,
@@ -28,6 +27,7 @@ import {
   SearchFilter,
   SortSelect,
 } from "@/components/shared/list-filters"
+import { ExternalLink } from "@/components/shared/external-link"
 import { Page } from "@/components/shared/page"
 import { PageAction } from "@/components/shared/page/action"
 import { CardGrid, CardGridSkeleton } from "@/components/shared/page/card-grid"
@@ -331,7 +331,7 @@ export function ProfileScreen({
                 fallback={
                   <span
                     aria-hidden
-                    className="grid size-full place-items-center bg-page/15 text-2xl font-semibold text-page"
+                    className="grid size-full place-items-center bg-page/15 text-headline text-page"
                   >
                     {initials}
                   </span>
@@ -352,10 +352,10 @@ export function ProfileScreen({
             </div>
 
             <div className="min-w-0 pb-0.5">
-              <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+              <h1 className="text-display">
                 {fullName}
               </h1>
-              <p className="text-sm text-muted-foreground">@{profile.handle}</p>
+              <p className="text-meta text-muted-foreground">@{profile.handle}</p>
             </div>
           </div>
 
@@ -386,7 +386,7 @@ export function ProfileScreen({
                 onChange={(event) => setBioDraft(event.target.value)}
               />
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs text-muted-foreground tabular-nums">
+                <span className="text-caption text-muted-foreground tabular-nums">
                   {bioDraft.length} / {MAX_BIO}
                 </span>
                 <div className="flex items-center gap-2">
@@ -417,11 +417,11 @@ export function ProfileScreen({
           ) : (
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
               {profile.bio ? (
-                <p className="text-sm/relaxed text-foreground/90">
+                <p className="text-body text-foreground/90">
                   {profile.bio}
                 </p>
               ) : canEdit ? (
-                <p className="text-sm text-muted-foreground">No bio yet.</p>
+                <p className="text-meta text-muted-foreground">No bio yet.</p>
               ) : null}
               {canEdit ? (
                 <Button
@@ -487,7 +487,7 @@ export function ProfileScreen({
             </div>
 
             {linkError ? (
-              <p className="text-xs text-destructive">{linkError}</p>
+              <p className="text-caption text-destructive">{linkError}</p>
             ) : null}
 
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -530,23 +530,17 @@ export function ProfileScreen({
         ) : links.length > 0 || canEdit ? (
           <div className="flex flex-wrap items-center gap-2 pt-1">
             {links.map((item) => (
-              <a
+              <ExternalLink
                 key={`${item.label}-${item.url}`}
                 href={item.url}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-sm font-medium transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                className="h-8 gap-1.5 rounded-control border border-border bg-card px-3 text-body font-medium transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               >
                 <GlobeIcon
                   className="size-3.5 text-muted-foreground"
                   aria-hidden
                 />
                 <span>{item.label}</span>
-                <ExternalLinkIcon
-                  className="size-3 text-muted-foreground"
-                  aria-hidden
-                />
-              </a>
+              </ExternalLink>
             ))}
 
             {canEdit ? (

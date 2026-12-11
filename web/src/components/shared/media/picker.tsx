@@ -108,7 +108,7 @@ export function MediaPicker({
     <div className="space-y-2">
       <div className="flex items-baseline justify-between gap-2">
         {label ? <Label htmlFor={inputId}>{label}</Label> : null}
-        <span className="text-xs text-muted-foreground">
+        <span className="text-caption text-muted-foreground">
           {String(keptCount + files.length)} of {String(maxFiles)} ·{" "}
           {ASPECT_LABEL[aspectRatio]}
         </span>
@@ -162,7 +162,7 @@ export function MediaPicker({
             )}
           >
             <ImagePlusIcon aria-hidden />
-            <span className="text-xs">Add</span>
+            <span className="text-caption">Add</span>
           </button>
         )}
       </div>
@@ -183,10 +183,10 @@ export function MediaPicker({
         }}
       />
 
-      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+      {hint && <p className="text-caption text-muted-foreground">{hint}</p>}
 
       {rejected.length > 0 && (
-        <ul className="space-y-0.5 text-xs text-destructive">
+        <ul className="space-y-0.5 text-caption text-destructive">
           {rejected.map((problem) => (
             <li key={problem}>{problem}</li>
           ))}
@@ -250,7 +250,7 @@ function Thumbnail({
       )}
 
       {caption && (
-        <span className="absolute inset-x-0 bottom-0 bg-background/80 px-1 py-0.5 text-center text-[0.65rem] text-muted-foreground">
+        <span className="absolute inset-x-0 bottom-0 bg-background/80 px-1 py-0.5 text-center text-caption text-muted-foreground">
           {caption}
         </span>
       )}

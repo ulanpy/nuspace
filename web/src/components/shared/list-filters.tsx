@@ -126,7 +126,7 @@ export function MultiFilter<T extends string>({
           <Button variant="outline" size="sm">
             {label}
             {selected.length > 0 && (
-              <span className="rounded-full bg-primary px-1.5 text-xs text-primary-foreground">
+              <span className="rounded-full bg-primary px-1.5 text-caption text-primary-foreground">
                 {selected.length}
               </span>
             )}
@@ -146,7 +146,7 @@ export function MultiFilter<T extends string>({
               // click-anywhere hit area.
               <label
                 key={option.value}
-                className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-muted"
+                className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-body hover:bg-muted"
               >
                 <Checkbox
                   checked={checked}
