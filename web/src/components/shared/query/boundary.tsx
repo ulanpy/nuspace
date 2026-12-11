@@ -142,7 +142,8 @@ function describeError(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.isForbidden) return "You do not have access to this."
     if (error.status === 404) return "This no longer exists."
-    if (error.status >= 500) return "The server is having trouble. Try again in a moment."
+    if (error.status >= 500)
+      return "The server is having trouble. Try again in a moment."
     return typeof error.detail === "string" ? error.detail : error.message
   }
   return "Check your connection and try again."

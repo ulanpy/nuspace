@@ -92,11 +92,7 @@ function SummaryBadges({ program }: { program: AuditProgram }) {
 function StatusBadge({ status }: { status: AuditRequirement["status"] }) {
   const satisfied = status === "Satisfied"
 
-  return (
-    <Badge variant={satisfied ? "success" : "destructive"}>
-      {status}
-    </Badge>
-  )
+  return <Badge variant={satisfied ? "success" : "destructive"}>{status}</Badge>
 }
 
 function RequirementsTable({ program }: { program: AuditProgram }) {

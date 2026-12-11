@@ -91,7 +91,10 @@ export function PageCard({
 
   return (
     <Card
-      className={cn("h-full rounded-panel p-0 transition-colors hover:bg-accent/40", className)}
+      className={cn(
+        "h-full rounded-panel p-0 transition-colors hover:bg-accent/40",
+        className
+      )}
     >
       {link ? (
         <Link
@@ -112,9 +115,7 @@ export function PageCard({
       )}
 
       {actions ? (
-        <div className="flex items-center gap-2 px-4 pb-4">
-          {actions}
-        </div>
+        <div className="flex items-center gap-2 px-4 pb-4">{actions}</div>
       ) : null}
     </Card>
   )

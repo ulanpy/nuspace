@@ -67,11 +67,7 @@ export function SiteHeader({
         >
           <img src={logoUrl} alt="" aria-hidden className="size-6" />
           <span
-            className={
-              centered
-                ? "text-title"
-                : "hidden text-title sm:inline"
-            }
+            className={centered ? "text-title" : "hidden text-title sm:inline"}
           >
             {brand}
           </span>

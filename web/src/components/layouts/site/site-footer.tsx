@@ -13,7 +13,7 @@ export function SiteFooter() {
     <footer className="border-t border-border bg-card text-meta text-muted-foreground">
       <nav
         aria-label="Footer"
-        className="mx-auto flex max-w-7xl items-center gap-6 px-4 py-4 sm:px-7"
+        className="mx-auto flex max-w-7xl items-center gap-6 p-4 sm:px-7"
       >
         <Link to="/about" className={LINK}>
           About

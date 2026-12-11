@@ -59,7 +59,7 @@ export function Launcher() {
                   render={<Link to={FRONT_DOORS[key]} />}
                   aria-current={current ? "true" : undefined}
                   className={cn(
-                    "flex items-center gap-2 px-2 py-2 text-body",
+                    "flex items-center gap-2 p-2 text-body",
                     current &&
                       "bg-selected font-semibold text-selected-foreground"
                   )}

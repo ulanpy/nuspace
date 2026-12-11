@@ -109,9 +109,8 @@ export function ExternalPageCard({
   return (
     <div className="relative flex items-center gap-3 rounded-panel border bg-card p-2 pr-3 focus-within:ring-2 focus-within:ring-ring/50 hover:bg-accent/40 sm:gap-4 sm:p-3">
       {showEngagement ? (
-        <div
-          className="relative z-10 flex w-8 shrink-0 flex-col items-center"
-          role="group"
+        <fieldset
+          className="relative z-10 m-0 flex w-8 shrink-0 flex-col items-center border-0 p-0"
           aria-label="Votes"
         >
           <Button
@@ -164,7 +163,7 @@ export function ExternalPageCard({
           >
             <ChevronDownIcon aria-hidden />
           </Button>
-        </div>
+        </fieldset>
       ) : null}
 
       <div className="aspect-video w-20 shrink-0 overflow-hidden rounded-tile bg-muted sm:w-32">
@@ -204,10 +203,7 @@ export function ExternalPageCard({
             </span>
           ) : null}
           {updatedLabel ? (
-            <time
-              dateTime={page.updated_at}
-              className="truncate tabular-nums"
-            >
+            <time dateTime={page.updated_at} className="truncate tabular-nums">
               {updatedLabel}
             </time>
           ) : null}
@@ -255,9 +251,7 @@ export function ExternalPageCard({
                   : `Sign in to save ${page.name}`
               }
               aria-pressed={isSaved}
-              title={
-                session ? (isSaved ? "Saved" : "Save") : "Sign in to save"
-              }
+              title={session ? (isSaved ? "Saved" : "Save") : "Sign in to save"}
               className={cn(
                 "text-muted-foreground",
                 isSaved && "text-primary hover:text-primary"

@@ -86,14 +86,20 @@ function useMediaSlotActions(slot: ProfileMediaSlot) {
       try {
         if (choice.kind === "upload") {
           await upload.mutateAsync(choice.file)
-          toast.success(slot === "picture" ? "Photo updated." : "Banner updated.")
+          toast.success(
+            slot === "picture" ? "Photo updated." : "Banner updated."
+          )
         } else if (choice.kind === "remove") {
           await remove.mutateAsync()
-          toast.success(slot === "picture" ? "Photo removed." : "Banner removed.")
+          toast.success(
+            slot === "picture" ? "Photo removed." : "Banner removed."
+          )
         }
         close()
       } catch (error) {
-        toast.error(apiErrorMessage(error, "Could not update image. Try again."))
+        toast.error(
+          apiErrorMessage(error, "Could not update image. Try again.")
+        )
       }
     },
   }
@@ -349,9 +355,7 @@ export function ProfileScreen({
               <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
                 {fullName}
               </h1>
-              <p className="text-sm text-muted-foreground">
-                @{profile.handle}
-              </p>
+              <p className="text-sm text-muted-foreground">@{profile.handle}</p>
             </div>
           </div>
 
@@ -493,10 +497,7 @@ export function ProfileScreen({
                 variant="outline"
                 disabled={linksDraft.length >= MAX_LINKS}
                 onClick={() =>
-                  setLinksDraft([
-                    ...linksDraft,
-                    { label: "", url: "https://" },
-                  ])
+                  setLinksDraft([...linksDraft, { label: "", url: "https://" }])
                 }
               >
                 <PlusIcon aria-hidden />

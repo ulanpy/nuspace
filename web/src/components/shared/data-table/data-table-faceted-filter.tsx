@@ -80,9 +80,7 @@ export function DataTableFacetedFilter({
                 </Badge>
                 <div className="hidden space-x-1 lg:flex">
                   {selected.size > 2 ? (
-                    <Badge variant="secondary">
-                      {selected.size} selected
-                    </Badge>
+                    <Badge variant="secondary">{selected.size} selected</Badge>
                   ) : (
                     options
                       .filter((option) => selected.has(option.value))

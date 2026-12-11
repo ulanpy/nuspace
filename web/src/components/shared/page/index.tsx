@@ -1,6 +1,9 @@
 import type { ReactNode } from "react"
 
-import { PageHeader, type PageHeaderBack } from "@/components/shared/page/header"
+import {
+  PageHeader,
+  type PageHeaderBack,
+} from "@/components/shared/page/header"
 import { cn } from "@/lib/utils"
 
 interface PageProps {
