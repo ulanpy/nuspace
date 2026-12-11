@@ -261,7 +261,10 @@ export function EventDialog({
                   <span>
                     {isRecruitment
                       ? `Apply by ${formatEventDay(event.end_datetime)}, ${formatEventTime(event.end_datetime)}`
-                      : formatEventDateRange(event.start_datetime, event.end_datetime)}
+                      : formatEventDateRange(
+                          event.start_datetime,
+                          event.end_datetime
+                        )}
                   </span>
                 </li>
                 <li className="flex items-start gap-2">

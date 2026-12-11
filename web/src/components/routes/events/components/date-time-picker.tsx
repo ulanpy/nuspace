@@ -49,9 +49,7 @@ export function EventDatePicker({
             className="w-full justify-start font-normal"
           >
             <CalendarIcon aria-hidden />
-            {selected
-              ? formatEventDateValue(value)
-              : label}
+            {selected ? formatEventDateValue(value) : label}
           </Button>
         }
       />

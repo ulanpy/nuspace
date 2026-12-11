@@ -320,9 +320,7 @@ export function EventPinboard<T extends string>({
           {isFinished ? (
             <div className="mx-auto mt-12 w-52">
               <Note id={-3}>
-                <p className="text-title text-balance">
-                  No more events
-                </p>
+                <p className="text-title text-balance">No more events</p>
               </Note>
             </div>
           ) : null}

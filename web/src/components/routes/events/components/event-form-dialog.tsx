@@ -81,9 +81,7 @@ export function EventFormDialog({
                       onSaved?.(result.entity)
                       close()
                       if (result.mediaStatus === "failed") {
-                        toast.warning(
-                          POSTER_FAILED
-                        )
+                        toast.warning(POSTER_FAILED)
                       }
                     },
                   }
@@ -96,9 +94,7 @@ export function EventFormDialog({
                       onSaved?.(result.entity)
                       close()
                       if (result.mediaStatus === "failed") {
-                        toast.warning(
-                          POSTER_FAILED
-                        )
+                        toast.warning(POSTER_FAILED)
                       }
                     },
                   }
