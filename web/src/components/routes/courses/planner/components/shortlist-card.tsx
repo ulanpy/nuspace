@@ -35,7 +35,7 @@ export function ShortlistCard({
   return (
     <div
       className={cn(
-        "rounded-lg border p-3 transition focus-within:ring-2 focus-within:ring-primary",
+        "rounded-panel border p-3 transition focus-within:ring-2 focus-within:ring-primary",
         isActive ? "border-primary bg-primary/5" : "border-border/60 bg-card"
       )}
     >
@@ -48,16 +48,16 @@ export function ShortlistCard({
         >
           <span className="block font-semibold">{course.course_code}</span>
           {course.title && (
-            <span className="block text-xs text-muted-foreground">
+            <span className="block text-caption text-muted-foreground">
               {normalizeTitle(course.title)}
             </span>
           )}
           {meta.length > 0 && (
-            <span className="block text-xs text-muted-foreground">
+            <span className="block text-caption text-muted-foreground">
               {meta.join(" · ")}
             </span>
           )}
-          <span className="block text-xs text-muted-foreground">
+          <span className="block text-caption text-muted-foreground">
             {selectedCount || "No"} selected{" "}
             {selectedCount === 1 ? "section" : "sections"}
           </span>

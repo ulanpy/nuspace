@@ -39,7 +39,7 @@ export function DegreeAuditGuideScreen() {
             </ExternalLink>
             , {author.role}
           </span>
-          <span className="text-xs">
+          <span className="text-caption">
             Last updated: {DEGREE_AUDIT_INFO.lastUpdated}
           </span>
         </span>
@@ -59,7 +59,7 @@ export function DegreeAuditGuideScreen() {
         }
       />
 
-      <section className="space-y-3 rounded-lg border border-border bg-muted/50 p-4 text-sm/relaxed">
+      <section className="space-y-3 rounded-panel border border-border bg-muted/50 p-4 text-body">
         <p className="flex items-center gap-2 font-medium">
           <TriangleAlertIcon className="size-4 shrink-0" aria-hidden />
           This is a guide, not a confirmation
@@ -89,7 +89,7 @@ export function DegreeAuditGuideScreen() {
       <div className="space-y-8">
         {sections.map((section) => (
           <section key={section.title} className="space-y-3">
-            <h2 className="text-2xl font-bold">{section.title}</h2>
+            <h2 className="text-headline">{section.title}</h2>
 
             {"description" in section && (
               <p className="leading-relaxed text-muted-foreground">

@@ -79,18 +79,18 @@ export function CourseSearch({
       />
 
       {addCourse.isError && (
-        <p role="alert" className="mt-2 text-sm text-destructive">
+        <p role="alert" className="mt-2 text-body text-destructive">
           Could not add the course. Try again.
         </p>
       )}
       {showResults && query.isError && (
-        <p className="text-sm text-destructive">
+        <p className="text-body text-destructive">
           Course search is unavailable right now.
         </p>
       )}
 
       {showResults && query.isSuccess && results.length === 0 && (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-meta text-muted-foreground">
           No courses match that code in {termLabel}.
         </p>
       )}
@@ -109,14 +109,14 @@ export function CourseSearch({
               <li key={result.course_code} className="p-3">
                 <div className="flex items-start gap-2">
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold">
+                    <p className="text-title">
                       {result.course_code}
                     </p>
-                    <p className="text-xs wrap-break-word text-muted-foreground">
+                    <p className="text-caption wrap-break-word text-muted-foreground">
                       {normalizeTitle(result.title)}
                     </p>
                     {meta.length > 0 && (
-                      <p className="text-xs text-muted-foreground">
+                      <p className="text-caption text-muted-foreground">
                         {meta.join(" · ")}
                       </p>
                     )}

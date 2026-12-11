@@ -64,7 +64,7 @@ function ScheduleBlock({ event, isClashing, onSelect }: BlockProps) {
       }}
       aria-label={blockLabel(event, isClashing)}
       className={cn(
-        "absolute inset-x-1 inset-y-0 flex flex-col items-stretch justify-start overflow-hidden rounded-md px-2 py-1 text-left text-[11px] font-semibold shadow transition-colors",
+        "absolute inset-x-1 inset-y-0 flex flex-col items-stretch justify-start overflow-hidden rounded-control px-2 py-1 text-left text-caption font-semibold shadow transition-colors",
         "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
         isClashing
           ? "bg-destructive text-destructive-foreground ring-2 ring-destructive"
@@ -114,7 +114,7 @@ export function WeeklyGrid({
     <div className="overflow-x-auto rounded-xl border bg-muted/10 p-3">
       <div style={{ minWidth: 64 + days.length * 120 }}>
         <div
-          className="grid gap-2 text-xs font-semibold text-muted-foreground"
+          className="grid gap-2 text-caption font-semibold text-muted-foreground"
           style={{ gridTemplateColumns: columns }}
         >
           <div />
@@ -132,7 +132,7 @@ export function WeeklyGrid({
             height: hours.length * HOUR_HEIGHT,
           }}
         >
-          <div className="flex flex-col text-right text-xs text-muted-foreground">
+          <div className="flex flex-col text-right text-caption text-muted-foreground">
             {hours.map((hour) => (
               <div
                 key={hour}
@@ -212,7 +212,7 @@ export function ScheduleAgenda({
 
         return (
           <section key={day.key} className="space-y-2">
-            <h3 className="text-sm font-semibold">{day.label}</h3>
+            <h3 className="text-title">{day.label}</h3>
             {forDay.map((event) => {
               const isClashing = clashes.has(event.section.id)
 
@@ -225,21 +225,21 @@ export function ScheduleAgenda({
                   }}
                   aria-label={blockLabel(event, isClashing)}
                   className={cn(
-                    "flex w-full items-baseline gap-3 rounded-lg border p-3 text-left transition-colors",
+                    "flex w-full items-baseline gap-3 rounded-panel border p-3 text-left transition-colors",
                     "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                     isClashing
                       ? "border-destructive bg-destructive/10"
                       : "hover:bg-muted/50"
                   )}
                 >
-                  <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                  <span className="shrink-0 text-caption text-muted-foreground tabular-nums">
                     {event.section.times}
                   </span>
                   <span className="min-w-0">
-                    <span className="block text-sm font-semibold">
+                    <span className="block text-title">
                       {event.course.course_code} · {event.section.section_code}
                     </span>
-                    <span className="block truncate text-xs text-muted-foreground">
+                    <span className="block truncate text-caption text-muted-foreground">
                       {normalizeTitle(event.course.title)}
                       {formatRoom(event.section.room) &&
                         ` · ${formatRoom(event.section.room)}`}

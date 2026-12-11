@@ -51,7 +51,7 @@ function SectionButton({
       disabled={disabled}
       aria-pressed={section.is_selected}
       className={cn(
-        "w-full rounded-2xl border border-border/60 bg-card p-3 text-left text-sm transition-colors disabled:opacity-60",
+        "w-full rounded-panel border border-border/60 bg-card p-3 text-left text-body transition-colors disabled:opacity-60",
         "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
         section.is_selected
           ? "border-primary bg-primary/5 ring-1 ring-primary/30"
@@ -64,7 +64,7 @@ function SectionButton({
           <span className="font-semibold">{section.section_code}</span>
           {section.capacity != null && (
             <span
-              className="text-xs text-muted-foreground tabular-nums"
+              className="text-caption text-muted-foreground tabular-nums"
               title={`${section.enrollment_snapshot ?? 0}/${section.capacity} enrolled · ${DEMAND_LABEL[level]}`}
             >
               {section.capacity} seats
@@ -76,7 +76,7 @@ function SectionButton({
             <span
               key={day.key}
               className={cn(
-                "grid size-5 place-items-center rounded text-[10px] font-medium",
+                "grid size-5 place-items-center rounded-tile text-caption font-medium",
                 days.has(day.key)
                   ? "bg-primary text-primary-foreground"
                   : "bg-muted/50 text-muted-foreground"
@@ -87,7 +87,7 @@ function SectionButton({
           ))}
         </span>
       </span>
-      <span className="mt-1 block text-xs font-medium tabular-nums">
+      <span className="mt-1 block text-caption font-medium tabular-nums">
         {[
           DAYS.filter((day) => days.has(day.key))
             .map((day) => day.key)
@@ -97,13 +97,13 @@ function SectionButton({
           .filter(Boolean)
           .join(" · ") || "Time TBA"}
       </span>
-      <span className="mt-1.5 flex flex-wrap gap-x-3 text-xs text-muted-foreground">
+      <span className="mt-1.5 flex flex-wrap gap-x-3 text-caption text-muted-foreground">
         {section.faculty && <span>{section.faculty}</span>}
         {formatRoom(section.room) && <span>{formatRoom(section.room)}</span>}
       </span>
       {section.selected_count > 0 && (
         <span
-          className="mt-1 inline-flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums"
+          className="mt-1 inline-flex items-center gap-1.5 text-caption text-muted-foreground tabular-nums"
           title="Selections in NuSpace plans"
         >
           <img src={logoUrl} alt="" className="size-3 shrink-0" />
@@ -111,7 +111,7 @@ function SectionButton({
         </span>
       )}
       {isClashing && (
-        <span className="mt-1 block text-xs font-medium text-destructive">
+        <span className="mt-1 block text-caption font-medium text-destructive">
           Conflicts with another selected section
         </span>
       )}
@@ -181,9 +181,9 @@ export function SectionPicker({
     <>
       <section
         aria-label={`${course.course_code} sections`}
-        className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card p-3"
+        className="flex flex-wrap items-center gap-2 rounded-panel border border-border bg-card p-3"
       >
-        <h3 className="mr-1 text-sm font-semibold">{course.course_code}</h3>
+        <h3 className="mr-1 text-title">{course.course_code}</h3>
         {hasSections ? (
           groups.map((group) => {
             const selected = group.sections.find(
@@ -205,13 +205,13 @@ export function SectionPicker({
             )
           })
         ) : (
-          <output className="text-sm text-muted-foreground">
+          <output className="text-meta text-muted-foreground">
             {emptyMessage}
           </output>
         )}
         <div className="ml-auto">{refresh}</div>
         {hasSections && loadSections.isError && (
-          <p role="alert" className="basis-full text-xs text-destructive">
+          <p role="alert" className="basis-full text-caption text-destructive">
             Could not refresh the sections.
           </p>
         )}
@@ -222,7 +222,7 @@ export function SectionPicker({
         className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-md"
       >
         <SheetHeader className="gap-1 border-b border-border/60 pr-12">
-          <SheetTitle className="text-lg">
+          <SheetTitle className="text-title">
             {course.course_code}
             {activeGroup && (
               <span className="font-normal text-muted-foreground">
@@ -261,13 +261,13 @@ export function SectionPicker({
         </SheetHeader>
         <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-4">
           {selectSections.isError && (
-            <p role="alert" className="text-sm text-destructive">
+            <p role="alert" className="text-body text-destructive">
               Could not save your section selection.
             </p>
           )}
           {activeGroup && (
             <div className="flex items-center justify-between pb-1">
-              <p className="text-xs text-muted-foreground">
+              <p className="text-caption text-muted-foreground">
                 {activeGroup.sections.length}{" "}
                 {activeGroup.sections.length === 1 ? "option" : "options"}
               </p>
@@ -318,7 +318,7 @@ export function SectionPicker({
             })
           ) : (
             <div className="flex items-center justify-between gap-2">
-              <output className="text-sm text-muted-foreground">
+              <output className="text-meta text-muted-foreground">
                 {emptyMessage}
               </output>
               {refresh}
