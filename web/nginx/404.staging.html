@@ -9,17 +9,25 @@
     <style>
       :root {
         color-scheme: light dark;
-        --background: #ffffff;
-        --foreground: #0a0a0a;
-        --muted: #737373;
-        --border: #e5e5e5;
+        --background: hsl(240 6.7% 97.1%);
+        --foreground: hsl(217.5 12.5% 12.5%);
+        --muted-foreground: hsl(217.5 8.2% 38.4%);
+        --border: hsl(216 9.4% 89.6%);
+        --site-root: hsl(222.7 64% 46.9%);
+        --site-courses: hsl(154.4 60.5% 28.8%);
+        --site-events: hsl(24.2 84.3% 37.5%);
+        --site-my: hsl(252.1 36.2% 45.5%);
       }
       @media (prefers-color-scheme: dark) {
         :root {
-          --background: #0a0a0a;
-          --foreground: #fafafa;
-          --muted: #a3a3a3;
-          --border: #262626;
+          --background: hsl(216 12.8% 7.6%);
+          --foreground: hsl(216 11.6% 91.6%);
+          --muted-foreground: hsl(216 8.6% 65.7%);
+          --border: hsl(216 10.6% 18.4%);
+          --site-root: hsl(222.5 83.3% 74.1%);
+          --site-courses: hsl(153.7 44.1% 56.5%);
+          --site-events: hsl(25.7 81.2% 64.5%);
+          --site-my: hsl(250.8 61% 76.9%);
         }
       }
       body {
@@ -31,28 +39,47 @@
         box-sizing: border-box;
         background: var(--background);
         color: var(--foreground);
-        font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-        line-height: 1.5;
+        font-family: "Golos Text Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        font-size: 14px;
+        line-height: 20px;
       }
-      main { max-width: 28rem; }
-      .code { margin: 0; font-size: 0.875rem; font-weight: 500; color: var(--muted); }
-      h1 { margin: 0.5rem 0; font-size: 1.875rem; letter-spacing: -0.025em; }
-      p { margin: 0 0 1.5rem; color: var(--muted); }
+      main { width: 100%; max-width: 28rem; }
+      header { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+      .tile {
+        display: grid;
+        place-items: center;
+        flex: none;
+        width: 32px;
+        height: 32px;
+        border-radius: 4px;
+        background: var(--foreground);
+        color: var(--background);
+      }
+      h1 { margin: 0; font-size: 32px; line-height: 40px; font-weight: 600; letter-spacing: -0.01em; }
+      p { margin: 0 0 24px; color: var(--muted-foreground); }
       ul { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--border); }
-      li { padding: 0.75rem 0; border-bottom: 1px solid var(--border); }
-      a { color: inherit; font-weight: 600; }
+      li { padding: 12px 0; border-bottom: 1px solid var(--border); }
+      a { font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+      .site-root { color: var(--site-root); }
+      .site-courses { color: var(--site-courses); }
+      .site-events { color: var(--site-events); }
+      .site-my { color: var(--site-my); }
     </style>
   </head>
   <body>
     <main>
-      <p class="code">404</p>
-      <h1>Page not found</h1>
+      <header>
+        <span class="tile" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21 21-4.34-4.34" /><circle cx="11" cy="11" r="8" /></svg>
+        </span>
+        <h1>Page not found</h1>
+      </header>
       <p>Nothing lives at this address. Nuspace is four sites now, each at its own address:</p>
       <ul>
-        <li>Searching for something? <a href="https://stage.nuspace.kz/">stage.nuspace.kz</a></li>
-        <li>Looking for your courses? <a href="https://courses_staging.nuspace.kz/">courses_staging.nuspace.kz</a></li>
-        <li>Looking for events? <a href="https://events_staging.nuspace.kz/">events_staging.nuspace.kz</a></li>
-        <li>Looking for people or Pages? <a href="https://my_staging.nuspace.kz/">my_staging.nuspace.kz</a></li>
+        <li>Searching for something? <a class="site-root" href="https://stage.nuspace.kz/">stage.nuspace.kz</a></li>
+        <li>Looking for your courses? <a class="site-courses" href="https://courses_staging.nuspace.kz/">courses_staging.nuspace.kz</a></li>
+        <li>Looking for events? <a class="site-events" href="https://events_staging.nuspace.kz/">events_staging.nuspace.kz</a></li>
+        <li>Looking for people or Pages? <a class="site-my" href="https://my_staging.nuspace.kz/">my_staging.nuspace.kz</a></li>
       </ul>
     </main>
   </body>
