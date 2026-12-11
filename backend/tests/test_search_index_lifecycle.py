@@ -19,6 +19,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from backend.bootstrap import meilisearch as bootstrap
+from backend.bootstrap.backfill_search_embeddings import backfill
 from backend.bootstrap.search_indexes import ALL_MEILISEARCH_INDEXES
 from backend.common.utils import meilisearch
 from backend.modules.courses.course_info.chunks import refresh_course_chunks
@@ -37,7 +38,8 @@ from backend.modules.events.models import (
     EventType,
     RegistrationPolicy,
 )
-from backend.modules.pages.models import PageVisibility
+from backend.modules.pages.models import Page, PageVisibility
+from backend.modules.search.embeddings import DIMENSIONS, EmbeddingIndex
 from backend.tests.harness import BACKEND_DIR, Viewer
 
 Settled = Callable[[], Awaitable[None]]
@@ -276,6 +278,51 @@ async def test_the_rebuild_command_fills_the_indexes(
     assert "grade_reports: 1 documents" in output.decode()
     response = await guest.client.get("/api/grades", params={"keyword": "Commanded"})
     assert [item["course_title"] for item in response.json()["items"]] == ["Commanded Fellowship"]
+
+
+@pytest.mark.asyncio
+async def test_backfill_embeds_existing_pages_and_events_without_rebuilding_meilisearch(
+    app: FastAPI, member: Viewer, db: async_sessionmaker[AsyncSession]
+) -> None:
+    async with db.begin() as session:
+        session.add_all(
+            [
+                Page(name="Old Page", slug="old-page", content_text="A saved page"),
+                Event(
+                    creator_sub=member.sub,
+                    policy=RegistrationPolicy.open,
+                    name="Old Event",
+                    place="Hall",
+                    start_datetime=datetime(2020, 1, 1, tzinfo=timezone.utc),
+                    end_datetime=datetime(2020, 1, 2, tzinfo=timezone.utc),
+                    description="A past event",
+                    type=EventType.social,
+                    status=EventStatus.approved,
+                    tag=EventTag.regular,
+                ),
+                GradeReport(course_code="MATH 161", course_title="Calculus I", term="FA2025"),
+            ]
+        )
+
+    embedded = []
+
+    class RecordingEmbedder:
+        async def embed(self, texts, *, task):
+            assert task == "RETRIEVAL_DOCUMENT"
+            embedded.extend(texts)
+            return [[1.0] * DIMENSIONS for _ in texts]
+
+    vectors = EmbeddingIndex(RecordingEmbedder(), db)
+    assert await backfill(app.state.db_manager, vectors, batch_size=1) == {
+        "page": 1,
+        "event": 1,
+        "course_info": 0,
+        "course_info_chunk": 0,
+    }
+    assert not any((await backfill(app.state.db_manager, vectors, batch_size=1)).values())
+    assert embedded == ["Old Page\nA saved page", "Old Event\nA past event"]
+    assert await _documents(app, "pages") == {}
+    assert await _documents(app, "events") == {}
 
 
 @pytest.mark.asyncio

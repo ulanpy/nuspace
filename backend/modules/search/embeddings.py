@@ -90,11 +90,13 @@ class EmbeddingIndex:
         self.embedder = embedder
         self.session_maker = session_maker
 
-    async def upsert(self, source: str, items: Mapping[str, str]) -> None:
-        """Embed and store `{key: text}`. Rows whose text is unchanged are not re-embedded."""
+    async def upsert(
+        self, source: str, items: Mapping[str, str], *, missing_only: bool = False
+    ) -> int:
+        """Embed changed text, or fill gaps while preserving existing vectors."""
         items = {key: body for key, body in items.items() if body.strip()}
         if not items:
-            return
+            return 0
         hashes = {key: hashlib.sha256(body.encode()).hexdigest() for key, body in items.items()}
         async with self.session_maker() as session:
             rows = await session.execute(
@@ -105,23 +107,35 @@ class EmbeddingIndex:
                 {"source": source, "keys": list(items)},
             )
             current = {key: content_hash for key, content_hash in rows.all()}
-        stale = [key for key in items if current.get(key) != hashes[key]]
+        stale = [
+            key
+            for key in items
+            if key not in current or (not missing_only and current[key] != hashes[key])
+        ]
         if not stale:
-            return
+            return 0
         vectors = await self.embedder.embed(
             [items[key] for key in stale], task="RETRIEVAL_DOCUMENT"
         )
+        conflict_action = (
+            "DO NOTHING"
+            if missing_only
+            else "DO UPDATE SET content_hash = EXCLUDED.content_hash, "
+            "embedding = EXCLUDED.embedding"
+        )
+        written = 0
         async with self.session_maker.begin() as session:
             for key, vector in zip(stale, vectors, strict=True):
-                await session.execute(
+                result = await session.execute(
                     text(
                         "INSERT INTO search_embeddings (source, key, content_hash, embedding)"
                         f" VALUES (:source, :key, :hash, {_NORMALISED})"
-                        " ON CONFLICT (source, key) DO UPDATE"
-                        " SET content_hash = EXCLUDED.content_hash, embedding = EXCLUDED.embedding"
+                        f" ON CONFLICT (source, key) {conflict_action}"
                     ),
                     {"source": source, "key": key, "hash": hashes[key], "vector": _vector(vector)},
                 )
+                written += result.rowcount
+        return written
 
     async def delete(self, source: str, key: str) -> None:
         async with self.session_maker.begin() as session:
