@@ -10,7 +10,7 @@ import {
   scheduleQueryOptions,
   useGoogleScheduleExport,
 } from "@/lib/courses"
-import { formatScheduleTime, scheduleDays } from "@/lib/courses"
+import { formatScheduleTime, formatTerm, scheduleDays } from "@/lib/courses"
 import { EmptyState, QueryBoundary } from "@/components/shared/query/boundary"
 import { Button } from "@/components/ui/button"
 import {
@@ -38,7 +38,7 @@ export function RegisteredScheduleDialog({
         <DialogHeader>
           <DialogTitle>Weekly timetable</DialogTitle>
           <DialogDescription>
-            Your most recently synchronized registrar schedule.
+            Your registrar schedule as of the last sync.
           </DialogDescription>
         </DialogHeader>
 
@@ -50,8 +50,8 @@ export function RegisteredScheduleDialog({
           }
           empty={
             <EmptyState
-              title="No timetable available"
-              description="Sync your registered courses to load the current registrar schedule."
+              title="No timetable yet"
+              description="Sync your courses to see your weekly timetable."
             />
           }
         >
@@ -60,9 +60,9 @@ export function RegisteredScheduleDialog({
               <div className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-meta text-muted-foreground">
-                    {schedule.term_label ?? "Current term"}
+                    {schedule.term_label ? formatTerm(schedule.term_label) : "Current term"}
                     {schedule.last_synced_at &&
-                      ` · synced ${new Date(schedule.last_synced_at).toLocaleString()}`}
+                      ` · Synced ${new Date(schedule.last_synced_at).toLocaleString()}`}
                   </p>
                   <div className="flex flex-wrap gap-2">
                     <Button
@@ -73,10 +73,10 @@ export function RegisteredScheduleDialog({
                         setDownloading(true)
                         void downloadScheduleIcs()
                           .then(() => {
-                            toast.success("schedule.ics downloaded")
+                            toast.success("Calendar file downloaded")
                           })
                           .catch(() => {
-                            toast.error("Could not download the calendar file")
+                            toast.error("Couldn't download the calendar file. Try again.")
                           })
                           .finally(() => {
                             setDownloading(false)
@@ -88,7 +88,7 @@ export function RegisteredScheduleDialog({
                       ) : (
                         <DownloadIcon aria-hidden />
                       )}
-                      Download .ics
+                      Download .ics file
                     </Button>
                     <Button
                       size="sm"
@@ -103,7 +103,7 @@ export function RegisteredScheduleDialog({
                               )
                             ) {
                               toast.warning(
-                                "Sign in again to renew Google Calendar permission",
+                                "Google Calendar access expired. Sign in again to renew it.",
                                 {
                                   action: {
                                     label: "Sign in",
@@ -113,11 +113,11 @@ export function RegisteredScheduleDialog({
                               )
                             } else if (result.google_errors.length > 0) {
                               toast.warning(
-                                "Calendar sync completed with Google warnings"
+                                "Synced with warnings. Some events may be missing from Google Calendar."
                               )
                             } else {
                               toast.success(
-                                `Synced ${String(result.created)} calendar events`
+                                `Added ${String(result.created)} ${result.created === 1 ? "event" : "events"} to Google Calendar`
                               )
                             }
                           },
@@ -127,7 +127,7 @@ export function RegisteredScheduleDialog({
                               (error.status === 401 || error.status === 403)
                             ) {
                               toast.warning(
-                                "Sign in again to renew Google Calendar permission",
+                                "Google Calendar access expired. Sign in again to renew it.",
                                 {
                                   action: {
                                     label: "Sign in",
@@ -136,7 +136,7 @@ export function RegisteredScheduleDialog({
                                 }
                               )
                             } else {
-                              toast.error("Could not sync Google Calendar")
+                              toast.error("Couldn't sync with Google Calendar. Try again.")
                             }
                           },
                         })
@@ -147,7 +147,7 @@ export function RegisteredScheduleDialog({
                       ) : (
                         <CalendarPlusIcon aria-hidden />
                       )}
-                      Google Calendar
+                      Add to Google Calendar
                     </Button>
                   </div>
                 </div>

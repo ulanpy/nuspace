@@ -103,7 +103,7 @@ export function CourseDirectoryScreen({
   })
 
   return (
-    <section aria-label="Course Catalog" className="space-y-4">
+    <section aria-label="Course catalog" className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <SearchFilter
           value={draft}
@@ -140,9 +140,9 @@ export function CourseDirectoryScreen({
         fetchNextPage={() => void list.fetchNextPage()}
         empty={
           <EmptyState
-            title={keyword ? "No matching courses" : "No courses available"}
+            title={keyword ? "No matching courses" : "No courses yet"}
             description={
-              keyword ? `Nothing found for “${keyword}”.` : undefined
+              keyword ? `No courses match “${keyword}”. Try a course code or a shorter title.` : undefined
             }
           />
         }

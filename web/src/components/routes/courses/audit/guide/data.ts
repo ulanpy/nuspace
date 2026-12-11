@@ -9,7 +9,7 @@
  */
 
 export const DEGREE_AUDIT_INFO = {
-  title: "NU Degree Audit: How It Works",
+  title: "NU degree audit: how it works",
   author: {
     name: "Baurzhan Kizatov",
     role: "MRI",

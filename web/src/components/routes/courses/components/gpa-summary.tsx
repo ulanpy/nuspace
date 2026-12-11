@@ -60,7 +60,7 @@ export function GpaSummaryCard({ summary }: { summary: GpaSummary }) {
           {excludedCount > 0 && (
             <span>
               {excludedCount} {excludedCount === 1 ? "course" : "courses"}{" "}
-              excluded
+              left out
             </span>
           )}
           <span>4.0</span>
@@ -75,7 +75,7 @@ export function GpaSummaryCard({ summary }: { summary: GpaSummary }) {
         />
         <Metric
           icon={TargetIcon}
-          label="Max possible"
+          label="Highest possible"
           value={formatGpa(ceiling)}
         />
       </dl>

@@ -275,7 +275,7 @@ export function DegreeAuditScreen({
     const input = pendingAudit.current
     if (!input) {
       setMappingOpen(false)
-      toast.error("The audit input has expired. Run the audit again.")
+      toast.error("Your transcript input expired. Run the audit again.")
       return
     }
     const combinedMappings = mergeTransferCreditMappings(
@@ -353,7 +353,7 @@ export function DegreeAuditScreen({
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <GraduationCap className="size-5 text-primary" aria-hidden />
-                  <CardTitle className="text-title">Degree Audit</CardTitle>
+                  <CardTitle className="text-title">Degree audit</CardTitle>
                   <Link
                     to="/courses/audit/guide"
                     className="text-caption text-primary hover:underline"
@@ -362,8 +362,8 @@ export function DegreeAuditScreen({
                   </Link>
                 </div>
                 <p className="mt-1 text-meta text-muted-foreground">
-                  Match your transcript against your degree requirements with
-                  registrar or PDF upload.
+                  Check your transcript against your degree requirements. Use your
+                  registrar login or upload a PDF.
                 </p>
               </div>
               <DialogTrigger render={<Button disabled={isPending} />}>
@@ -410,17 +410,14 @@ export function DegreeAuditScreen({
                 </AccordionTrigger>
                 <AccordionContent className="text-meta text-muted-foreground">
                   <p>
-                    Please note that the output is preliminary and is based on
-                    the Academic Handbook provided by the Academic Advising
-                    Office. The handbook itself may contain inaccuracies, and
-                    degree requirements may change over time and may not always
-                    be fully reflected in it.
+                    The output is preliminary and based on the Academic Handbook
+                    from the Academic Advising Office. The handbook may contain
+                    inaccuracies, and degree requirements change over time
+                    without always being reflected in it.
                   </p>
                   <p>
-                    Therefore, this output should be used as a guiding reference
-                    only and not as a final confirmation. Final degree
-                    completion requirements are confirmed exclusively by Program
-                    Directors.
+                    Use it as a guide, not a final confirmation. Only Program
+                    Directors confirm that a degree is complete.
                   </p>
                 </AccordionContent>
               </AccordionItem>
@@ -430,7 +427,7 @@ export function DegreeAuditScreen({
         <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>
-              {result ? "Run degree audit again" : "Run degree audit"}
+              {result ? "Run audit again" : "Run audit"}
             </DialogTitle>
             <DialogDescription>
               Choose your program and how to import your transcript.
@@ -500,7 +497,7 @@ export function DegreeAuditScreen({
                     }}
                   >
                     <Upload aria-hidden />
-                    {usePdf ? "Use Registrar instead" : "Upload PDF instead"}
+                    {usePdf ? "Use registrar login instead" : "Upload PDF instead"}
                   </Button>
                 </div>
                 {usePdf ? (
@@ -542,7 +539,7 @@ export function DegreeAuditScreen({
                         required
                       />
                       <p className="text-caption text-muted-foreground">
-                        Download it from the registrar, then upload it here.
+                        Download it from the registrar.
                       </p>
                     </div>
 
@@ -598,8 +595,8 @@ export function DegreeAuditScreen({
                         aria-hidden
                       />
                       <span>
-                        Used to fetch your transcript and kept only in this
-                        page’s memory if a transfer-credit rerun is needed.
+                        Used to fetch your transcript. Kept in this tab only if a
+                        transfer-credit rerun needs it.
                       </span>
                     </p>
 

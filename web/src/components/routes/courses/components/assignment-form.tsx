@@ -38,7 +38,7 @@ function numericField(label: string, max: number) {
 // The API caps scores at 99999.99; weights are a percentage of the course.
 const assignmentSchema = z
   .object({
-    item_name: z.string().trim().min(1, "Name is required"),
+    item_name: z.string().trim().min(1, "Enter a name"),
     total_weight_pct: numericField("Weight", 100),
     obtained_score: numericField("Score", 99999.99),
     max_score: numericField("Max score", 99999.99),

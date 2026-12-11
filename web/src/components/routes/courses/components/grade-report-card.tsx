@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils"
 
 import { difficultyLabel, gradeBands } from "@/lib/courses/grades"
 import { formatGpa, formatPoints } from "@/lib/courses/gpa"
-import type { GradeReport } from "@/lib/courses"
+import { formatTerm, type GradeReport } from "@/lib/courses"
 
 const DIFFICULTY_VARIANT: Record<
   string,
@@ -178,7 +178,7 @@ function GradeDistribution({ report }: { report: GradeReport }) {
         </ul>
       ) : (
         <p className="text-caption text-muted-foreground">
-          Letter-grade distribution unavailable.
+          No letter-grade distribution reported.
         </p>
       )}
       {otherGrades.length > 0 && (
@@ -214,7 +214,7 @@ export function GradeReportCard({
             </h4>
             {report.term && (
               <Badge variant="secondary" className="shrink-0">
-                {report.term}
+                {formatTerm(report.term)}
               </Badge>
             )}
             <Badge
@@ -241,7 +241,7 @@ export function GradeReportCard({
               </span>
             )}
             {report.grades_count !== null &&
-              `based on ${String(report.grades_count)} students`}
+              `based on ${String(report.grades_count)} ${report.grades_count === 1 ? "student" : "students"}`}
           </p>
         </div>
       </CardHeader>
@@ -263,7 +263,7 @@ export function GradeReportCard({
             </div>
             <p className="text-caption text-muted-foreground tabular-nums">
               {withdrew === null
-                ? "Withdrawal data not reported"
+                ? "Withdrawals not reported"
                 : `${formatPoints(withdrew)}% withdrew`}
             </p>
           </div>

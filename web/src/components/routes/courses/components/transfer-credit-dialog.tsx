@@ -60,8 +60,8 @@ export function TransferCreditDialog({
         <DialogHeader>
           <DialogTitle>Match transfer credits</DialogTitle>
           <DialogDescription>
-            Map any recognised transfer course to its NU equivalent, then rerun
-            the same audit. Leave a row blank to keep it unmatched.
+            Match each transfer course to its NU equivalent, then run the audit
+            again. Leave a row blank to keep it unmatched.
           </DialogDescription>
         </DialogHeader>
 
@@ -72,7 +72,7 @@ export function TransferCreditDialog({
               className="grid gap-3 rounded-panel border p-3 sm:grid-cols-[1fr_1fr_8rem]"
             >
               <legend className="sr-only">
-                Map transfer course {row.originalCode}
+                Match transfer course {row.originalCode}
               </legend>
               <div className="self-end">
                 <p className="text-body font-medium">{row.originalCode}</p>
@@ -88,7 +88,7 @@ export function TransferCreditDialog({
                 <Input
                   id={`mapped-code-${index}`}
                   value={row.mappedCode}
-                  placeholder="e.g. HST 152"
+                  placeholder="HST 152"
                   autoComplete="off"
                   disabled={isPending}
                   onChange={(event) => {
@@ -120,7 +120,7 @@ export function TransferCreditDialog({
 
         <DialogFooter className="[&>button]:w-full sm:[&>button]:w-auto">
           <Button variant="ghost" disabled={isPending} onClick={onSkip}>
-            Skip mappings
+            Skip matching
           </Button>
           <Button
             disabled={
@@ -133,7 +133,7 @@ export function TransferCreditDialog({
             }}
           >
             {isPending && <Loader2 className="animate-spin" aria-hidden />}
-            Apply and rerun
+            Apply and run audit
           </Button>
         </DialogFooter>
       </DialogContent>

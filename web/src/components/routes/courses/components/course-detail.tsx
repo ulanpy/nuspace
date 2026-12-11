@@ -34,9 +34,9 @@ import { cn } from "@/lib/utils"
 const BREAKDOWN_TONES: Record<BreakdownKind, { label: string; tone: string }> =
   {
     earned: { label: "Earned", tone: "bg-success" },
-    lost: { label: "Below max", tone: "bg-muted-foreground" },
+    lost: { label: "Lost", tone: "bg-muted-foreground" },
     pending: { label: "Pending scores", tone: "bg-warning" },
-    unassigned: { label: "Unassigned weight", tone: "bg-foreground/35" },
+    unassigned: { label: "Unassigned", tone: "bg-foreground/35" },
   }
 
 function GradeBreakdown({ items }: { items: readonly CourseItem[] }) {
@@ -286,7 +286,7 @@ export function CourseDetail({
                 />
               )}
             <Stat label="Current GPA" value={formatGpa(gpa)} />
-            <Stat label="Maximum possible" value={formatGpa(ceiling)} />
+            <Stat label="Highest possible" value={formatGpa(ceiling)} />
           </dl>
         </>
       )}
