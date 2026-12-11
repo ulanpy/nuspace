@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router"
 
 const LINK =
-  "rounded-sm hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+  "rounded-tile hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
 
 /**
  * The foot of every host: About on the left, the two legal routes on the
@@ -10,10 +10,10 @@ const LINK =
  */
 export function SiteFooter() {
   return (
-    <footer className="border-t border-border bg-background text-sm text-muted-foreground">
+    <footer className="border-t border-border bg-card text-meta text-muted-foreground">
       <nav
         aria-label="Footer"
-        className="mx-auto flex max-w-7xl items-center gap-6 px-4 py-3.5 sm:px-7"
+        className="mx-auto flex max-w-7xl items-center gap-6 px-4 py-4 sm:px-7"
       >
         <Link to="/about" className={LINK}>
           About
