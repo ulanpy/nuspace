@@ -52,6 +52,7 @@ export function SiteLayout() {
         brandTo={shell.brandTo}
         centered={shell.centered}
         footerInRail={shell.footerInRail}
+        collapseRail={shell.collapseRail}
       />
       <div
         className={
@@ -60,7 +61,7 @@ export function SiteLayout() {
             : "flex flex-1"
         }
       >
-        {sections ? (
+        {sections && !shell.collapseRail ? (
           <Rail
             sections={sections}
             user={user}
@@ -82,7 +83,7 @@ export function SiteLayout() {
           <Outlet />
         </main>
       </div>
-      {shell.footerInRail ? null : <SiteFooter />}
+      {shell.footerInRail && !shell.collapseRail ? null : <SiteFooter />}
     </div>
   )
 }

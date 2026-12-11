@@ -5,7 +5,6 @@ import { ArrowUpDownIcon, FileDownIcon, ListChecksIcon } from "lucide-react"
 import { QueryBoundary } from "@/components/shared/query/boundary"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
   Dialog,
   DialogContent,
@@ -65,27 +64,39 @@ function programLabel(program: AuditProgram): string {
  * rendered verbatim rather than parsed and reformatted — reformatting risks
  * disagreeing with the CSV export of the same audit.
  */
-function SummaryBadges({ program }: { program: AuditProgram }) {
+function SummaryStats({ program }: { program: AuditProgram }) {
   const { summary } = program
-  if (!summary) return null
+  const pendingCount = program.results.filter(
+    (requirement) => requirement.status !== "Satisfied"
+  ).length
 
-  const figures = [
-    { label: "Required", value: summary.total_required },
-    { label: "Applied", value: summary.total_applied },
-    { label: "Remaining", value: summary.total_remaining },
-    { label: "Taken", value: summary.total_taken },
-  ]
+  const figures = summary
+    ? [
+        { label: "Required", value: summary.total_required },
+        { label: "Applied", value: summary.total_applied },
+        { label: "Remaining", value: summary.total_remaining },
+        { label: "Taken", value: summary.total_taken },
+        {
+          label: "Pending",
+          value: `${String(pendingCount)} of ${String(program.results.length)}`,
+        },
+      ]
+    : [
+        {
+          label: "Pending",
+          value: `${String(pendingCount)} of ${String(program.results.length)}`,
+        },
+      ]
 
   return (
-    <ul className="flex flex-wrap gap-2">
+    <dl className="flex flex-wrap gap-x-8 gap-y-2 text-body">
       {figures.map(({ label, value }) => (
-        <li key={label}>
-          <Badge variant="outline" className="tabular-nums">
-            {label}: {value}
-          </Badge>
-        </li>
+        <div key={label}>
+          <dt className="text-caption text-muted-foreground">{label}</dt>
+          <dd className="font-semibold tabular-nums">{value}</dd>
+        </div>
       ))}
-    </ul>
+    </dl>
   )
 }
 
@@ -102,7 +113,7 @@ function RequirementsTable({ program }: { program: AuditProgram }) {
   const rows = sortRequirements(program.results, sort)
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-border">
+    <div className="overflow-x-auto rounded-panel border border-border bg-card">
       <table className="min-w-full text-left text-meta text-muted-foreground">
         <thead>
           <tr className="border-b border-border bg-muted/40">
@@ -234,11 +245,11 @@ function RequirementsDialog({
           }
         >
           {(items) => (
-            <ul className="space-y-2">
+            <ul className="divide-y divide-border">
               {items.map((requirement) => (
                 <li
                   key={`${requirement.course_code}-${requirement.course_name}`}
-                  className="space-y-2 rounded-lg border p-3"
+                  className="space-y-1.5 py-3 first:pt-0 last:pb-0"
                 >
                   <div className="flex flex-wrap justify-between gap-2">
                     <div>
@@ -297,10 +308,10 @@ export function AuditResult({ audit }: { audit: AuditResponse }) {
     audit.audits[0]
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       {audit.unmapped_tc_courses.length > 0 && (
-        <Card className="space-y-2 border-warning p-4">
-          <h3 className="font-semibold">Transfer credits not matched</h3>
+        <section className="space-y-1.5 border-l-2 border-warning pl-4">
+          <h2 className="text-title">Transfer credits not matched</h2>
           <p className="text-meta text-muted-foreground">
             These are on your transcript but didn't match an NU course code, so
             they count toward nothing below.
@@ -312,100 +323,85 @@ export function AuditResult({ audit }: { audit: AuditResponse }) {
               </li>
             ))}
           </ul>
-        </Card>
+        </section>
       )}
 
       {program && (
-        <Card>
-          <CardHeader className="space-y-3 p-4 sm:p-5">
-            <div className="flex flex-wrap items-center gap-3">
-              <CardTitle className="text-title">Results</CardTitle>
-
-              {audit.audits.length > 1 ? (
-                <Select
-                  value={programKey(program)}
-                  onValueChange={(value) => {
-                    setSelectedKey(value)
-                  }}
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            {audit.audits.length > 1 ? (
+              <Select
+                value={programKey(program)}
+                onValueChange={(value) => {
+                  setSelectedKey(value)
+                }}
+              >
+                <SelectTrigger
+                  size="sm"
+                  aria-label="Program"
+                  className="w-auto max-w-[360px] min-w-[200px]"
                 >
-                  <SelectTrigger
-                    size="sm"
-                    aria-label="Program"
-                    className="w-auto max-w-[360px] min-w-[200px]"
-                  >
-                    <SelectValue>{programLabel(program)}</SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {audit.audits.map((candidate) => (
-                      <SelectItem
-                        key={programKey(candidate)}
-                        value={programKey(candidate)}
-                      >
-                        {programLabel(candidate)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              ) : (
-                <p className="text-body font-medium">{programLabel(program)}</p>
-              )}
+                  <SelectValue>{programLabel(program)}</SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {audit.audits.map((candidate) => (
+                    <SelectItem
+                      key={programKey(candidate)}
+                      value={programKey(candidate)}
+                    >
+                      {programLabel(candidate)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : (
+              <h2 className="text-headline">{programLabel(program)}</h2>
+            )}
 
-              <SummaryBadges program={program} />
-
-              <p className="text-caption text-muted-foreground">
-                {
-                  program.results.filter(
-                    (requirement) => requirement.status !== "Satisfied"
-                  ).length
-                }{" "}
-                of {program.results.length} requirements pending
-              </p>
-
-              <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
-                {csv && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      const programmes = [...audit.majors, ...audit.minors]
-                        .join("-")
-                        .replace(/[^\w-]+/g, "_")
-                      downloadCsv(
-                        csv,
-                        `degree-audit-${audit.year}-${programmes}.csv`
-                      )
-                    }}
-                  >
-                    <FileDownIcon aria-hidden />
-                    Download CSV
-                  </Button>
-                )}
+            <div className="flex flex-wrap items-center gap-2">
+              {csv && (
                 <Button
                   variant="outline"
                   size="sm"
                   onClick={() => {
-                    setRequirementsProgram(program)
+                    const programmes = [...audit.majors, ...audit.minors]
+                      .join("-")
+                      .replace(/[^\w-]+/g, "_")
+                    downloadCsv(
+                      csv,
+                      `degree-audit-${audit.year}-${programmes}.csv`
+                    )
                   }}
                 >
-                  <ListChecksIcon aria-hidden />
-                  View requirements
+                  <FileDownIcon aria-hidden />
+                  Download CSV
                 </Button>
-              </div>
+              )}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setRequirementsProgram(program)
+                }}
+              >
+                <ListChecksIcon aria-hidden />
+                View requirements
+              </Button>
             </div>
-          </CardHeader>
+          </div>
 
-          <CardContent className="space-y-3 p-4 pt-0 sm:p-5 sm:pt-0">
-            {program.warnings.length > 0 && (
-              <ul className="space-y-1 rounded-lg border border-warning bg-warning/10 p-3 text-body">
-                {program.warnings.map((warning) => (
-                  <li key={warning}>{warning}</li>
-                ))}
-              </ul>
-            )}
+          <SummaryStats program={program} />
 
-            <RequirementsTable key={programKey(program)} program={program} />
-          </CardContent>
-        </Card>
+          {program.warnings.length > 0 && (
+            <ul className="space-y-1 border-l-2 border-warning bg-warning/8 px-3 py-2 text-body">
+              {program.warnings.map((warning) => (
+                <li key={warning}>{warning}</li>
+              ))}
+            </ul>
+          )}
+
+          <RequirementsTable key={programKey(program)} program={program} />
+        </section>
       )}
 
       <RequirementsDialog

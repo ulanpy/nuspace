@@ -211,12 +211,14 @@ export function RailSheet({
   activeSection,
   brand = "Nuspace",
   footerInRail = false,
+  alwaysShow = false,
 }: {
   sections: readonly RailSection[]
   user: CurrentUser | null
   activeSection?: string | null
   brand?: string
   footerInRail?: boolean
+  alwaysShow?: boolean
 }) {
   const [open, setOpen] = useState(false)
 
@@ -227,7 +229,7 @@ export function RailSheet({
           <Button
             variant="ghost"
             size="icon-sm"
-            className="md:hidden"
+            className={alwaysShow ? undefined : "md:hidden"}
             aria-label="Open sections"
           >
             <MenuIcon className="size-5" aria-hidden />

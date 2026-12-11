@@ -70,6 +70,8 @@ export interface ShellOptions {
   compactTop?: boolean
   /** Move About/Privacy/Terms links into the bottom of the rail instead of SiteFooter. */
   footerInRail?: boolean
+  /** Keep sections in the header menu sheet at all widths so wide screens get full width. */
+  collapseRail?: boolean
   /**
    * A field in the header, for the search screens. It is a component so it
    * can read its own route's search params.

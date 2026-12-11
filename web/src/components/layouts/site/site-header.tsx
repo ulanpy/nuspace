@@ -27,6 +27,7 @@ export function SiteHeader({
   brandTo = "/",
   centered = false,
   footerInRail = false,
+  collapseRail = false,
 }: {
   sections?: readonly RailSection[]
   user: CurrentUser | null
@@ -36,6 +37,7 @@ export function SiteHeader({
   brandTo?: LinkProps["to"]
   centered?: boolean
   footerInRail?: boolean
+  collapseRail?: boolean
 }) {
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-card">
@@ -53,6 +55,7 @@ export function SiteHeader({
             activeSection={activeSection}
             brand={brand}
             footerInRail={footerInRail}
+            alwaysShow={collapseRail}
           />
         ) : null}
 

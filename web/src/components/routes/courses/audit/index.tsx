@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { Link } from "@tanstack/react-router"
 import { useQuery } from "@tanstack/react-query"
 import {
+  BookOpenIcon,
   GraduationCap,
   Loader2,
   ShieldCheck,
@@ -29,7 +30,8 @@ import {
 import { registrarErrorMessage } from "@/lib/courses"
 import type { AuditResponse, TransferCreditMapping } from "@/lib/courses"
 import type { TransferCreditMappingRow } from "@/lib/courses/audit"
-import { QueryBoundary } from "@/components/shared/query/boundary"
+import { Page } from "@/components/shared/page"
+import { EmptyState, QueryBoundary } from "@/components/shared/query/boundary"
 import {
   Accordion,
   AccordionContent,
@@ -37,14 +39,12 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -325,18 +325,127 @@ export function DegreeAuditScreen({
   }
 
   const isPending = registrarAudit.isPending || transcriptAudit.isPending
+  const guideButton = (
+    <Button
+      variant="outline"
+      size="sm"
+      nativeButton={false}
+      render={<Link to="/courses/audit/guide" />}
+    >
+      <BookOpenIcon aria-hidden />
+      How it works
+    </Button>
+  )
+
   if (
     [catalog.error, cached.error].some(
       (error) => error instanceof ApiError && error.isUnauthorized
     )
   ) {
-    return <CourseSignIn section="audit" />
+    return (
+      <Page
+        title="Degree audit"
+        description="Check your transcript against your degree requirements."
+        actions={guideButton}
+      >
+        <CourseSignIn section="audit" />
+      </Page>
+    )
   }
 
-  const runLabel = result ? "Run again" : "Run audit"
-
   return (
-    <div className="space-y-4">
+    <Page
+      title="Degree audit"
+      description="Check your transcript against your degree requirements."
+      actions={
+        <div className="flex flex-wrap items-center gap-2">
+          {guideButton}
+          {result && (
+            <Button
+              size="sm"
+              disabled={isPending}
+              onClick={() => {
+                setAuditOpen(true)
+              }}
+            >
+              <GraduationCap aria-hidden />
+              Run again
+            </Button>
+          )}
+        </div>
+      }
+    >
+      {activeYear && majors.length > 0 && (
+        <dl className="flex flex-wrap gap-x-8 gap-y-2 border-y border-border py-3 text-body">
+          <div>
+            <dt className="text-caption text-muted-foreground">
+              Admission year
+            </dt>
+            <dd className="font-medium tabular-nums">{activeYear}</dd>
+          </div>
+          <div>
+            <dt className="text-caption text-muted-foreground">Majors</dt>
+            <dd className="font-medium">{majors.join(", ")}</dd>
+          </div>
+          {minors.length > 0 && (
+            <div>
+              <dt className="text-caption text-muted-foreground">Minors</dt>
+              <dd className="font-medium">{minors.join(", ")}</dd>
+            </div>
+          )}
+        </dl>
+      )}
+
+      {!auditOpen && auditError !== null && (
+        <p className="text-body text-destructive" role="alert">
+          {registrarErrorMessage(auditError, "running the audit")}
+        </p>
+      )}
+
+      {result ? (
+        <AuditResult audit={result} />
+      ) : (
+        <EmptyState
+          icon={GraduationCap}
+          title="No audit run yet"
+          description="Use your registrar login or upload an unofficial transcript PDF to see your remaining requirements."
+          action={
+            <Button
+              disabled={isPending}
+              onClick={() => {
+                setAuditOpen(true)
+              }}
+            >
+              <GraduationCap aria-hidden />
+              Run audit
+            </Button>
+          }
+        />
+      )}
+
+      <Accordion defaultValue={[]} className="border-t border-border pt-2">
+        <AccordionItem value="disclaimer" className="border-0">
+          <AccordionTrigger className="py-2 text-muted-foreground hover:text-foreground hover:no-underline">
+            <span className="inline-flex items-center gap-2 text-meta font-medium">
+              <ShieldCheck className="size-4" aria-hidden />
+              Preliminary handbook check — not an official confirmation
+            </span>
+          </AccordionTrigger>
+          <AccordionContent className="max-w-3xl space-y-2 text-meta text-muted-foreground">
+            <p>
+              The output is preliminary and based on the Academic Handbook from
+              the Academic Advising Office. The handbook may contain
+              inaccuracies, and degree requirements change over time without
+              always being reflected in it.
+            </p>
+            <p>
+              Use it as a guide, not a final confirmation. Only Program
+              Directors confirm that a degree is complete.
+            </p>
+          </AccordionContent>
+        </AccordionItem>
+      </Accordion>
+
       <Dialog
         open={auditOpen}
         onOpenChange={(open) => {
@@ -347,83 +456,6 @@ export function DegreeAuditScreen({
           setAuditOpen(open)
         }}
       >
-        <Card className="gap-0">
-          <CardHeader className="space-y-1.5 p-4 sm:p-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <GraduationCap className="size-5 text-primary" aria-hidden />
-                  <CardTitle className="text-title">Degree audit</CardTitle>
-                  <Link
-                    to="/courses/audit/guide"
-                    className="text-caption text-primary hover:underline"
-                  >
-                    How it works
-                  </Link>
-                </div>
-                <p className="mt-1 text-meta text-muted-foreground">
-                  Check your transcript against your degree requirements. Use
-                  your registrar login or upload a PDF.
-                </p>
-              </div>
-              <DialogTrigger render={<Button disabled={isPending} />}>
-                <GraduationCap aria-hidden />
-                {runLabel}
-              </DialogTrigger>
-            </div>
-          </CardHeader>
-
-          <CardContent className="space-y-4 p-4 pt-0 sm:p-5 sm:pt-0">
-            {activeYear && majors.length > 0 && (
-              <dl className="grid gap-3 rounded-panel border bg-muted/25 p-3 text-body sm:grid-cols-[minmax(8rem,0.6fr)_repeat(2,minmax(0,1fr))]">
-                <div>
-                  <dt className="text-caption text-muted-foreground">
-                    Admission year
-                  </dt>
-                  <dd>{activeYear}</dd>
-                </div>
-                <div>
-                  <dt className="text-caption text-muted-foreground">Majors</dt>
-                  <dd>{majors.join(", ")}</dd>
-                </div>
-                <div>
-                  <dt className="text-caption text-muted-foreground">Minors</dt>
-                  <dd>{minors.join(", ") || "—"}</dd>
-                </div>
-              </dl>
-            )}
-            {!auditOpen && auditError !== null && (
-              <p className="text-body text-destructive" role="alert">
-                {registrarErrorMessage(auditError, "running the audit")}
-              </p>
-            )}
-            <Accordion defaultValue={[]} className="rounded-panel border">
-              <AccordionItem value="disclaimer" className="border-0 px-3">
-                <AccordionTrigger className="py-2 hover:no-underline">
-                  <span className="inline-flex items-center gap-2 text-body font-medium">
-                    <ShieldCheck
-                      className="size-4 text-muted-foreground"
-                      aria-hidden
-                    />
-                    Important note
-                  </span>
-                </AccordionTrigger>
-                <AccordionContent className="text-meta text-muted-foreground">
-                  <p>
-                    The output is preliminary and based on the Academic Handbook
-                    from the Academic Advising Office. The handbook may contain
-                    inaccuracies, and degree requirements change over time
-                    without always being reflected in it.
-                  </p>
-                  <p>
-                    Use it as a guide, not a final confirmation. Only Program
-                    Directors confirm that a degree is complete.
-                  </p>
-                </AccordionContent>
-              </AccordionItem>
-            </Accordion>
-          </CardContent>
-        </Card>
         <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>
@@ -625,8 +657,6 @@ export function DegreeAuditScreen({
         </DialogContent>
       </Dialog>
 
-      {result && <AuditResult audit={result} />}
-
       <TransferCreditDialog
         open={mappingOpen}
         rows={mappingRows}
@@ -638,7 +668,7 @@ export function DegreeAuditScreen({
           clearSensitiveAuditInput()
         }}
       />
-    </div>
+    </Page>
   )
 }
 

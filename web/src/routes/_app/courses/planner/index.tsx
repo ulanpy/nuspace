@@ -33,6 +33,11 @@ export type ScheduleSearch = z.infer<typeof scheduleSearchSchema>
 
 export const Route = createFileRoute("/_app/courses/planner/")({
   validateSearch: scheduleSearchSchema,
+  staticData: {
+    shell: {
+      collapseRail: true,
+    },
+  },
   component: ScheduleBuilderRoute,
 })
 

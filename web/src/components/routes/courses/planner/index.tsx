@@ -81,8 +81,8 @@ function selectedEvents(planner: PlannerSchedule): SectionEvent[] {
 }
 
 /**
- * The screen's two columns: a 18rem rail of finding and shortlisting courses
- * beside the schedule at `xl`, stacked above it below.
+ * The screen's two columns: an 18rem rail of finding and shortlisting courses
+ * beside the schedule from `lg` up, stacked above it below.
  */
 function PlannerLayout({
   aside,
@@ -92,8 +92,8 @@ function PlannerLayout({
   children: ReactNode
 }) {
   return (
-    <div className="flex flex-col gap-6 xl:flex-row xl:items-start">
-      <aside className="w-full min-w-0 shrink-0 space-y-4 xl:w-72">
+    <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
+      <aside className="w-full min-w-0 shrink-0 space-y-4 lg:w-72">
         {aside}
       </aside>
       <section className="min-w-0 flex-1">{children}</section>
@@ -103,7 +103,7 @@ function PlannerLayout({
 
 function PanelCard({ children }: { children: ReactNode }) {
   return (
-    <section className="min-w-0 rounded-xl border border-border/60 bg-card p-4 shadow-sm">
+    <section className="min-w-0 rounded-panel border border-border bg-card p-4">
       {children}
     </section>
   )
@@ -242,7 +242,7 @@ function PlannerView({
             />
           </PanelCard>
 
-          <section className="max-h-[500px] overflow-x-hidden overflow-y-auto rounded-xl border border-border/60 bg-card p-4 shadow-sm">
+          <section className="max-h-[500px] overflow-x-hidden overflow-y-auto rounded-panel border border-border bg-card p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-title">Courses</h2>
               <DropdownMenu>

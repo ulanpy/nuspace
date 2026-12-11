@@ -1,10 +1,12 @@
-import { createFileRoute } from "@tanstack/react-router"
+import { createFileRoute, Link } from "@tanstack/react-router"
 import { useCallback } from "react"
+import { BookOpenIcon } from "lucide-react"
 import { z } from "zod"
 
 import { CourseSignIn } from "@/components/routes/courses/components/course-prompt"
 import { useSession } from "@/hooks/use-session"
 import { Page } from "@/components/shared/page"
+import { Button } from "@/components/ui/button"
 
 import { DegreeAuditScreen } from "@/components/routes/courses/audit"
 
@@ -43,13 +45,27 @@ function DegreeAuditRoute() {
     [navigate]
   )
 
-  return (
-    <Page title="Degree audit">
-      {session ? (
-        <DegreeAuditScreen search={search} onSearchChange={onSearchChange} />
-      ) : (
+  if (!session) {
+    return (
+      <Page
+        title="Degree audit"
+        description="Check your transcript against your degree requirements."
+        actions={
+          <Button
+            variant="outline"
+            size="sm"
+            nativeButton={false}
+            render={<Link to="/courses/audit/guide" />}
+          >
+            <BookOpenIcon aria-hidden />
+            How it works
+          </Button>
+        }
+      >
         <CourseSignIn section="audit" />
-      )}
-    </Page>
-  )
+      </Page>
+    )
+  }
+
+  return <DegreeAuditScreen search={search} onSearchChange={onSearchChange} />
 }
