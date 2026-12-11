@@ -1,11 +1,10 @@
 """The People directory's documented orders: Name A-Z by default, newest members on request."""
 
+from backend.modules.auth.models import User
 from backend.modules.profiles.constants import ProfileSort
 from backend.modules.profiles.repository import ProfileRepository
 from sqlalchemy import select
 from sqlalchemy.dialects import postgresql
-
-from backend.modules.auth.models import User
 
 
 def _order_by(sort: ProfileSort | None) -> str:

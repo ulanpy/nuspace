@@ -67,16 +67,20 @@ class DatabaseProfilePagesReader(ProfilePagesReader):
 
             visible_ids = [page.id for page in visible_pages]
             banner_rows = (
-                await session.execute(
-                    select(Media)
-                    .where(
-                        Media.entity_type == EntityType.pages,
-                        Media.entity_id.in_(visible_ids),
-                        Media.media_format == MediaFormat.banner,
+                (
+                    await session.execute(
+                        select(Media)
+                        .where(
+                            Media.entity_type == EntityType.pages,
+                            Media.entity_id.in_(visible_ids),
+                            Media.media_format == MediaFormat.banner,
+                        )
+                        .order_by(Media.media_order.asc(), Media.id.asc())
                     )
-                    .order_by(Media.media_order.asc(), Media.id.asc())
                 )
-            ).scalars().all()
+                .scalars()
+                .all()
+            )
             banner_names: dict[int, str] = {}
             for media in banner_rows:
                 banner_names.setdefault(media.entity_id, media.name)

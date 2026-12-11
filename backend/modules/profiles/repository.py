@@ -46,10 +46,7 @@ class ProfileRepository:
         if keyword:
             needle = (
                 "%"
-                + keyword.strip()
-                .replace("\\", "\\\\")
-                .replace("%", "\\%")
-                .replace("_", "\\_")
+                + keyword.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
                 + "%"
             )
             conditions.append(

@@ -386,9 +386,7 @@ class PageService:
                 if page_ids
                 else []
             )
-            votes_by_page = (
-                await repo.get_viewer_votes(page_ids, viewer_sub) if page_ids else {}
-            )
+            votes_by_page = await repo.get_viewer_votes(page_ids, viewer_sub) if page_ids else {}
 
         return await self._build_list_response(
             pages=pages,

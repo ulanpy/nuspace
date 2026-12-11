@@ -46,7 +46,14 @@ def report_order_key(report: GradeReport) -> tuple:
     known, year, season = term_order_key(report.term)
     # Negate the term parts so a single ascending sort yields newest first.
     year_rank = -int(year) if year else 0
-    return (not known, year_rank, -season, report.term or "", _section_key(report.section), -report.id)
+    return (
+        not known,
+        year_rank,
+        -season,
+        report.term or "",
+        _section_key(report.section),
+        -report.id,
+    )
 
 
 def available_grade_terms(reports: Sequence[GradeReport]) -> list[str]:

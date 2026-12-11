@@ -115,6 +115,7 @@ async def test_standalone_import_embeds_course_info(
 
         async def run_import():
             await grade_reports.dump_grades_csv(path.name)
+
     else:
         path = tmp_path / "syllabuses.json"
         record = CurriculumRecord(

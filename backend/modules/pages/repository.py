@@ -600,10 +600,7 @@ class PageRepository:
         pages = list(result.scalars().all())
 
         count_stmt = (
-            select(func.count())
-            .select_from(Page)
-            .join(PageSave, join_clause)
-            .where(*conditions)
+            select(func.count()).select_from(Page).join(PageSave, join_clause).where(*conditions)
         )
         count_result = await self.db_session.execute(count_stmt)
         return pages, count_result.scalar() or 0
@@ -619,9 +616,7 @@ class PageRepository:
         )
         result = await self.db_session.execute(stmt)
         return {
-            page_id: 1 if value > 0 else -1
-            for page_id, value in result.all()
-            if value in (-1, 1)
+            page_id: 1 if value > 0 else -1 for page_id, value in result.all() if value in (-1, 1)
         }
 
     async def get_viewer_saved_ids(self, page_ids: List[int], user_sub: str) -> set[int]:
@@ -671,9 +666,7 @@ class PageRepository:
             )
             new_score = res.scalar_one()
         else:
-            res = await self.db_session.execute(
-                select(Page.vote_score).where(Page.id == page_id)
-            )
+            res = await self.db_session.execute(select(Page.vote_score).where(Page.id == page_id))
             new_score = res.scalar_one()
         return int(new_score), value
 
