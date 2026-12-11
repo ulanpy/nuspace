@@ -1,4 +1,4 @@
-import { BookOpenCheckIcon, TriangleAlertIcon } from "lucide-react"
+import { TriangleAlertIcon } from "lucide-react"
 
 import { DEGREE_AUDIT_INFO } from "./data"
 import { ExternalLink } from "@/components/shared/external-link"
@@ -15,12 +15,8 @@ export function DegreeAuditGuideScreen() {
 
   return (
     <PageLayout
-      title={
-        <span className="flex items-start gap-3">
-          <BookOpenCheckIcon className="mt-1 size-8 shrink-0" aria-hidden />
-          {DEGREE_AUDIT_INFO.title}
-        </span>
-      }
+      mark={false}
+      title={DEGREE_AUDIT_INFO.title}
       description={
         <span className="flex flex-col">
           <span>

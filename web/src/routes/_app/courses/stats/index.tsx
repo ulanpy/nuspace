@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router"
 import { useCallback } from "react"
 import { z } from "zod"
 
-import { CoursesPage } from "@/components/layouts/courses"
+import { Page } from "@/components/shared/page"
 
 import { CourseDirectoryScreen } from "@/components/routes/courses/stats"
 import { CourseInfoScreen } from "@/components/routes/courses/stats/course-info"
@@ -52,9 +52,9 @@ function CourseInfoRoute() {
     [navigate]
   )
 
-  return (
-    <CoursesPage heading={!search.course}>
-      {search.course ? (
+  if (search.course) {
+    return (
+      <Page>
         <CourseInfoScreen
           key={JSON.stringify([search.course, search.syllabusSection])}
           code={search.course}
@@ -70,12 +70,13 @@ function CourseInfoRoute() {
             )
           }
         />
-      ) : (
-        <CourseDirectoryScreen
-          search={search}
-          onSearchChange={onSearchChange}
-        />
-      )}
-    </CoursesPage>
+      </Page>
+    )
+  }
+
+  return (
+    <Page title="Course catalog">
+      <CourseDirectoryScreen search={search} onSearchChange={onSearchChange} />
+    </Page>
   )
 }

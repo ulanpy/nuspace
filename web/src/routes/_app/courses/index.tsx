@@ -3,7 +3,7 @@ import { useCallback } from "react"
 import { z } from "zod"
 
 import { MyCoursesScreen } from "@/components/routes/courses"
-import { CoursesPage } from "@/components/layouts/courses"
+import { Page } from "@/components/shared/page"
 
 const myCoursesSearchSchema = z.object({
   course: z.coerce.number().optional(),
@@ -30,8 +30,8 @@ function MyCoursesRoute() {
   )
 
   return (
-    <CoursesPage>
+    <Page title="My courses">
       <MyCoursesScreen search={search} onCourseSelect={onCourseSelect} />
-    </CoursesPage>
+    </Page>
   )
 }

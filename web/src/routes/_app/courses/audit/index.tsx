@@ -4,7 +4,7 @@ import { z } from "zod"
 
 import { CourseSignIn } from "@/components/routes/courses/components/course-prompt"
 import { useSession } from "@/hooks/use-session"
-import { CoursesPage } from "@/components/layouts/courses"
+import { Page } from "@/components/shared/page"
 
 import { DegreeAuditScreen } from "@/components/routes/courses/audit"
 
@@ -44,12 +44,12 @@ function DegreeAuditRoute() {
   )
 
   return (
-    <CoursesPage>
+    <Page title="Degree audit">
       {session ? (
         <DegreeAuditScreen search={search} onSearchChange={onSearchChange} />
       ) : (
         <CourseSignIn section="audit" />
       )}
-    </CoursesPage>
+    </Page>
   )
 }

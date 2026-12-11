@@ -107,7 +107,7 @@ function RailRow({
     return (
       <Link
         {...resolved}
-        activeOptions={{ exact: section.exact ?? false }}
+        activeOptions={{ exact: section.exact ?? false, includeSearch: false }}
         onClick={onNavigate}
         aria-current={isForcedActive ? "page" : undefined}
         className={isForcedActive ? ROW_FORCED_ACTIVE_CLASS : ROW_DEFAULT_CLASS}
@@ -120,7 +120,7 @@ function RailRow({
   return (
     <Link
       to={section.to}
-      activeOptions={{ exact: section.exact ?? false }}
+      activeOptions={{ exact: section.exact ?? false, includeSearch: false }}
       onClick={onNavigate}
       aria-current={isForcedActive ? "page" : undefined}
       className={isForcedActive ? ROW_FORCED_ACTIVE_CLASS : ROW_DEFAULT_CLASS}
@@ -188,9 +188,15 @@ export function Rail({
   }
 
   return (
-    <aside className="sticky top-14 hidden max-h-[calc(100svh-3.5rem)] w-64 shrink-0 self-start overflow-y-auto bg-sidebar p-2 md:block">
-      <RailNav sections={sections} user={user} activeSection={activeSection} />
-      {footerInRail ? <RailFooterNav /> : null}
+    <aside className="hidden w-56 shrink-0 border-r border-border bg-sidebar md:block">
+      <div className="sticky top-14 flex h-[calc(100svh-3.5rem)] flex-col overflow-y-auto p-3">
+        <RailNav
+          sections={sections}
+          user={user}
+          activeSection={activeSection}
+        />
+        {footerInRail ? <RailFooterNav /> : null}
+      </div>
     </aside>
   )
 }
