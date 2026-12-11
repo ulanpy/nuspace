@@ -20,6 +20,17 @@ export function hostOf(
   return undefined
 }
 
+/**
+ * Which site this page is: the key `main.tsx` writes to `data-site` on <html>,
+ * which picks the site colour. An unknown host (a preview, a test) is Search.
+ */
+export function siteKeyOf(
+  hostname: string,
+  services: readonly Service[] = SERVICES
+): ServiceKey {
+  return hostOf(hostname, services)?.service.key ?? "root"
+}
+
 export function serviceByKey(
   key: ServiceKey,
   services: readonly Service[] = SERVICES
