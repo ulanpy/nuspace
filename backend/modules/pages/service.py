@@ -498,9 +498,13 @@ class PageService:
     async def get_page_response(
         self, infra: Infra, slug: str, user: tuple[dict, dict]
     ) -> schemas.PageResponse:
+        page = await self.get_readable_page(slug, user)
+        return await self._build_page_response(page, infra, user)
+
+    async def get_readable_page(self, slug: str, user: tuple[dict, dict]) -> Page:
         page, policy = await self._load_page_and_policy(slug, user)
         await policy.check_permission(action=ResourceAction.READ, page=page)
-        return await self._build_page_response(page, infra, user)
+        return page
 
     @staticmethod
     def _to_admin_responses(admins: List[PageAdmin]) -> List[schemas.AdminResponse]:

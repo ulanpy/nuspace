@@ -1,5 +1,10 @@
-import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query"
+import {
+  experimental_streamedQuery,
+  infiniteQueryOptions,
+  queryOptions,
+} from "@tanstack/react-query"
 import { format, isValid, parseISO } from "date-fns"
+import { z } from "zod"
 
 import { api, unwrap } from "@/api/client"
 import { qk } from "@/api/query-keys"
@@ -51,6 +56,69 @@ export function searchResultsQueryOptions({
   })
 }
 
+const overviewResult = z.object({
+  answer: z.string().nullable(),
+  sources: z
+    .array(
+      z.object({
+        n: z.number(),
+        id: z.string(),
+        title: z.string(),
+        url: z.string(),
+      })
+    )
+    .optional(),
+})
+
+const overviewProgress = z.object({ title: z.string() })
+
+type OverviewUpdate = { title: string } | { result: SearchOverview | null }
+
+async function* readOverview(
+  q: string,
+  seed: string | undefined
+): AsyncGenerator<OverviewUpdate> {
+  const { data, response } = await api.GET("/search/overview", {
+    params: { query: { q, seed } },
+    headers: { Accept: "text/event-stream" },
+    parseAs: "stream",
+  })
+  if (!response.ok || !data) return
+  if (!response.headers.get("content-type")?.startsWith("text/event-stream")) {
+    yield { result: overviewResult.parse(await response.json()) }
+    return
+  }
+
+  const reader = data.pipeThrough(new TextDecoderStream()).getReader()
+  let buffer = ""
+  try {
+    for (;;) {
+      const { value, done } = await reader.read()
+      if (done) return
+      buffer += value
+      let end = buffer.indexOf("\n\n")
+      while (end !== -1) {
+        const event = buffer.slice(0, end)
+        buffer = buffer.slice(end + 2)
+        const [type, payload] = event.split("\n")
+        if (payload?.startsWith("data: ")) {
+          if (type === "event: progress") {
+            yield overviewProgress.parse(JSON.parse(payload.slice(6)))
+          }
+          if (type === "event: result") {
+            yield { result: overviewResult.parse(JSON.parse(payload.slice(6))) }
+            return
+          }
+        }
+        end = buffer.indexOf("\n\n")
+      }
+    }
+  } finally {
+    await reader.cancel().catch(() => undefined)
+    reader.releaseLock()
+  }
+}
+
 /**
  * All result tabs share one Overview for the search text and viewer. The All
  * tab's evidence token can save the server a lookup without changing the answer
@@ -65,22 +133,24 @@ export function overviewQueryOptions({
   viewerSub: string | undefined
   seed?: string
 }) {
+  const initialValue: OverviewUpdate = { result: null }
   return queryOptions({
     queryKey: qk.search.overview(q, viewerSub),
     enabled: viewerSub !== undefined,
     meta: { overviewSeed },
-    queryFn: async ({ meta }): Promise<SearchOverview | null> => {
-      try {
+    queryFn: experimental_streamedQuery({
+      async *streamFn({ meta }) {
         const seed =
           typeof meta?.overviewSeed === "string" ? meta.overviewSeed : undefined
-        const overview = await unwrap(
-          api.GET("/search/overview", { params: { query: { q, seed } } })
-        )
-        return overview.answer ? overview : null
-      } catch {
-        return null
-      }
-    },
+        try {
+          yield* readOverview(q, seed)
+        } catch {
+          // The search results remain available if Overview fails.
+        }
+      },
+      initialValue,
+      reducer: (_previous: OverviewUpdate, update) => update,
+    }),
     staleTime: Infinity,
     retry: false,
   })

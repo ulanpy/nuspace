@@ -72,6 +72,19 @@ async def _run(results: list[SearchResult], model: FakeModel):
 THREE = [_source(1), _source(2), _source(3)]
 
 
+@pytest.mark.parametrize(
+    ("query", "expected"),
+    [
+        ("math 251 статистику за fa 2024", "Response language: Russian"),
+        ("MATH 251 бойынша бағалар", "Response language: Kazakh"),
+        ("MATH 251 grades", "Current campus time"),
+    ],
+)
+def test_overview_detects_language_from_query_words(query, expected):
+    prompt, _ = overview.build_prompt(query, THREE)
+    assert prompt.splitlines()[1].startswith(expected)
+
+
 @pytest.mark.asyncio
 async def test_one_source_can_answer_on_the_first_turn():
     model = FakeModel({"answer": "A [1].", "sources": [1]})

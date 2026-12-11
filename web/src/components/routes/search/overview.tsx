@@ -71,9 +71,12 @@ function Frame({
   )
 }
 
-function Pending() {
+function Pending({ title }: { title?: string }) {
   return (
-    <Frame busy>
+    <Frame busy={!title}>
+      <output className="block px-4 pt-3 text-sm text-muted-foreground empty:hidden">
+        {title}
+      </output>
       <div className="space-y-2.5 px-4 py-3" aria-hidden>
         <Skeleton className="h-3.5 w-full bg-foreground/12 motion-reduce:animate-none" />
         <Skeleton className="h-3.5 w-11/12 bg-foreground/12 motion-reduce:animate-none" />
@@ -141,10 +144,7 @@ function Answered({
           urlTransform={(url) => {
             const citation = /^#overview-source-(\d+)$/.exec(url)
             const cited = citation && byNumber.get(Number(citation[1]))
-            if (!cited) return ""
-            return byId.has(cited.id) && !cited.id.startsWith("course_info:")
-              ? `#source-${cited.id}`
-              : defaultUrlTransform(cited.url)
+            return cited ? defaultUrlTransform(cited.url) : ""
           }}
         >
           {markdown}
@@ -168,12 +168,12 @@ function Answered({
           {sources.map((cited) => {
             const source = byId.get(cited.id)
             const Icon = source ? KIND_ICON[source.kind] : undefined
-            const href =
-              !source || source.kind === "course"
-                ? cited.url
-                : `#source-${cited.id}`
             return (
-              <a key={cited.n} href={href} className="w-36 shrink-0">
+              <a
+                key={cited.n}
+                href={defaultUrlTransform(cited.url) || undefined}
+                className="w-36 shrink-0"
+              >
                 <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                   <span className="flex size-4 shrink-0 items-center justify-center rounded-full bg-background">
                     {Icon ? <Icon aria-hidden className="size-2.5" /> : null}
@@ -211,13 +211,22 @@ export function Overview({
   const overview = useQuery(overviewQueryOptions({ q, viewerSub, seed }))
 
   if (viewerSub === undefined || overview.isError) return fallback
-  if (overview.isPending) return <Pending />
-  if (!overview.data?.answer) return fallback
+  const update = overview.data
+  if (
+    overview.isPending ||
+    (overview.isFetching && update && "title" in update)
+  ) {
+    return (
+      <Pending title={update && "title" in update ? update.title : undefined} />
+    )
+  }
+  const result = update && "result" in update ? update.result : null
+  if (!result?.answer) return fallback
   return (
     <Answered
-      key={overview.data.answer}
-      answer={overview.data.answer}
-      sources={overview.data.sources}
+      key={result.answer}
+      answer={result.answer}
+      sources={result.sources}
       results={results}
     />
   )

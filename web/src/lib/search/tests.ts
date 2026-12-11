@@ -102,7 +102,7 @@ describe("overviewQueryOptions", () => {
     let calls = 0
     const queryFn = () => {
       calls += 1
-      return { answer: "Discrete Mathematics" }
+      return { result: { answer: "Discrete Mathematics" } }
     }
 
     try {

@@ -1,5 +1,5 @@
 import asyncio
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from enum import Enum
 from typing import Any, Sequence, Type
 
@@ -148,6 +148,36 @@ async def upsert_many(client: AsyncClient, storage_name: str, documents: Sequenc
     return response.json()
 
 
+async def document_batches(
+    db_manager: AsyncDatabaseManager,
+    model: Type[DeclarativeBase],
+    document_columns: Sequence[str],
+    primary_key: str = "id",
+    make_document: Callable[[Mapping[str, Any]], dict[str, Any]] = to_document,
+    batch_size: int = DEFAULT_BATCH_SIZE,
+) -> AsyncIterator[list[dict[str, Any]]]:
+    """Read by primary key, releasing the database connection before each yield."""
+    if batch_size < 1:
+        raise ValueError("batch_size must be positive")
+    pk_column = getattr(model, primary_key)
+    columns = [
+        pk_column,
+        *(getattr(model, name) for name in document_columns if name != primary_key),
+    ]
+    last_key = None
+    while True:
+        stmt = select(*columns).order_by(pk_column).limit(batch_size)
+        if last_key is not None:
+            stmt = stmt.where(pk_column > last_key)
+        async with db_manager.async_session_maker() as session:
+            rows = (await session.execute(stmt)).mappings().all()
+        if not rows:
+            return
+
+        last_key = rows[-1][primary_key]
+        yield [make_document(row) for row in rows]
+
+
 async def sync_with_db(
     meilisearch_client: AsyncClient,
     storage_name: str,
@@ -159,36 +189,16 @@ async def sync_with_db(
     batch_size: int = DEFAULT_BATCH_SIZE,
     after_batch: Callable[[Sequence[dict[str, Any]]], Awaitable[None]] | None = None,
 ) -> int:
-    """
-    Copy every row of ``model`` into the index, ``batch_size`` rows at a time.
-
-    Rows are read by keyset on the primary key and each batch is added and awaited
-    before the next is read, so neither the table nor the index payload is held in
-    memory whole, and no database connection is held while Meilisearch works.
-    Returns the number of documents written. Failures raise.
-    """
-    pk_column = getattr(model, primary_key)
-    columns = [
-        pk_column,
-        *(getattr(model, name) for name in document_columns if name != primary_key),
-    ]
+    """Copy table rows into Meilisearch and wait for each batch to finish."""
     written = 0
-    last_key = None
-    while True:
-        stmt = select(*columns).order_by(pk_column).limit(batch_size)
-        if last_key is not None:
-            stmt = stmt.where(pk_column > last_key)
-        async with db_manager.async_session_maker() as session:
-            rows = (await session.execute(stmt)).mappings().all()
-        if not rows:
-            return written
-
-        documents = [make_document(row) for row in rows]
+    async for documents in document_batches(
+        db_manager, model, document_columns, primary_key, make_document, batch_size
+    ):
         response = await meilisearch_client.post(
             f"/indexes/{storage_name}/documents", json=documents
         )
         await wait_for_task(meilisearch_client, response)
         if after_batch:
             await after_batch(documents)
-        written += len(rows)
-        last_key = rows[-1][primary_key]
+        written += len(documents)
+    return written
