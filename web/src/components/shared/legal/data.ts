@@ -1,3 +1,5 @@
+import { SUPPORT_TELEGRAM } from "@/components/shared/support"
+
 /**
  * Privacy policy and terms of service, carried over verbatim from the old app.
  *
@@ -29,8 +31,8 @@ export interface LegalDocument {
 const CONTACT = {
   email: "ulan.sharipov@nu.edu.kz",
   phone: "+77072818516",
-  telegram: "https://t.me/kamikadze24",
-  telegramHandle: "@kamikadze24",
+  telegram: SUPPORT_TELEGRAM.href,
+  telegramHandle: SUPPORT_TELEGRAM.handle,
 }
 
 export const PRIVACY_POLICY: LegalDocument = {

@@ -1,5 +1,6 @@
 import { TEAM, type TeamMember } from "./data"
 import { ExternalLink } from "@/components/shared/external-link"
+import { SUPPORT_TELEGRAM } from "@/components/shared/support"
 import { ResilientImage } from "@/components/shared/media/resilient-image"
 import { Page as PageLayout } from "@/components/shared/page"
 import { Button } from "@/components/ui/button"
@@ -94,7 +95,7 @@ export function AboutScreen() {
         <Button
           nativeButton={false}
           render={
-            <ExternalLink href="https://t.me/kamikadze24">
+            <ExternalLink href={SUPPORT_TELEGRAM.href}>
               Contact on Telegram
             </ExternalLink>
           }

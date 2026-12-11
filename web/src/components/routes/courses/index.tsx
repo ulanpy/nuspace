@@ -16,6 +16,7 @@ import { RegisteredScheduleDialog } from "@/components/routes/courses/components
 import { CoursePrompt, CourseSignIn } from "./components/course-prompt"
 import { useSession } from "@/hooks/use-session"
 import { ExternalLink } from "@/components/shared/external-link"
+import { SUPPORT_TELEGRAM } from "@/components/shared/support"
 import { QueryBoundary } from "@/components/shared/query/boundary"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -163,7 +164,7 @@ export function MyCoursesScreen({
                     <h2 className="text-meta font-medium">Need help?</h2>
                   </div>
                   <ExternalLink
-                    href="https://t.me/kamikadze24"
+                    href={SUPPORT_TELEGRAM.href}
                     className="gap-1 text-meta text-muted-foreground hover:underline"
                   >
                     Contact support
