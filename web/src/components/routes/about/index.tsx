@@ -1,5 +1,3 @@
-import { LifeBuoyIcon } from "lucide-react"
-
 import { TEAM, type TeamMember } from "./data"
 import { ExternalLink } from "@/components/shared/external-link"
 import { ResilientImage } from "@/components/shared/media/resilient-image"
@@ -57,7 +55,7 @@ export function AboutScreen() {
       title="About Nuspace"
       description="Built for NU: your campus platform for Nazarbayev University."
     >
-      <section className="space-y-4 rounded-panel border border-border bg-card p-6">
+      <section className="max-w-3xl space-y-3">
         <h2 className="text-headline">Mission</h2>
         <p className="text-body text-muted-foreground">
           Nuspace brings together everything a Nazarbayev University student
@@ -88,11 +86,8 @@ export function AboutScreen() {
         </ul>
       </section>
 
-      <section className="space-y-4 rounded-panel border border-border bg-card p-6">
-        <div className="flex items-center gap-3">
-          <LifeBuoyIcon className="size-5 shrink-0 text-primary" aria-hidden />
-          <h2 className="text-headline">Need help?</h2>
-        </div>
+      <section className="max-w-3xl space-y-3">
+        <h2 className="text-headline">Need help?</h2>
         <p className="text-body text-muted-foreground">
           Found a bug or having issues? Reach out directly for quick assistance.
         </p>

@@ -352,7 +352,7 @@ export function ProfileScreen({
             </div>
 
             <div className="min-w-0 pb-0.5">
-              <h1 className="text-display">{fullName}</h1>
+              <h1 className="text-headline sm:text-display">{fullName}</h1>
               <p className="text-meta text-muted-foreground">
                 @{profile.handle}
               </p>
