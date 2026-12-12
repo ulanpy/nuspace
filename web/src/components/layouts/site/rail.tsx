@@ -82,10 +82,17 @@ function RailRow({
     section.id !== undefined &&
     section.id === activeSection
 
+  const linkTargetProps = section.newTab
+    ? ({ target: "_blank", rel: "noopener noreferrer" } as const)
+    : {}
+
   const content = (
     <>
       <Icon className="size-5 shrink-0" aria-hidden />
       <span className="truncate">{label}</span>
+      {section.newTab ? (
+        <span className="sr-only"> (opens in new tab)</span>
+      ) : null}
       {Badge ? (
         <span className="ml-auto">
           <Badge />
@@ -117,6 +124,7 @@ function RailRow({
     return (
       <a
         href={section.href}
+        {...linkTargetProps}
         onClick={onNavigate}
         aria-current={isForcedActive ? "page" : undefined}
         className={isForcedActive ? ROW_FORCED_ACTIVE_CLASS : ROW_DEFAULT_CLASS}
@@ -131,6 +139,7 @@ function RailRow({
     return (
       <Link
         {...resolved}
+        {...linkTargetProps}
         activeOptions={{ exact: section.exact ?? false, includeSearch: false }}
         onClick={onNavigate}
         aria-current={isForcedActive ? "page" : undefined}
@@ -144,6 +153,7 @@ function RailRow({
   return (
     <Link
       to={section.to}
+      {...linkTargetProps}
       activeOptions={{ exact: section.exact ?? false, includeSearch: false }}
       onClick={onNavigate}
       aria-current={isForcedActive ? "page" : undefined}

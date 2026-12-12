@@ -75,6 +75,7 @@ export const ACCOUNT_SECTIONS: readonly RailSection[] = [
     icon: BookOpenIcon,
     trailing: ArrowUpRightIcon,
     dividerBefore: true,
+    newTab: true,
   },
   {
     id: "events",
@@ -82,6 +83,7 @@ export const ACCOUNT_SECTIONS: readonly RailSection[] = [
     label: "Events",
     icon: CalendarDaysIcon,
     trailing: ArrowUpRightIcon,
+    newTab: true,
   },
   {
     id: "cupid",
