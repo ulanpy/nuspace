@@ -13,6 +13,7 @@ import { minutesUntilScheduleCheck } from "@/lib/courses/planner/schedule"
 import { hostOf } from "@/lib/hosts"
 import { cn, formatRelative } from "@/lib/utils"
 
+// Allow 15 minutes after the hourly sync for parsing and indexing.
 const syncDelayMs = 75 * 60_000
 const shortRelativeTime = new Intl.RelativeTimeFormat("en", { style: "short" })
 
