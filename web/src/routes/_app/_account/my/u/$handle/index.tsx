@@ -9,7 +9,7 @@ import { profileQueryOptions } from "@/lib/profiles"
 export const Route = createFileRoute("/_app/_account/my/u/$handle/")({
   loader: async ({ context, params }) => {
     try {
-      return await context.queryClient.ensureQueryData(
+      return await context.queryClient.fetchQuery(
         profileQueryOptions(params.handle)
       )
     } catch (error) {
@@ -22,7 +22,7 @@ export const Route = createFileRoute("/_app/_account/my/u/$handle/")({
   notFoundComponent: () => (
     <NotFound
       title="Profile not found"
-      description="Nobody has that handle."
+      description="This profile is unavailable."
     />
   ),
   component: ProfileRoute,

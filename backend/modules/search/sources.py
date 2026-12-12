@@ -113,7 +113,7 @@ def _any_of(attribute: str, values: Collection[str], ids: Collection[int]) -> st
 def _profile_filter(reach: Reach) -> str:
     tiers = sorted(tier.value for tier in reach.profile_tiers)
     quoted = ", ".join(f'"{value}"' for value in tiers)
-    clause = f"profile_visibility IN [{quoted}]"
+    clause = f"(profile_visibility IN [{quoted}] AND profile_publication_version EXISTS)"
     if reach.own_profile_sub:
         clause += f" OR sub = {json.dumps(reach.own_profile_sub)}"
     return clause

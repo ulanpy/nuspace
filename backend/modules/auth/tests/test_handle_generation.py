@@ -77,10 +77,10 @@ async def test_new_user_gets_unique_handle_and_internal_visibility(
             )
         )
         assert first.handle == "aiger-b"
-        assert first.profile_visibility == PageVisibility.internal
+        assert first.profile_visibility == PageVisibility.private
         assert first.links == []
         assert second.handle == "aiger-b-2"
-        assert second.profile_visibility == PageVisibility.internal
+        assert second.profile_visibility == PageVisibility.private
 
 
 @pytest.mark.asyncio
@@ -91,8 +91,7 @@ async def test_db_check_constraint_rejects_reserved_and_invalid_handles(
         accepted = (
             await session.execute(
                 text(
-                    "SELECT h FROM unnest(CAST(:handles AS text[])) AS h "
-                    "WHERE validate_handle(h)"
+                    "SELECT h FROM unnest(CAST(:handles AS text[])) AS h WHERE validate_handle(h)"
                 ),
                 {"handles": sorted(ACCOUNT_RESERVED_WORDS)},
             )

@@ -9,6 +9,7 @@ from backend.modules.profiles.handle import validate_handle
 
 MAX_BIO_LENGTH = 500
 MAX_LINKS = 10
+PROFILE_PUBLICATION_VERSION = "profile-v1"
 
 
 class ProfileLink(BaseModel):
@@ -59,6 +60,8 @@ class ProfileSettingsResponse(BaseModel):
 
     handle: str
     visibility: PageVisibility
+    publication_version: str
+    publication_decision_pending: bool
     bio: str | None = None
     links: list[ProfileLink] = Field(default_factory=list)
     picture: str | None = Field(description="The custom picture's URL; null until one is uploaded")
@@ -74,6 +77,9 @@ class ProfileSettingsUpdate(BaseModel):
         examples=["aigerim-b"],
     )
     visibility: PageVisibility | None = Field(default=None, description="Who may read the profile")
+    publication_version: str | None = Field(
+        default=None, description="Version of the profile publication notice the owner confirmed"
+    )
     bio: str | None = Field(default=None, max_length=MAX_BIO_LENGTH)
     links: list[ProfileLink] | None = Field(default=None, max_length=MAX_LINKS)
 
@@ -98,6 +104,14 @@ class ProfileSettingsUpdate(BaseModel):
             raise ValueError("Handle cannot be null")
         if "visibility" in self.model_fields_set and self.visibility is None:
             raise ValueError("Visibility cannot be null")
+        if self.publication_version is not None and (
+            self.visibility is None or self.publication_version != PROFILE_PUBLICATION_VERSION
+        ):
+            raise ValueError("Confirm the current profile publication notice")
+        if self.visibility in (PageVisibility.internal, PageVisibility.public) and (
+            self.publication_version is None or self.handle is None
+        ):
+            raise ValueError("Confirm the current publication notice and your profile handle")
         if "links" in self.model_fields_set and self.links is None:
             raise ValueError("Links cannot be null")
         return self

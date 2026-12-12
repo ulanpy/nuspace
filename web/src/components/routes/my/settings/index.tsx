@@ -9,6 +9,7 @@ import { EventNotificationsItem } from "@/components/routes/my/settings/event-no
 import { Page } from "@/components/shared/page"
 import { PageAction } from "@/components/shared/page/action"
 import { VisibilityPicker } from "@/components/shared/pages/visibility-picker"
+import { ProfilePublicationDialog } from "@/components/shared/profile-publication-dialog"
 import { SettingsSection } from "@/components/shared/settings/settings-section"
 import { TelegramLink } from "@/components/shared/telegram/telegram-link"
 import {
@@ -53,9 +54,10 @@ function ProfileSettingsBody({ settings }: { settings: ProfileSettings }) {
   const [handleServerError, setHandleServerError] = useState<string | null>(
     null
   )
-  const [visibility, setVisibility] = useState<PageVisibilityValue>(
-    settings.visibility
-  )
+  const visibility = settings.visibility
+  const [pendingAudience, setPendingAudience] = useState<
+    "internal" | "public" | null
+  >(null)
 
   const cleanHandle = handle.trim().toLowerCase()
   const parsedHandle = handleSchema().safeParse(cleanHandle)
@@ -69,7 +71,9 @@ function ProfileSettingsBody({ settings }: { settings: ProfileSettings }) {
     if (!parsedHandle.success) return
     setHandleServerError(null)
     try {
-      const next = await updateProfile.mutateAsync({ handle: parsedHandle.data })
+      const next = await updateProfile.mutateAsync({
+        handle: parsedHandle.data,
+      })
       setSavedHandle(next.handle)
       setHandle(next.handle)
       toast.success("Handle saved.")
@@ -86,16 +90,17 @@ function ProfileSettingsBody({ settings }: { settings: ProfileSettings }) {
 
   const saveVisibility = (next: PageVisibilityValue) => {
     if (next === visibility) return
-    const previous = visibility
-    setVisibility(next)
+    if (next !== "private") {
+      setPendingAudience(next)
+      return
+    }
     updateProfile.mutate(
-      { visibility: next },
+      { visibility: next, publication_version: settings.publication_version },
       {
         onSuccess: () => {
           toast.success("Visibility updated.")
         },
         onError: (error) => {
-          setVisibility(previous)
           toast.error(
             apiErrorMessage(error, "Could not update visibility. Try again.")
           )
@@ -110,7 +115,9 @@ function ProfileSettingsBody({ settings }: { settings: ProfileSettings }) {
         <BreadcrumbList>
           <BreadcrumbItem>
             <BreadcrumbLink
-              render={<Link to="/my/u/$handle" params={{ handle: savedHandle }} />}
+              render={
+                <Link to="/my/u/$handle" params={{ handle: savedHandle }} />
+              }
             >
               Profile
             </BreadcrumbLink>
@@ -143,7 +150,10 @@ function ProfileSettingsBody({ settings }: { settings: ProfileSettings }) {
                 <ItemTitle>Handle</ItemTitle>
                 <ItemDescription className="line-clamp-none">
                   Your Profile address at{" "}
-                  {profileAddress(cleanHandle || "...", window.location.hostname)}
+                  {profileAddress(
+                    cleanHandle || "...",
+                    window.location.hostname
+                  )}
                 </ItemDescription>
 
                 <Input
@@ -223,6 +233,13 @@ function ProfileSettingsBody({ settings }: { settings: ProfileSettings }) {
           </ItemGroup>
         </SettingsSection>
       </Page>
+      {pendingAudience ? (
+        <ProfilePublicationDialog
+          settings={settings}
+          audience={pendingAudience}
+          onClose={() => setPendingAudience(null)}
+        />
+      ) : null}
     </>
   )
 }

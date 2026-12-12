@@ -1,12 +1,9 @@
-/**
- * Privacy policy and terms of service, carried over verbatim from the old app.
- *
- * The wording is a commitment to users and a legal statement under Kazakhstan's
- * personal data law, so it is copied exactly rather than rewritten. Both
- * documents share one shape because they share one renderer.
- */
+/** Privacy policy and terms of service share the legal document renderer. */
+
+import { PROFILE_PUBLICATION_V1 } from "./profile-publication-v1"
 
 export interface LegalSection {
+  id?: string
   title: string
   description?: string
   points?: string[]
@@ -35,7 +32,7 @@ const CONTACT = {
 
 export const PRIVACY_POLICY: LegalDocument = {
   title: "Privacy Policy for nuspace.kz",
-  lastUpdated: "2025-12-25",
+  lastUpdated: "2026-12-12",
   introduction:
     "This document explains what personal data we collect, how we store it, and how we use it in the nuspace.kz service and the @nuspaceBot on Telegram. This service is a non-commercial, student-led project designed specifically for Nazarbayev University students.",
   sections: [
@@ -59,7 +56,7 @@ export const PRIVACY_POLICY: LegalDocument = {
     {
       title: "Purpose of Data Processing",
       description:
-        "Your data is used exclusively to verify NU affiliation, link your web and bot accounts, and enable automated updates about your appeals.",
+        "We use your data to verify NU affiliation, provide your account, link your web and bot accounts, and send updates about your appeals. If you choose to publish your profile, we also use the profile information to let the audience you select find you in Nuspace.",
     },
     {
       title: "Storage and Security",
@@ -69,12 +66,13 @@ export const PRIVACY_POLICY: LegalDocument = {
     {
       title: "Data Sharing and Disclosure",
       description:
-        "We do not share, transfer, or disclose your Google user data (Full Name, Email, Profile Photo) to any third parties. We do not sell, trade, or rent your personal data. Your data is only used internally to provide the service. The only exceptions where data interacts with third parties are for technical infrastructure, as described below:",
+        "We do not sell, trade, or rent your personal data. Your email is not displayed on your profile or included as a field in the People directory. We share profile information according to the choice described below. Technical services also process data as follows:",
       points: [
         "Google Cloud: We use Google Cloud Platform solely for data hosting and storage. Your data remains encrypted and is not accessed by Google for other purposes.",
         "Telegram: We do not share your Google user data with Telegram. The Telegram integration uses only your Telegram User ID to route notifications; your Google identity (email/name) is never transferred to Telegram servers.",
       ],
     },
+    PROFILE_PUBLICATION_V1.section,
     {
       title: "Data Retention & Deletion",
       points: [
