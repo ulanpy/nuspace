@@ -22,6 +22,20 @@ class PlannerRepository:
     def _schedule_load_options(self):
         return selectinload(PlannerSchedule.courses).selectinload(PlannerScheduleCourse.sections)
 
+    @staticmethod
+    def _sort_course_sections(course: Optional[PlannerScheduleCourse]) -> None:
+        if course is None:
+            return
+        course.sections.sort(key=lambda section: section.id)
+
+    @classmethod
+    def _sort_schedule_relations(cls, schedule: Optional[PlannerSchedule]) -> None:
+        if schedule is None:
+            return
+        schedule.courses.sort(key=lambda course: course.id)
+        for course in schedule.courses:
+            cls._sort_course_sections(course)
+
     async def count_schedules_for_student(self, student_sub: str) -> int:
         stmt = (
             select(func.count())
@@ -55,7 +69,9 @@ class PlannerRepository:
             .options(self._schedule_load_options())
         )
         result = await self.session.execute(stmt)
-        return result.scalars().unique().first()
+        schedule = result.scalars().unique().first()
+        self._sort_schedule_relations(schedule)
+        return schedule
 
     async def get_default_schedule_for_student(self, student_sub: str) -> Optional[PlannerSchedule]:
         stmt = (
@@ -66,7 +82,9 @@ class PlannerRepository:
             .options(self._schedule_load_options())
         )
         result = await self.session.execute(stmt)
-        return result.scalars().unique().first()
+        schedule = result.scalars().unique().first()
+        self._sort_schedule_relations(schedule)
+        return schedule
 
     async def get_schedule_for_student(self, student_sub: str) -> Optional[PlannerSchedule]:
         return await self.get_default_schedule_for_student(student_sub)
@@ -287,7 +305,9 @@ class PlannerRepository:
             .options(selectinload(PlannerScheduleCourse.sections))
         )
         result = await self.session.execute(stmt)
-        return result.scalars().unique().first()
+        course = result.scalars().unique().first()
+        self._sort_course_sections(course)
+        return course
 
     async def delete_course(self, course: PlannerScheduleCourse) -> None:
         await self.session.delete(course)
@@ -332,11 +352,13 @@ class PlannerRepository:
         course_id: int,
         section_ids: Sequence[int],
     ) -> List[PlannerScheduleSection]:
-        stmt = select(PlannerScheduleSection).where(
-            PlannerScheduleSection.planner_schedule_course_id == course_id
+        stmt = (
+            select(PlannerScheduleSection)
+            .where(PlannerScheduleSection.planner_schedule_course_id == course_id)
+            .order_by(PlannerScheduleSection.id.asc())
         )
         result = await self.session.execute(stmt)
-        sections = result.scalars().all()
+        sections = list(result.scalars().all())
         target_ids = set(section_ids)
         for section in sections:
             section.is_selected = section.id in target_ids
