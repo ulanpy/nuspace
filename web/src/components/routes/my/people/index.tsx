@@ -139,7 +139,7 @@ export function PeopleDirectoryScreen({ search, onSearchChange }: PeopleProps) {
       >
         {(rendered) => <CardGrid columns={2}>{rendered}</CardGrid>}
       </InfiniteList>
-      {userSub && !list.isPending && !list.isError ? (
+      {userSub ? (
         <ProfilePublicationPrompt key={userSub} userSub={userSub} />
       ) : null}
     </Page>
