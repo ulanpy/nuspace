@@ -53,12 +53,14 @@ describe("pageContentText", () => {
     assert.equal(pageContentText(data), "deeply nested phrase")
   })
 
-  it("strips HTML from RichText and Hero descriptions", () => {
+  it("strips HTML from RichText and Hero descriptions while keeping data-latex", () => {
     const data = {
       content: [
         {
           type: "RichText",
-          props: { text: "<h2>Meetings</h2><p>Every <b>Friday</b></p>" },
+          props: {
+            text: '<h2>Meetings</h2><p>Every <b>Friday</b> <span data-type="inline-math" data-latex="O(n^2)"></span></p><div data-type="block-math" data-latex="O(n \\times k)"></div>',
+          },
         },
         {
           type: "Hero",
@@ -68,7 +70,7 @@ describe("pageContentText", () => {
     }
     assert.equal(
       pageContentText(data),
-      "Meetings Every Friday Join Open to all"
+      "Meetings Every Friday O(n^2) O(n \\times k) Join Open to all"
     )
   })
 
@@ -135,11 +137,38 @@ describe("pageContentText", () => {
           type: "Divider",
           props: { id: "Divider-1", thickness: "1px", width: "full" },
         },
+        {
+          type: "CodeBlock",
+          props: {
+            id: "CodeBlock-1",
+            code: "print(42)",
+            language: "python",
+            filename: "demo.py",
+            showLineNumbers: true,
+            theme: "dark",
+          },
+        },
+        {
+          type: "Table",
+          props: {
+            id: "Table-1",
+            caption: "Timings",
+            tableData: {
+              headers: ["Best", "Worst"],
+              rows: [["O(n)", "O(n^2)"]],
+              alignments: ["left", "right"],
+            },
+            showHeader: true,
+            striped: true,
+            bordered: true,
+            compact: false,
+          },
+        },
       ],
     }
     assert.equal(
       pageContentText(data),
-      "Featured NU Merch Hoodie 12,000 KZT Heavyweight cotton Order now Pickup Block 3 atrium Delivery? On campus only"
+      "Featured NU Merch Hoodie 12,000 KZT Heavyweight cotton Order now Pickup Block 3 atrium Delivery? On campus only print(42) demo.py Timings Best Worst O(n) O(n^2)"
     )
   })
 })

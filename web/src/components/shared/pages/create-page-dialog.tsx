@@ -1,12 +1,19 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { useNavigate } from "@tanstack/react-router"
 import { useQuery } from "@tanstack/react-query"
+import { FileTextIcon, UploadIcon, XIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { ApiError } from "@/api/client"
 import { apiErrorMessage } from "@/api/errors"
 import { pageEditorConfig } from "@/components/shared/page-editor/config"
 import { createBlankPageContent } from "@/components/shared/page-editor/components/_lib/blank"
+import {
+  parseMarkdownToPuck,
+  titleFromFilename,
+  type MarkdownImportResult,
+  type MarkdownImportSummary,
+} from "@/components/shared/page-editor/components/_lib/markdown"
 import { applyTemplate } from "@/components/shared/page-editor/components/_lib/template"
 import { pageContentText } from "@/components/shared/page-editor/blocks/_lib/content-text"
 import { VisibilityPicker } from "@/components/shared/pages/visibility-picker"
@@ -36,8 +43,36 @@ import { slugFromName } from "@/lib/user"
 
 export type CreateSource =
   | { kind: "blank" }
+  | { kind: "markdown" }
   | { kind: "template"; template: PageTemplateListItem }
   | { kind: "page"; page: Page }
+
+const MAX_MARKDOWN_BYTES = 2 * 1024 * 1024
+
+function formatMarkdownSummary(summary: MarkdownImportSummary): string {
+  const parts: string[] = []
+  if (summary.headings > 0) {
+    parts.push(`${summary.headings} ${summary.headings === 1 ? "heading" : "headings"}`)
+  }
+  if (summary.tables > 0) {
+    parts.push(`${summary.tables} ${summary.tables === 1 ? "table" : "tables"}`)
+  }
+  if (summary.codeBlocks > 0) {
+    parts.push(
+      `${summary.codeBlocks} ${summary.codeBlocks === 1 ? "code block" : "code blocks"}`
+    )
+  }
+  if (summary.videos > 0) {
+    parts.push(`${summary.videos} ${summary.videos === 1 ? "video" : "videos"}`)
+  }
+  if (summary.richTextBlocks > 0) {
+    parts.push(
+      `${summary.richTextBlocks} ${summary.richTextBlocks === 1 ? "text section" : "text sections"}`
+    )
+  }
+  const base = `${summary.blockCount} ${summary.blockCount === 1 ? "block" : "blocks"}`
+  return parts.length > 0 ? `${base}: ${parts.join(", ")}` : base
+}
 
 const MY_BASE_PREFIX = `${serviceByKey("my").hosts[hostOf(window.location.hostname)?.environment ?? "production"]}/p/`
 
@@ -77,6 +112,7 @@ function CreatePageDialogBody({
   const initial = initialValues(source, ownerHandle)
 
   const [name, setName] = useState(initial.name)
+  const [nameEdited, setNameEdited] = useState(initial.name.length > 0)
   const [description, setDescription] = useState("")
   const [slug, setSlug] = useState(initial.slug)
   const [slugEdited, setSlugEdited] = useState(initial.slugEdited)
@@ -85,6 +121,60 @@ function CreatePageDialogBody({
     () => new Set()
   )
   const [submitError, setSubmitError] = useState<string | null>(null)
+  const [markdownFileName, setMarkdownFileName] = useState<string | null>(null)
+  const [markdownResult, setMarkdownResult] =
+    useState<MarkdownImportResult | null>(null)
+  const [markdownError, setMarkdownError] = useState<string | null>(null)
+  const [isDraggingFile, setIsDraggingFile] = useState(false)
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
+
+  const handleMarkdownFile = async (file: File | undefined) => {
+    if (!file) return
+    setMarkdownError(null)
+    if (file.size > MAX_MARKDOWN_BYTES) {
+      setMarkdownFileName(null)
+      setMarkdownResult(null)
+      setMarkdownError("Markdown file must be 2 MB or smaller.")
+      return
+    }
+    try {
+      const text = await file.text()
+      if (!text.trim()) {
+        setMarkdownFileName(null)
+        setMarkdownResult(null)
+        setMarkdownError("The selected Markdown file is empty.")
+        return
+      }
+      const fallbackTitle = titleFromFilename(file.name)
+      const parsed = parseMarkdownToPuck(text, { fallbackTitle })
+      setMarkdownFileName(file.name)
+      setMarkdownResult(parsed)
+
+      const suggestedName = parsed.title || fallbackTitle
+      if (!nameEdited && suggestedName) {
+        setName(suggestedName)
+        if (!slugEdited) {
+          setSlug(slugFromName(suggestedName))
+        }
+      }
+      if (!description.trim() && parsed.description) {
+        setDescription(parsed.description.slice(0, 300))
+      }
+    } catch {
+      setMarkdownFileName(null)
+      setMarkdownResult(null)
+      setMarkdownError("Could not read that Markdown file.")
+    }
+  }
+
+  const clearMarkdownFile = () => {
+    setMarkdownFileName(null)
+    setMarkdownResult(null)
+    setMarkdownError(null)
+    if (fileInputRef.current) {
+      fileInputRef.current.value = ""
+    }
+  }
 
   const templateQuery = useQuery({
     ...pageTemplateQueryOptions(
@@ -134,6 +224,7 @@ function CreatePageDialogBody({
     !isTaken &&
     !templateLoading &&
     !templateError &&
+    (source.kind !== "markdown" || Boolean(markdownResult)) &&
     !createPage.isPending
 
   const modeSummary =
@@ -141,7 +232,9 @@ function CreatePageDialogBody({
       ? `Starts with "${source.template.name}" starter blocks and copy.`
       : source.kind === "page"
         ? `Copies layout from "${source.page.name}" with authored content cleared.`
-        : "Starts with an empty canvas."
+        : source.kind === "markdown"
+          ? "Upload a Markdown file (.md, .markdown) to create an editable Page."
+          : "Starts with an empty canvas."
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
@@ -153,6 +246,8 @@ function CreatePageDialogBody({
       pageContent = templateQuery.data.page_content
     } else if (source.kind === "page") {
       pageContent = applyTemplate(source.page.page_content, pageEditorConfig)
+    } else if (source.kind === "markdown" && markdownResult) {
+      pageContent = markdownResult.data
     } else {
       pageContent = createBlankPageContent(name.trim())
     }
@@ -198,6 +293,96 @@ function CreatePageDialogBody({
       </DialogHeader>
 
       <form onSubmit={handleSubmit} className="space-y-4">
+        {source.kind === "markdown" ? (
+          <Field data-invalid={Boolean(markdownError)}>
+            <FieldLabel htmlFor="create-page-markdown-file">
+              Markdown file
+            </FieldLabel>
+            <input
+              ref={fileInputRef}
+              id="create-page-markdown-file"
+              type="file"
+              accept=".md,.markdown,.txt,text/markdown,text/plain"
+              className="sr-only"
+              onChange={(event) => {
+                void handleMarkdownFile(event.currentTarget.files?.[0])
+              }}
+            />
+
+            {markdownResult && markdownFileName ? (
+              <div className="flex items-start justify-between gap-3 rounded-lg border border-border bg-muted/40 p-3">
+                <div className="flex min-w-0 items-start gap-2.5">
+                  <FileTextIcon
+                    className="mt-0.5 size-4 shrink-0 text-primary"
+                    aria-hidden
+                  />
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="truncate text-sm font-medium text-foreground">
+                      {markdownFileName}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {formatMarkdownSummary(markdownResult.summary)}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex shrink-0 items-center gap-1">
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    Change
+                  </Button>
+                  <Button
+                    type="button"
+                    size="icon-xs"
+                    variant="ghost"
+                    aria-label="Remove Markdown file"
+                    onClick={clearMarkdownFile}
+                  >
+                    <XIcon />
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                onDragOver={(event) => {
+                  event.preventDefault()
+                  setIsDraggingFile(true)
+                }}
+                onDragLeave={() => setIsDraggingFile(false)}
+                onDrop={(event) => {
+                  event.preventDefault()
+                  setIsDraggingFile(false)
+                  void handleMarkdownFile(event.dataTransfer.files?.[0])
+                }}
+                className={
+                  isDraggingFile
+                    ? "flex w-full flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-ring bg-accent/40 px-4 py-5 text-center transition-colors"
+                    : "flex w-full flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-border bg-muted/40 px-4 py-5 text-center transition-colors hover:border-ring/60 hover:bg-muted/70"
+                }
+              >
+                <UploadIcon
+                  className="size-5 text-muted-foreground"
+                  aria-hidden
+                />
+                <span className="text-sm font-medium text-foreground">
+                  Choose or drop a Markdown file
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  Supports .md and .markdown with headings, tables, code, and
+                  LaTeX math
+                </span>
+              </button>
+            )}
+
+            {markdownError ? <FieldError>{markdownError}</FieldError> : null}
+          </Field>
+        ) : null}
+
         <Field>
           <FieldLabel htmlFor="create-page-name">Name</FieldLabel>
           <Input
@@ -207,6 +392,7 @@ function CreatePageDialogBody({
             onChange={(event) => {
               const next = event.target.value
               setName(next)
+              setNameEdited(next.trim().length > 0)
               if (!slugEdited) {
                 setSlug(slugFromName(next))
               }
@@ -334,7 +520,9 @@ export function CreatePageDialog({
       ? `template:${source.template.slug}`
       : source?.kind === "page"
         ? `page:${source.page.slug}`
-        : "blank"
+        : source?.kind === "markdown"
+          ? "markdown"
+          : "blank"
 
   return (
     <Dialog

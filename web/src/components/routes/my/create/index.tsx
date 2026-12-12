@@ -6,6 +6,7 @@ import {
   ExternalLinkIcon,
   LayoutTemplateIcon,
   PlusIcon,
+  UploadIcon,
 } from "lucide-react"
 
 import { qk } from "@/api/query-keys"
@@ -218,12 +219,21 @@ export function CreatePageScreen() {
       <Page
         title="Create a Page"
         actions={
-          <PageAction
-            icon={PlusIcon}
-            onClick={() => openCreate({ kind: "blank" })}
-          >
-            Blank Page
-          </PageAction>
+          <>
+            <PageAction
+              icon={UploadIcon}
+              variant="secondary"
+              onClick={() => openCreate({ kind: "markdown" })}
+            >
+              Import Markdown
+            </PageAction>
+            <PageAction
+              icon={PlusIcon}
+              onClick={() => openCreate({ kind: "blank" })}
+            >
+              Blank Page
+            </PageAction>
+          </>
         }
       >
         <Tabs

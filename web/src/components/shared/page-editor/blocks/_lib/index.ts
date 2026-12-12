@@ -38,3 +38,9 @@ export { contrastColor } from "./contrast"
 export { isSafeHref, safeHref } from "./sanitize"
 export { pageRootColors, pageChromeStyle } from "./root-style"
 export { pageContentText, stripHtml, CONTENT_TEXT_MAX_LENGTH } from "./content-text"
+export {
+  slugifyHeading,
+  findMathSpans,
+  renderMathToHtml,
+  escapeHtml,
+} from "./math"

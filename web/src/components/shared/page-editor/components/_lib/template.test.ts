@@ -162,6 +162,27 @@ test("clears authored fields on Card, Callout, Accordion and keeps Divider", () 
         defaultProps: { thickness: "1px", width: "full", align: "center" },
         fields: {},
       },
+      CodeBlock: {
+        defaultProps: {
+          code: "print('hi')",
+          language: "python",
+          filename: "",
+          theme: "dark",
+        },
+        fields: {},
+      },
+      Table: {
+        defaultProps: {
+          caption: "",
+          tableData: {
+            headers: ["Col 1"],
+            rows: [["Cell 1"]],
+            alignments: ["left"],
+          },
+          striped: true,
+        },
+        fields: {},
+      },
     },
   } as unknown as Config
 
@@ -191,6 +212,27 @@ test("clears authored fields on Card, Callout, Accordion and keeps Divider", () 
         type: "Divider",
         props: { thickness: "2px", width: "half", align: "center" },
       },
+      {
+        type: "CodeBlock",
+        props: {
+          code: "def bubbleSort(): pass",
+          language: "typescript",
+          filename: "sort.py",
+          theme: "light",
+        },
+      },
+      {
+        type: "Table",
+        props: {
+          caption: "Complexity",
+          tableData: {
+            headers: ["Best", "Worst"],
+            rows: [["O(n)", "O(n^2)"]],
+            alignments: ["left", "right"],
+          },
+          striped: false,
+        },
+      },
     ],
   }
 
@@ -217,5 +259,20 @@ test("clears authored fields on Card, Callout, Accordion and keeps Divider", () 
     thickness: "2px",
     width: "half",
     align: "center",
+  })
+  assert.deepEqual(result.content[4].props, {
+    code: "print('hi')",
+    language: "typescript",
+    filename: "",
+    theme: "light",
+  })
+  assert.deepEqual(result.content[5].props, {
+    caption: "",
+    tableData: {
+      headers: ["Col 1"],
+      rows: [["Cell 1"]],
+      alignments: ["left"],
+    },
+    striped: false,
   })
 })

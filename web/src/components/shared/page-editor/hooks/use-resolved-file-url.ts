@@ -39,8 +39,9 @@ async function flush() {
 
 export function useResolvedFileUrl(filename: string): string | undefined {
   const [, notify] = useReducer((n: number) => n + 1, 0)
+  const isExternalUrl = /^https?:\/\//i.test(filename)
 
-  if (filename && !cache.has(filename)) {
+  if (filename && !isExternalUrl && !cache.has(filename)) {
     pending.add(filename)
     scheduleFlush()
   }
@@ -52,5 +53,6 @@ export function useResolvedFileUrl(filename: string): string | undefined {
     }
   }, [])
 
-  return filename ? cache.get(filename) : undefined
+  if (!filename) return undefined
+  return isExternalUrl ? filename : cache.get(filename)
 }

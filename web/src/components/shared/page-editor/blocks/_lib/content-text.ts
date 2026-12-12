@@ -10,9 +10,13 @@ const ENTITIES: Record<string, string> = {
   "&nbsp;": " ",
 }
 
-/** Text of an HTML string: tags dropped (never gluing words together), common entities decoded. */
+/** Text of an HTML string: preserves `data-latex` math formulas, drops tags without gluing words together, and decodes common entities. */
 export function stripHtml(value: string): string {
   return value
+    .replace(
+      /<(?:span|div)\b[^>]*\bdata-latex="([^"]*)"[^>]*>(?:<\/(?:span|div)>)?/gi,
+      " $1 "
+    )
     .replace(/<[^>]*>/g, " ")
     .replace(/&(?:amp|lt|gt|quot|#39|nbsp);/g, (entity) => ENTITIES[entity])
 }
@@ -52,11 +56,19 @@ const SKIPPED_KEYS = new Set([
   "focalPoint",
   "fit",
   "wrap",
+  "language",
+  "theme",
+  "showLineNumbers",
+  "showHeader",
+  "striped",
+  "bordered",
+  "compact",
+  "alignments",
 ])
 
 // Values that are styling or addresses: colors, CSS functions, URLs and paths, lengths.
 const NON_TEXT_VALUE =
-  /^(#[0-9a-f]{3,8}|[a-z-]+\(.*\)|(https?:|mailto:|\/)\S*|-?\d+(\.\d+)?(px|rem|em|%|vh|vw|fr)?)$/i
+  /^(#[0-9a-f]{3,8}|(?:rgb|rgba|hsl|hsla|oklch|oklab|lab|lch|color-mix|color|var|calc|min|max|clamp|url|linear-gradient|radial-gradient|conic-gradient)\(.*\)|(https?:|mailto:|\/)\S*|-?\d+(\.\d+)?(px|rem|em|%|vh|vw|fr)?)$/i
 
 function collect(value: unknown, out: string[]): void {
   if (typeof value === "string") {
