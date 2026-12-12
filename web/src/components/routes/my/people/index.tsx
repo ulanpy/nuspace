@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useState } from "react"
 import { Link } from "@tanstack/react-router"
+import { useQuery } from "@tanstack/react-query"
+import { LockIcon } from "lucide-react"
 
 import type { PeopleSearch } from "@/routes/_app/_account/my/people"
 import { qk } from "@/api/query-keys"
+import { useSignInHref } from "@/components/layouts/site/use-sign-in-href"
 import { SearchFilter, SortSelect } from "@/components/shared/list-filters"
 import { ResilientImage } from "@/components/shared/media/resilient-image"
 import { Page } from "@/components/shared/page"
@@ -17,6 +20,7 @@ import {
   DEFAULT_PEOPLE_SORT,
   PEOPLE_SORT_OPTIONS,
   fetchProfiles,
+  myProfileQueryOptions,
   type ProfileListItem,
 } from "@/lib/profiles"
 import { ProfilePublicationPrompt } from "./profile-publication-prompt"
@@ -77,6 +81,11 @@ function PersonCard({ person }: { person: ProfileListItem }) {
  */
 export function PeopleDirectoryScreen({ search, onSearchChange }: PeopleProps) {
   const userSub = useSession()?.user.sub
+  const signInHref = useSignInHref()
+  const { data: profile } = useQuery({
+    ...myProfileQueryOptions(),
+    enabled: Boolean(userSub),
+  })
   const { q } = search
   const sort = search.sort ?? DEFAULT_PEOPLE_SORT
   const [searchInput, setSearchInput] = useState(q ?? "")
@@ -106,7 +115,39 @@ export function PeopleDirectoryScreen({ search, onSearchChange }: PeopleProps) {
   })
 
   return (
-    <Page title="People">
+    <Page
+      title="People"
+      description={
+        <div className="space-y-2 text-meta">
+          <p>
+            {userSub ? (
+              "Explore profiles shared by members of the NU community."
+            ) : (
+              <>
+                Explore public profiles from the NU community.{" "}
+                <a className="text-primary underline" href={signInHref}>
+                  Sign in
+                </a>{" "}
+                to see profiles shared with members.
+              </>
+            )}
+          </p>
+          {userSub &&
+            profile?.visibility === "private" &&
+            !profile.publication_decision_pending && (
+              <p className="flex items-center gap-1.5">
+                <LockIcon aria-hidden className="size-3.5 shrink-0" />
+                <span>
+                  Your profile is private.{" "}
+                  <Link className="text-primary underline" to="/my/settings">
+                    Manage visibility
+                  </Link>
+                </span>
+              </p>
+            )}
+        </div>
+      }
+    >
       <div className="flex flex-wrap items-center gap-3">
         <SearchFilter
           className="w-full max-w-xs sm:w-72 sm:flex-none"
