@@ -41,7 +41,12 @@ function SectionButton({
   onSelect,
   disabled,
 }: SectionButtonProps) {
-  const level = demandLevel(demandRatio(section))
+  const capacity = section.capacity ?? 0
+  const enrolled = section.enrollment_snapshot
+  const demand =
+    capacity > 0 && (enrolled != null || section.selected_count > 0)
+      ? DEMAND_LABEL[demandLevel(demandRatio(section))]
+      : null
   const days = new Set(sectionDays(section))
 
   return (
@@ -60,17 +65,7 @@ function SectionButton({
       )}
     >
       <span className="flex flex-wrap items-center justify-between gap-2">
-        <span className="flex flex-wrap items-baseline gap-1.5">
-          <span className="font-semibold">{section.section_code}</span>
-          {section.capacity != null && (
-            <span
-              className="text-caption text-muted-foreground tabular-nums"
-              title={`${section.enrollment_snapshot ?? 0}/${section.capacity} enrolled · ${DEMAND_LABEL[level]}`}
-            >
-              {section.capacity} seats
-            </span>
-          )}
-        </span>
+        <span className="font-semibold">{section.section_code}</span>
         <span className="flex gap-0.5" aria-hidden>
           {DAYS.map((day) => (
             <span
@@ -101,6 +96,16 @@ function SectionButton({
         {section.faculty && <span>{section.faculty}</span>}
         {formatRoom(section.room) && <span>{formatRoom(section.room)}</span>}
       </span>
+      {capacity > 0 && (
+        <span className="mt-1 flex flex-wrap gap-x-1.5 text-caption text-muted-foreground tabular-nums">
+          {demand && <span>{demand} ·</span>}
+          <span>
+            {enrolled != null
+              ? `${enrolled} of ${capacity} enrolled`
+              : `${capacity} seats`}
+          </span>
+        </span>
+      )}
       {section.selected_count > 0 && (
         <span
           className="mt-1 inline-flex items-center gap-1.5 text-caption text-muted-foreground tabular-nums"

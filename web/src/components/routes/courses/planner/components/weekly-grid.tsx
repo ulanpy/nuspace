@@ -1,9 +1,6 @@
 import { cn } from "@/lib/utils"
 
 import {
-  DEMAND_LABEL,
-  demandLevel,
-  demandRatio,
   findClashes,
   formatHour,
   formatRoom,
@@ -14,23 +11,11 @@ import {
   sectionDays,
   timedEvents,
   visibleDays,
-  type DemandLevel,
   type SectionEvent,
 } from "@/lib/courses/planner/schedule"
 
 /** One hour of grid height. Enough for a 50-minute block to show three lines. */
 const HOUR_HEIGHT = 84
-
-/**
- * Colour by how contested a section is, so a schedule that looks fine but is
- * unregisterable reads as a problem before registration day rather than on it.
- */
-const DEMAND_CLASSES: Record<DemandLevel, string> = {
-  low: "bg-secondary/60 text-secondary-foreground hover:bg-secondary/80",
-  moderate: "bg-primary/25 text-foreground hover:bg-primary/35",
-  high: "bg-warning/30 text-foreground hover:bg-warning/40",
-  full: "bg-destructive/25 text-foreground hover:bg-destructive/35",
-}
 
 interface BlockProps {
   event: SectionEvent
@@ -39,14 +24,10 @@ interface BlockProps {
 }
 
 function blockLabel({ course, section }: SectionEvent, isClashing: boolean) {
-  const ratio = demandRatio(section)
-  const demand = DEMAND_LABEL[demandLevel(ratio)]
-
   return [
     `${course.course_code} ${section.section_code}`,
     section.times,
     formatRoom(section.room),
-    demand,
     isClashing ? "Conflicts with another section" : null,
   ]
     .filter(Boolean)
@@ -68,7 +49,7 @@ function ScheduleBlock({ event, isClashing, onSelect }: BlockProps) {
         "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
         isClashing
           ? "bg-destructive text-destructive-foreground ring-2 ring-destructive"
-          : DEMAND_CLASSES[demandLevel(demandRatio(section))]
+          : "bg-secondary/60 text-secondary-foreground hover:bg-secondary/80"
       )}
     >
       <span className="block truncate">{course.course_code}</span>
