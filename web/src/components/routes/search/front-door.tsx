@@ -117,7 +117,15 @@ function Wordmark() {
         className="mr-[0.03em] h-[0.72em] w-auto shrink-0 translate-y-[0.01em]"
       />
       <span className="sr-only">N</span>
-      <span>uspace</span>
+      <span
+        className="bg-clip-text text-transparent"
+        style={{
+          backgroundImage:
+            "linear-gradient(22deg, var(--wordmark-from), var(--wordmark-to))",
+        }}
+      >
+        uspace
+      </span>
     </h1>
   )
 }

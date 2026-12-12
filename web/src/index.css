@@ -168,6 +168,8 @@
   --site-courses: hsl(154.4 60.5% 28.8%);
   --site-events: hsl(24.2 84.3% 37.5%);
   --site-my: hsl(252.1 36.2% 45.5%);
+  --wordmark-from: #172b74;
+  --wordmark-to: #2e5fba;
 
   --background: hsl(240 6.7% 97.1%);
   --foreground: hsl(217.5 12.5% 12.5%);
@@ -242,6 +244,8 @@
   --site-courses: hsl(153.7 44.1% 56.5%);
   --site-events: hsl(25.7 81.2% 64.5%);
   --site-my: hsl(250.8 61% 76.9%);
+  --wordmark-from: #5b8df0;
+  --wordmark-to: #93b4fa;
 
   --background: hsl(216 12.8% 7.6%);
   --foreground: hsl(216 11.6% 91.6%);
