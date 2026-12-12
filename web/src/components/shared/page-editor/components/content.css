@@ -8,7 +8,9 @@
 
 .tiptap-mathematics-render {
   border-radius: 4px;
-  transition: outline-color 140ms ease, background-color 140ms ease;
+  transition:
+    outline-color 140ms ease,
+    background-color 140ms ease;
 }
 
 .tiptap-mathematics-render--editable {
@@ -16,8 +18,13 @@
 }
 
 .tiptap-mathematics-render--editable:hover {
-  background-color: color-mix(in srgb, var(--nuspace-accent, #1d4ed8) 8%, transparent);
-  outline: 1px dashed color-mix(in srgb, var(--nuspace-accent, #1d4ed8) 45%, transparent);
+  background-color: color-mix(
+    in srgb,
+    var(--nuspace-accent, #1d4ed8) 8%,
+    transparent
+  );
+  outline: 1px dashed
+    color-mix(in srgb, var(--nuspace-accent, #1d4ed8) 45%, transparent);
   outline-offset: 2px;
 }
 
@@ -86,7 +93,7 @@
   color: hsl(215.8 37.5% 12.9%);
   border: 1px solid hsl(214 22.4% 82.8%);
   box-shadow: 0 12px 28px -8px rgba(15, 23, 42, 0.22);
-  font-family: var(--puck-font-family, "Onest Variable", sans-serif);
+  font-family: var(--puck-font-family, "Inter", sans-serif);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -318,7 +325,7 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-family: var(--puck-font-family, "Onest Variable", sans-serif);
+  font-family: var(--puck-font-family, "Inter", sans-serif);
   font-size: 12px;
   font-weight: 500;
   padding: 4px 9px;
@@ -328,7 +335,9 @@
   color: inherit;
   cursor: pointer;
   opacity: 0.8;
-  transition: opacity 140ms ease, background-color 140ms ease;
+  transition:
+    opacity 140ms ease,
+    background-color 140ms ease;
 }
 
 .nuspace-codeblock-copy:hover {
