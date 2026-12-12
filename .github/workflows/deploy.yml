@@ -18,6 +18,7 @@ jobs:
       # Keep deploy target values in job env so both ${{ env.* }} expressions
       # and shell $VAR references see the same non-empty values from job start.
       DEPLOY_GCP_PROJECT: ${{ github.ref_name == 'main' && 'nuspace2025' || 'nuspace-staging' }}
+      DEPLOY_ARTIFACT_REPOSITORY: ${{ github.ref_name == 'main' && 'nuspace-production-images' || 'nuspace-staging-images' }}
       WIF_PROVIDER: ${{ github.ref_name == 'main' && 'projects/283390667737/locations/global/workloadIdentityPools/github-actions/providers/github-oidc' || 'projects/139212374894/locations/global/workloadIdentityPools/github-actions/providers/github-oidc' }}
       WIF_SERVICE_ACCOUNT: ${{ github.ref_name == 'main' && 'nuspace-ansible-sa@nuspace2025.iam.gserviceaccount.com' || 'nuspace-ansible-sa@nuspace-staging.iam.gserviceaccount.com' }}
 
@@ -213,6 +214,7 @@ jobs:
           echo "Deploying ${GITHUB_REF_NAME} to ${DEPLOY_GCP_PROJECT} as ${WIF_SERVICE_ACCOUNT}"
 
       - name: Authenticate to Google Cloud via Workload Identity Federation
+        id: gcp_auth
         uses: google-github-actions/auth@v2
         with:
           project_id: ${{ env.DEPLOY_GCP_PROJECT }}
@@ -231,51 +233,77 @@ jobs:
           fi
           gcloud config set project "$DEPLOY_GCP_PROJECT"
 
+      - name: Log in to Artifact Registry for Cloud Run
+        uses: docker/login-action@v3
+        with:
+          registry: europe-central2-docker.pkg.dev
+          username: oauth2accesstoken
+          password: ${{ steps.gcp_auth.outputs.access_token }}
+
+      - name: Publish the pinned image to Artifact Registry for Cloud Run
+        shell: bash
+        run: |
+          digest="${FASTAPI_IMAGE##*@}"
+          repository="europe-central2-docker.pkg.dev/$DEPLOY_GCP_PROJECT/$DEPLOY_ARTIFACT_REPOSITORY/fastapi"
+          image="$repository@$digest"
+          if ! docker buildx imagetools inspect "$image" >/dev/null 2>&1; then
+            GOBIN="$RUNNER_TEMP" go install github.com/google/go-containerregistry/cmd/crane@v0.20.6
+            "$RUNNER_TEMP/crane" copy "$FASTAPI_IMAGE" "$repository:sha256-${digest#sha256:}"
+            docker buildx imagetools inspect "$image" >/dev/null
+          fi
+          echo "CLOUD_RUN_IMAGE=$image" >> "$GITHUB_ENV"
+
       - name: Update schedule-sync Cloud Run Job image
         run: |
           # Keep Cloud Run Job parsers in sync with the FastAPI image (PDF parse → GCS).
           # Job must already exist (terraform apply). Image tag is ignored by Terraform lifecycle.
           # Explicit command avoids start.sh → uvicorn → full Config (job has no .env).
-          if ! current_image=$(gcloud run jobs describe schedule-sync-job \
+          if ! current_job=$(gcloud run jobs describe schedule-sync-job \
             --region=europe-central2 \
             --project="$DEPLOY_GCP_PROJECT" \
-            --format='value(spec.template.spec.template.spec.containers[0].image)' 2>/dev/null); then
+            --format=json 2>/dev/null); then
             echo "schedule-sync-job not found in $DEPLOY_GCP_PROJECT (apply terraform first); skipping image update"
             exit 0
           fi
-          if [ "$current_image" = "$FASTAPI_IMAGE" ] || [ "$current_image" = "docker.io/$FASTAPI_IMAGE" ]; then
+          if jq -e --arg image "$CLOUD_RUN_IMAGE" '
+            .spec.template.spec.template.spec.containers[0].image == $image
+            and any(.status.conditions[]?; .type == "Ready" and .status == "True")
+          ' <<< "$current_job" >/dev/null; then
             exit 0
           fi
           gcloud run jobs update schedule-sync-job \
-            --image="$FASTAPI_IMAGE" \
+            --image="$CLOUD_RUN_IMAGE" \
             --command=/nuros/backend/.venv/bin/python \
             --args=-m,backend.modules.courses.registrar.schedule_sync_job \
             --update-env-vars="PYTHONPATH=/nuros,PYTHONUNBUFFERED=1" \
             --region=europe-central2 \
             --project="$DEPLOY_GCP_PROJECT"
-          echo "Updated schedule-sync-job to $FASTAPI_IMAGE"
+          echo "Updated schedule-sync-job to $CLOUD_RUN_IMAGE"
 
       - name: Update channel-poll Cloud Run Job image
         run: |
           # Keep the Telegram channel poll job on the FastAPI image. Job must already exist (terraform apply).
-          if ! current_image=$(gcloud run jobs describe channel-poll-job \
+          if ! current_job=$(gcloud run jobs describe channel-poll-job \
             --region=europe-central2 \
             --project="$DEPLOY_GCP_PROJECT" \
-            --format='value(spec.template.spec.template.spec.containers[0].image)' 2>/dev/null); then
+            --format=json 2>/dev/null); then
             echo "channel-poll-job not found in $DEPLOY_GCP_PROJECT (apply terraform first); skipping image update"
             exit 0
           fi
-          if [ "$current_image" = "$FASTAPI_IMAGE" ] || [ "$current_image" = "docker.io/$FASTAPI_IMAGE" ]; then
+          if jq -e --arg image "$CLOUD_RUN_IMAGE" '
+            .spec.template.spec.template.spec.containers[0].image == $image
+            and any(.status.conditions[]?; .type == "Ready" and .status == "True")
+          ' <<< "$current_job" >/dev/null; then
             exit 0
           fi
           gcloud run jobs update channel-poll-job \
-            --image="$FASTAPI_IMAGE" \
+            --image="$CLOUD_RUN_IMAGE" \
             --command=/nuros/backend/.venv/bin/python \
             --args=-m,backend.modules.search.channel_poll_job \
             --update-env-vars="PYTHONPATH=/nuros,PYTHONUNBUFFERED=1" \
             --region=europe-central2 \
             --project="$DEPLOY_GCP_PROJECT"
-          echo "Updated channel-poll-job to $FASTAPI_IMAGE"
+          echo "Updated channel-poll-job to $CLOUD_RUN_IMAGE"
 
       - name: Get VM information and Docker credentials from Secret Manager
         id: secrets
