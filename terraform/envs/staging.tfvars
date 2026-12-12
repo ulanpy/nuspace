@@ -28,6 +28,9 @@ topic_name          = "gcs-object-created"
 subscription_name   = "gcs-object-created-sub"
 subscription_suffix = "staging"
 
+# Run 15 minutes after the production sync to spread registrar requests.
+schedule_sync_cron = "30 * * * *"
+
 push_endpoint                   = "https://stage.nuspace.kz/api/bucket/gcs-hook"
 push_auth_service_account_email = "nuspace-vm-sa@nuspace-staging.iam.gserviceaccount.com"
 push_auth_audience              = "nuspace"
