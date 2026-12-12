@@ -212,9 +212,13 @@ export default defineConfig({
     hostEntries(__dirname),
   ]),
   resolve: {
-    alias: {
-      "@": path.resolve(__dirname, "./src"),
-    },
+    alias: [
+      {
+        find: /^cn$/,
+        replacement: path.resolve(__dirname, "./src/lib/utils/cn.ts"),
+      },
+      { find: "@", replacement: path.resolve(__dirname, "./src") },
+    ],
   },
   build: {
     /**

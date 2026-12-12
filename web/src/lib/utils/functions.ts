@@ -1,4 +1,4 @@
-export { cn } from "cn"
+export { cn } from "./cn"
 
 /**
  * Datetime handling at the API boundary.
