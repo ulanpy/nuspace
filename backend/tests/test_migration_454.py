@@ -61,6 +61,18 @@ def test_migration_454_backfills_handles_flips_private_and_drops_profile_content
             assert "profile_content" not in user_cols
             assert {"bio", "links", "handle", "profile_visibility"} <= user_cols
             assert "page_templates" in inspector.get_table_names()
+        command.upgrade(alembic_cfg, "head")
+        with engine.connect() as conn:
+            after = {
+                row.sub: (row.handle, row.profile_visibility, row.profile_publication_version)
+                for row in conn.execute(
+                    text(
+                        "SELECT sub, handle, profile_visibility, profile_publication_version "
+                        "FROM users"
+                    )
+                )
+            }
+            assert after == {sub: (handle, "private", None) for sub, (handle, _) in rows.items()}
     finally:
         with engine.begin() as conn:
             conn.execute(text("TRUNCATE users RESTART IDENTITY CASCADE"))

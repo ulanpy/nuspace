@@ -225,7 +225,12 @@ async def test_a_profile_card_respects_visible_to(
 ) -> None:
     await owner.client.patch(
         "/api/me/profile",
-        json={"handle": "aigerb", "visibility": "internal", "bio": "Builds campus tools"},
+        json={
+            "handle": "aigerb",
+            "visibility": "internal",
+            "publication_version": "profile-v1",
+            "bio": "Builds campus tools",
+        },
     )
 
     guest_resp = await guest.client.get("/api/og/u/aigerb", headers=MY)

@@ -89,7 +89,8 @@ async def test_the_profile_page_shows_the_custom_picture_and_banner(
     member: Viewer, owner: Viewer
 ) -> None:
     await owner.client.patch(
-        "/api/me/profile", json={"handle": "aigerim-b", "visibility": "public"}
+        "/api/me/profile",
+        json={"handle": "aigerim-b", "visibility": "public", "publication_version": "profile-v1"},
     )
     picture = await _upload(owner, "profile")
     banner = await _upload(owner, "banner")
@@ -107,7 +108,8 @@ async def test_without_a_custom_picture_the_sign_in_avatar_shows(
     db, member: Viewer, owner: Viewer
 ) -> None:
     await owner.client.patch(
-        "/api/me/profile", json={"handle": "aigerim-b", "visibility": "public"}
+        "/api/me/profile",
+        json={"handle": "aigerim-b", "visibility": "public", "publication_version": "profile-v1"},
     )
     async with db.begin() as session:
         await session.execute(
@@ -121,9 +123,7 @@ async def test_without_a_custom_picture_the_sign_in_avatar_shows(
 
 
 @pytest.mark.asyncio
-async def test_a_name_issued_to_someone_else_is_refused(
-    db, member: Viewer, owner: Viewer
-) -> None:
+async def test_a_name_issued_to_someone_else_is_refused(db, member: Viewer, owner: Viewer) -> None:
     theirs = await _upload(owner, "profile")
 
     response = await member.client.put("/api/me/profile/picture", json={"filename": theirs})
@@ -191,4 +191,3 @@ async def test_deleting_a_picture_and_banner_clears_the_columns(db, member: View
     assert del_ban.status_code == 200
     assert del_ban.json()["banner"] is None
     assert await _column(db, member.sub, "profile_banner") is None
-

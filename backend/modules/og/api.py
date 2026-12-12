@@ -44,6 +44,7 @@ async def get_og(
     """
     path = og_path(request)
     card: Card | None = None
+    is_profile = False
     match request_service(request, config):
         case "events" if found := _EVENT_PATH.fullmatch(path):
             card = await event_card(request, int(found[1]), user, event_service)
@@ -51,7 +52,11 @@ async def get_og(
             if found := _MY_PAGE_PATH.fullmatch(path):
                 card = await page_card(request, found[1], user, infra, page_service)
             elif found := _MY_PROFILE_PATH.fullmatch(path):
+                is_profile = True
                 card = await profile_card(request, found[1], user, profile_service)
             elif found := _MY_TEMPLATE_PATH.fullmatch(path):
                 card = await template_card(request, found[1], page_service)
-    return card_response(card or generic_card(request))
+    response = card_response(card or generic_card(request))
+    if is_profile:
+        response.headers["Cache-Control"] = "private, no-store"
+    return response

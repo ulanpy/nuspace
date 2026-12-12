@@ -205,7 +205,12 @@ async def test_directory_ranking_and_profile_page_engagement(
 
     # Profile pages include engagement for signed-in viewer and neutral state for guest
     await owner.client.patch(
-        "/api/me/profile", json={"handle": "owner-handle", "visibility": "public"}
+        "/api/me/profile",
+        json={
+            "handle": "owner-handle",
+            "visibility": "public",
+            "publication_version": "profile-v1",
+        },
     )
     signed_profile = await member.client.get("/api/profiles/owner-handle")
     assert signed_profile.status_code == 200

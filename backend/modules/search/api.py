@@ -3,7 +3,7 @@ import json
 from contextlib import suppress
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from fastapi.responses import StreamingResponse
 
 from backend.modules.auth.dependencies import get_creds_or_401, get_creds_or_guest, is_guest
@@ -24,6 +24,7 @@ router = APIRouter(prefix="/search", tags=["Search"])
 
 @router.get("/results", response_model=SearchResponse)
 async def search_results(
+    http_response: Response,
     viewer: Annotated[tuple[dict, dict], Depends(get_creds_or_guest)],
     service: Annotated[SearchService, Depends(get_search_service)],
     seeds: Annotated[OverviewSeedStore, Depends(get_overview_seed_store)],
@@ -46,12 +47,14 @@ async def search_results(
         ) from exc
     if offset == 0 and response.query and not is_guest(viewer):
         response.overview_seed = await seeds.store(viewer[0]["sub"], response)
+    http_response.headers["Cache-Control"] = "private, no-store"
     return response
 
 
 @router.get("/overview", response_model=OverviewResponse)
 async def search_overview(
     request: Request,
+    http_response: Response,
     viewer: Annotated[tuple[dict, dict], Depends(get_creds_or_401)],
     service: Annotated[OverviewService, Depends(get_overview_service)],
     seeds: Annotated[OverviewSeedStore, Depends(get_overview_seed_store)],
@@ -82,6 +85,7 @@ async def search_overview(
             return OverviewResponse(answer=None)
 
     if "text/event-stream" not in request.headers.get("accept", ""):
+        http_response.headers["Cache-Control"] = "private, no-store"
         return await answer()
 
     async def stream():

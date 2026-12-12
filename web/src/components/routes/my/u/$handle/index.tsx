@@ -6,7 +6,6 @@ import {
   CheckIcon,
   ExternalLinkIcon,
   GlobeIcon,
-  LockIcon,
   PaletteIcon,
   PencilIcon,
   PlusIcon,
@@ -36,7 +35,6 @@ import {
   EmptyContent,
   EmptyDescription,
   EmptyHeader,
-  EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty"
 import { Input } from "@/components/ui/input"
@@ -48,7 +46,6 @@ import { useSession } from "@/hooks/use-session"
 import { fetchMyPages, fetchSavedPages, pageOwnership } from "@/lib/pages"
 import { PAGE_VISIBILITY_FILTERS } from "@/lib/pages/constants"
 import type { PageOwnership, PageVisibilityValue } from "@/lib/pages/types"
-import { beginLogin } from "@/lib/user"
 import {
   MAX_BIO,
   MAX_LINKS,
@@ -73,14 +70,20 @@ function useMediaSlotActions(slot: ProfileMediaSlot) {
       try {
         if (choice.kind === "upload") {
           await upload.mutateAsync(choice.file)
-          toast.success(slot === "picture" ? "Photo updated." : "Banner updated.")
+          toast.success(
+            slot === "picture" ? "Photo updated." : "Banner updated."
+          )
         } else if (choice.kind === "remove") {
           await remove.mutateAsync()
-          toast.success(slot === "picture" ? "Photo removed." : "Banner removed.")
+          toast.success(
+            slot === "picture" ? "Photo removed." : "Banner removed."
+          )
         }
         close()
       } catch (error) {
-        toast.error(apiErrorMessage(error, "Could not update image. Try again."))
+        toast.error(
+          apiErrorMessage(error, "Could not update image. Try again.")
+        )
       }
     },
   }
@@ -89,11 +92,8 @@ function useMediaSlotActions(slot: ProfileMediaSlot) {
 export function ProfileScreen({ handle }: { handle: string }) {
   const { data: profile } = useSuspenseQuery(profileQueryOptions(handle))
   const session = useSession()
-  const isPrivate = profile.is_private
-  const isOwner = Boolean(
-    !isPrivate && session && session.user.handle === profile.handle
-  )
-  const canEdit = !isPrivate && profile.can_edit
+  const isOwner = Boolean(session && session.user.handle === profile.handle)
+  const canEdit = profile.can_edit
 
   const mySettings = useQuery({
     ...myProfileQueryOptions(),
@@ -161,33 +161,6 @@ export function ProfileScreen({ handle }: { handle: string }) {
     visibilities.length > 0 || pageQuery.trim().length > 0
 
   const fullName = `${profile.name} ${profile.surname}`.trim()
-
-  if (isPrivate) {
-    return (
-      <Page title={fullName}>
-        <Empty className="border border-dashed">
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <LockIcon aria-hidden />
-            </EmptyMedia>
-            <EmptyTitle>This profile is private</EmptyTitle>
-            <EmptyDescription>
-              {session
-                ? "This person keeps their profile private."
-                : "This profile is private or restricted to signed-in members."}
-            </EmptyDescription>
-          </EmptyHeader>
-          {!session ? (
-            <EmptyContent>
-              <Button variant="outline" onClick={() => beginLogin()}>
-                Sign in
-              </Button>
-            </EmptyContent>
-          ) : null}
-        </Empty>
-      </Page>
-    )
-  }
 
   const initials =
     `${profile.name.charAt(0)}${profile.surname.charAt(0)}`.toUpperCase() ||
@@ -301,9 +274,7 @@ export function ProfileScreen({ handle }: { handle: string }) {
               <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
                 {fullName}
               </h1>
-              <p className="text-sm text-muted-foreground">
-                @{profile.handle}
-              </p>
+              <p className="text-sm text-muted-foreground">@{profile.handle}</p>
             </div>
           </div>
 
@@ -445,10 +416,7 @@ export function ProfileScreen({ handle }: { handle: string }) {
                 variant="outline"
                 disabled={linksDraft.length >= MAX_LINKS}
                 onClick={() =>
-                  setLinksDraft([
-                    ...linksDraft,
-                    { label: "", url: "https://" },
-                  ])
+                  setLinksDraft([...linksDraft, { label: "", url: "https://" }])
                 }
               >
                 <PlusIcon aria-hidden />

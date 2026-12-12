@@ -266,7 +266,6 @@ async def _signed_in(
                 sub=persona.sub,
                 email=persona.userinfo["email"],
                 handle=base_handle_from_email(persona.userinfo["email"]),
-                profile_visibility=PageVisibility.internal,
                 name=persona.userinfo["given_name"],
                 surname=persona.userinfo["family_name"],
                 picture=persona.userinfo["picture"],

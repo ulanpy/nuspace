@@ -10,13 +10,15 @@ from sqlalchemy import delete, update
 
 
 @pytest.mark.asyncio
-async def test_a_new_profile_has_auto_handle_and_internal_visibility(member: Viewer) -> None:
+async def test_a_new_profile_has_auto_handle_and_private_visibility(member: Viewer) -> None:
     response = await member.client.get("/api/me/profile")
 
     assert response.status_code == 200
     assert response.json() == {
         "handle": "test-member",
-        "visibility": "internal",
+        "visibility": "private",
+        "publication_version": "profile-v1",
+        "publication_decision_pending": True,
         "bio": None,
         "links": [],
         "picture": None,
@@ -34,9 +36,7 @@ async def test_a_guest_has_no_profile_settings(guest: Viewer) -> None:
 @pytest.mark.asyncio
 async def test_the_old_profile_content_endpoint_is_gone(app, member: Viewer) -> None:
     assert "/api/me/profile/content" not in app.openapi()["paths"]
-    response = await member.client.put(
-        "/api/me/profile/content", json={"content": {"root": {}}}
-    )
+    response = await member.client.put("/api/me/profile/content", json={"content": {"root": {}}})
 
     assert response.status_code == 422
 
@@ -52,6 +52,7 @@ async def test_a_member_updates_handle_visibility_bio_and_links(member: Viewer) 
         json={
             "handle": "aigerim-b",
             "visibility": "public",
+            "publication_version": "profile-v1",
             "bio": "  Competitive programmer & builder.  ",
             "links": links,
         },
@@ -61,6 +62,8 @@ async def test_a_member_updates_handle_visibility_bio_and_links(member: Viewer) 
     assert response.json() == {
         "handle": "aigerim-b",
         "visibility": "public",
+        "publication_version": "profile-v1",
+        "publication_decision_pending": False,
         "bio": "Competitive programmer & builder.",
         "links": links,
         "picture": None,
@@ -95,12 +98,8 @@ async def test_saving_your_own_handle_again_is_not_a_conflict(member: Viewer) ->
 
 @pytest.mark.asyncio
 async def test_clearing_handle_or_links_to_null_is_refused(member: Viewer) -> None:
-    assert (
-        await member.client.patch("/api/me/profile", json={"handle": None})
-    ).status_code == 422
-    assert (
-        await member.client.patch("/api/me/profile", json={"links": None})
-    ).status_code == 422
+    assert (await member.client.patch("/api/me/profile", json={"handle": None})).status_code == 422
+    assert (await member.client.patch("/api/me/profile", json={"links": None})).status_code == 422
     assert (await member.client.get("/api/me/profile")).json()["handle"] == "test-member"
 
 
@@ -157,7 +156,8 @@ async def test_invalid_bio_or_links_are_refused(member: Viewer, payload: dict) -
 @pytest.mark.asyncio
 async def test_a_renamed_handle_frees_the_old_one(member: Viewer, owner: Viewer) -> None:
     await owner.client.patch(
-        "/api/me/profile", json={"handle": "aigerim-b", "visibility": "public"}
+        "/api/me/profile",
+        json={"handle": "aigerim-b", "visibility": "public", "publication_version": "profile-v1"},
     )
     await owner.client.patch("/api/me/profile", json={"handle": "aigerim-bek"})
 
@@ -191,7 +191,8 @@ async def test_reading_a_profile_by_handle(
     viewers: dict[str, Viewer], tier: PageVisibility, kind: str, reads: bool
 ) -> None:
     await viewers["owner"].client.patch(
-        "/api/me/profile", json={"handle": "aigerim-b", "visibility": tier.value}
+        "/api/me/profile",
+        json={"handle": "aigerim-b", "visibility": tier.value, "publication_version": "profile-v1"},
     )
 
     response = await viewers[kind].client.get("/api/profiles/aigerim-b")
@@ -203,18 +204,10 @@ async def test_reading_a_profile_by_handle(
         assert body["is_private"] is False
         assert body["can_edit"] == (kind == "owner")
     else:
-        assert response.status_code == 200
-        body = response.json()
-        assert body["is_private"] is True
-        assert body["handle"] == "aigerim-b"
-        assert body["name"]
-        assert body["surname"]
-        assert body["bio"] is None
-        assert body["links"] == []
-        assert body["picture"] is None
-        assert body["banner"] is None
-        assert body["pages"] == []
-        assert body["can_edit"] is False
+        missing = await viewers[kind].client.get("/api/profiles/nonexistent-handle")
+        assert response.status_code == missing.status_code == 404
+        assert response.json() == missing.json() == {"detail": "Profile not found"}
+        assert response.headers["cache-control"] == missing.headers["cache-control"]
 
 
 @pytest.mark.asyncio
@@ -225,14 +218,14 @@ async def test_unknown_profile_handle_returns_404(guest: Viewer) -> None:
 
 
 @pytest.mark.asyncio
-async def test_a_new_profile_defaults_to_members_only(viewers: dict[str, Viewer]) -> None:
+async def test_a_new_profile_defaults_to_private(viewers: dict[str, Viewer]) -> None:
     readers = set()
     for kind, viewer in viewers.items():
         resp = await viewer.client.get("/api/profiles/test-owner")
         if resp.status_code == 200 and not resp.json()["is_private"]:
             readers.add(kind)
 
-    assert readers == {"member", "owner", "page_admin", "site_admin"}
+    assert readers == {"owner", "site_admin"}
 
 
 @pytest.mark.asyncio
@@ -244,6 +237,7 @@ async def test_the_identity_header_is_read_from_users_at_request_time(
         json={
             "handle": "aigerim-b",
             "visibility": "public",
+            "publication_version": "profile-v1",
             "bio": "Optics lab",
             "links": [{"label": "Web", "url": "https://aigerim.kz"}],
         },
@@ -282,7 +276,8 @@ async def test_profile_owned_pages_are_filtered_independently_by_visible_to(
 ) -> None:
     owner = viewers["owner"]
     await owner.client.patch(
-        "/api/me/profile", json={"handle": "aigerim-b", "visibility": "public"}
+        "/api/me/profile",
+        json={"handle": "aigerim-b", "visibility": "public", "publication_version": "profile-v1"},
     )
     await make_page(
         owner=owner, slug="pub-page", name="Public Page", visibility=PageVisibility.public
@@ -322,9 +317,8 @@ async def test_profile_owned_pages_are_filtered_independently_by_visible_to(
     # Setting Profile to private still leaves public Pages readable directly.
     await owner.client.patch("/api/me/profile", json={"visibility": "private"})
     private_resp = await viewers["guest"].client.get("/api/profiles/aigerim-b")
-    assert private_resp.status_code == 200
-    assert private_resp.json()["is_private"] is True
-    assert private_resp.json()["pages"] == []
+    assert private_resp.status_code == 404
+    assert private_resp.json() == {"detail": "Profile not found"}
     assert (await viewers["guest"].client.get("/api/pages/pub-page")).status_code == 200
 
 
@@ -334,7 +328,8 @@ async def test_deleting_the_account_deletes_the_profile(
 ) -> None:
     await make_page(owner=owner, admins=(member,), slug="chess-club")
     await owner.client.patch(
-        "/api/me/profile", json={"handle": "aigerim-b", "visibility": "public"}
+        "/api/me/profile",
+        json={"handle": "aigerim-b", "visibility": "public", "publication_version": "profile-v1"},
     )
     assert (await member.client.get("/api/profiles/aigerim-b")).status_code == 200
 
@@ -351,9 +346,9 @@ async def test_deleting_the_account_deletes_the_profile(
 LISTED = {
     "guest": {"pub-person"},
     "banned_member": {"pub-person"},
-    "member": {"pub-person", "nu-person", "test-page-admin", "test-site-admin"},
-    "owner": {"pub-person", "nu-person", "test-page-admin", "test-site-admin"},
-    "page_admin": {"pub-person", "nu-person", "test-page-admin", "test-site-admin"},
+    "member": {"pub-person", "nu-person"},
+    "owner": {"pub-person", "nu-person"},
+    "page_admin": {"pub-person", "nu-person"},
     "site_admin": {"pub-person", "nu-person", "priv-person", "test-page-admin", "test-site-admin"},
 }
 
@@ -368,7 +363,8 @@ async def _three_people(viewers: dict[str, Viewer]) -> None:
         if kind == "banned_member":
             continue
         await viewers[kind].client.patch(
-            "/api/me/profile", json={"handle": handle, "visibility": tier}
+            "/api/me/profile",
+            json={"handle": handle, "visibility": tier, "publication_version": "profile-v1"},
         )
 
 
@@ -395,12 +391,15 @@ async def test_the_directory_lists_what_the_viewer_may_open(
 
 
 @pytest.mark.asyncio
-async def test_the_directory_searches_name_handle_and_bio(
-    db, viewers: dict[str, Viewer]
-) -> None:
+async def test_the_directory_searches_name_handle_and_bio(db, viewers: dict[str, Viewer]) -> None:
     await viewers["owner"].client.patch(
         "/api/me/profile",
-        json={"handle": "pub-person", "visibility": "public", "bio": "Astrophysics lab"},
+        json={
+            "handle": "pub-person",
+            "visibility": "public",
+            "publication_version": "profile-v1",
+            "bio": "Astrophysics lab",
+        },
     )
     async with db.begin() as session:
         await session.execute(
@@ -419,5 +418,45 @@ async def test_the_directory_searches_name_handle_and_bio(
     assert await found("astrophysics") == ["pub-person"]
     assert await found("zhanibek orazov") == ["pub-person"]
     assert await found("nobody-by-this") == []
-    # A search never widens what a viewer may open (members-only test-member).
+    # A search never widens what a viewer may open (private test-member).
     assert await found("test-member") == []
+
+
+@pytest.mark.asyncio
+async def test_publication_requires_a_current_notice_and_confirmed_handle(
+    db, member: Viewer, owner: Viewer
+) -> None:
+    for payload in (
+        {"visibility": "internal", "handle": "owner-choice"},
+        {"visibility": "internal", "handle": "owner-choice", "publication_version": "obsolete"},
+        {"visibility": "public", "publication_version": "profile-v1"},
+    ):
+        assert (await owner.client.patch("/api/me/profile", json=payload)).status_code == 422
+    assert (await member.client.get("/api/profiles/test-owner")).status_code == 404
+
+    response = await owner.client.patch(
+        "/api/me/profile",
+        json={
+            "visibility": "internal",
+            "handle": "owner-choice",
+            "publication_version": "profile-v1",
+        },
+    )
+    assert response.status_code == 200
+    assert response.json()["publication_decision_pending"] is False
+    assert (await member.client.get("/api/profiles/owner-choice")).status_code == 200
+
+    async with db() as session:
+        account = await session.get(User, owner.sub)
+        assert account is not None
+        assert account.profile_publication_version == "profile-v1"
+        assert account.profile_publication_decided_at is not None
+
+    response = await owner.client.patch(
+        "/api/me/profile",
+        json={"visibility": "private", "publication_version": "profile-v1"},
+    )
+    assert response.status_code == 200
+    hidden = await member.client.get("/api/profiles/owner-choice")
+    assert hidden.status_code == 404
+    assert hidden.headers["cache-control"] == "private, no-store"
