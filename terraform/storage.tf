@@ -38,3 +38,20 @@ resource "google_storage_bucket" "media_bucket_target" {
     ]
   }
 }
+
+resource "google_storage_bucket" "frontend_artifacts" {
+  depends_on = [google_project_service.storage_api]
+
+  name                        = "${var.project_id}-frontend-artifacts"
+  location                    = var.region
+  uniform_bucket_level_access = true
+  public_access_prevention    = "enforced"
+}
+
+resource "google_storage_bucket_iam_member" "ansible_frontend_artifacts" {
+  for_each = toset(["roles/storage.objectCreator", "roles/storage.objectViewer"])
+
+  bucket = google_storage_bucket.frontend_artifacts.name
+  role   = each.value
+  member = "serviceAccount:${google_service_account.ansible_service_account.email}"
+}

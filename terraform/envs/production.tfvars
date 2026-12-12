@@ -14,6 +14,7 @@ region     = "europe-central2"
 zone       = "europe-central2-a"
 
 cloud_run_image_repository = "nuspace-production-images"
+channel_poll_job_image     = "europe-central2-docker.pkg.dev/nuspace2025/nuspace-production-images/fastapi@sha256:f09bc35e55c3ed88537af366cdd7712cde48f85a6fc9bdffeaada97468f6d6f5"
 
 vm_name          = "nuspace-instance"
 vm_machine_type  = "e2-medium"
@@ -29,6 +30,9 @@ backups_bucket_name = "nuspace-backups-prod"
 topic_name          = "gcs-object-created"
 subscription_name   = "gcs-object-created-sub"
 subscription_suffix = "prod"
+
+# Check the Registrar every hour at minute 15 UTC.
+schedule_sync_cron = "15 * * * *"
 
 push_endpoint                   = "https://nuspace.kz/api/bucket/gcs-hook"
 push_auth_service_account_email = "nuspace-vm-sa@nuspace2025.iam.gserviceaccount.com"

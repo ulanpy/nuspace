@@ -14,6 +14,7 @@ region     = "europe-central2"
 zone       = "europe-central2-a"
 
 cloud_run_image_repository = "nuspace-staging-images"
+channel_poll_job_image     = "europe-central2-docker.pkg.dev/nuspace-staging/nuspace-staging-images/fastapi@sha256:f7dc2548a219b864c382d35eadeee2148f681f41564692b6b42e1a8e1964c24c"
 
 vm_name          = "nuspace-instance"
 vm_machine_type  = "e2-medium"

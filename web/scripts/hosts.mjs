@@ -11,9 +11,8 @@
  *                           first in `pnpm build`, so CI runs it
  *
  * The files are committed rather than built. nginx reads them from the repo
- * checkout because the deploy role empties web/out/ before unpacking a build,
- * and a config file inside it would be missing mid-deploy (#396). The
- * per-host index.html files are build output: see scripts/host-entries.ts.
+ * checkout, separately from the static artifact in web/out/.
+ * The per-host index.html files are build output: see scripts/host-entries.ts.
  */
 import { readFile, writeFile, mkdir } from "node:fs/promises"
 import { dirname, resolve, relative } from "node:path"

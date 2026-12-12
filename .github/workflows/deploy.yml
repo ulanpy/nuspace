@@ -6,6 +6,10 @@ on:
       - dev
       - main
 
+concurrency:
+  group: nuspace-deploy-${{ github.ref }}
+  queue: max
+
 jobs:
   build_and_deploy:
     runs-on: ubuntu-latest
@@ -14,6 +18,7 @@ jobs:
       contents: read
     env:
       GCLOUD_VERSION: '472.0.0'
+      FRONTEND_NODE_VERSION: '22'
       FASTAPI_REPOSITORY: kamikadze24/fastapi
       # Keep deploy target values in job env so both ${{ env.* }} expressions
       # and shell $VAR references see the same non-empty values from job start.
@@ -34,10 +39,6 @@ jobs:
           filters: |
             backend:
               - 'backend/**'
-            frontend:
-              - 'web/**'
-              - 'ansible/roles/frontend/**'
-              - '.github/workflows/deploy.yml'
             nginx:
               - 'infra/nginx/**'
             meilisearch:
@@ -150,41 +151,6 @@ jobs:
           cache-from: type=gha,scope=nuspace-backup
           cache-to: type=gha,mode=max,scope=nuspace-backup
 
-      # --- Frontend static export (Vite SPA) — built on the runner, not on the VM ---
-      # setup-node resolves the pnpm cache by running `pnpm --version`, so pnpm
-      # must be available before this action executes.
-      - name: Set up pnpm
-        if: steps.changes.outputs.frontend == 'true'
-        uses: pnpm/action-setup@v4
-        with:
-          version: 11.15.0
-
-      - name: Set up Node.js for frontend build
-        if: steps.changes.outputs.frontend == 'true'
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: pnpm
-          cache-dependency-path: web/pnpm-lock.yaml
-
-      - name: Build frontend static output
-        if: steps.changes.outputs.frontend == 'true'
-        working-directory: web
-        run: pnpm install --frozen-lockfile && pnpm build
-
-      - name: Pack frontend out/ for Ansible
-        if: steps.changes.outputs.frontend == 'true'
-        run: tar czf "${{ runner.temp }}/frontend-static.tar.gz" -C web/out .
-
-      - name: Frontend tarball path for Ansible
-        id: fe_artifact
-        run: |
-          if [ "${{ steps.changes.outputs.frontend }}" = "true" ]; then
-            echo "path=${{ runner.temp }}/frontend-static.tar.gz" >> "$GITHUB_OUTPUT"
-          else
-            echo "path=" >> "$GITHUB_OUTPUT"
-          fi
-
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -233,6 +199,82 @@ jobs:
             exit 1
           fi
           gcloud config set project "$DEPLOY_GCP_PROJECT"
+
+      - name: Look up frontend artifact
+        id: frontend
+        shell: bash
+        env:
+          GCS_ACCESS_TOKEN: ${{ steps.gcp_auth.outputs.access_token }}
+        run: |
+          tree=$(git rev-parse HEAD:web)
+          key=$(printf '%s\n' "$tree" "$FRONTEND_NODE_VERSION" | sha256sum | cut -d ' ' -f 1)
+          bucket="$DEPLOY_GCP_PROJECT-frontend-artifacts"
+          uri="gs://$bucket/frontend/$key.tar.gz"
+          response=$(mktemp)
+          trap 'rm -f -- "$response"' EXIT
+          status=$(curl --silent --show-error --retry 3 --output "$response" --write-out '%{http_code}' \
+            --header "Authorization: Bearer $GCS_ACCESS_TOKEN" \
+            "https://storage.googleapis.com/storage/v1/b/$bucket/o/frontend%2F$key.tar.gz?fields=generation")
+          echo "uri=$uri" >> "$GITHUB_OUTPUT"
+          case "$status" in
+            200)
+              generation=$(jq -er '.generation' "$response")
+              echo "generation=$generation" >> "$GITHUB_OUTPUT"
+              ;;
+            404)
+              if ! jq -e '.error.message | startswith("No such object:")' "$response" >/dev/null; then
+                cat "$response" >&2
+                exit 1
+              fi
+              echo "No frontend archive for $key"
+              ;;
+            *) cat "$response" >&2; exit 1 ;;
+          esac
+
+      - name: Set up pnpm
+        if: steps.frontend.outputs.generation == ''
+        uses: pnpm/action-setup@v4
+        with:
+          package_json_file: web/package.json
+
+      - name: Set up Node.js for frontend build
+        if: steps.frontend.outputs.generation == ''
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.FRONTEND_NODE_VERSION }}
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - name: Build frontend static output
+        if: steps.frontend.outputs.generation == ''
+        working-directory: web
+        run: pnpm install --frozen-lockfile && pnpm build
+
+      - name: Publish frontend artifact
+        if: steps.frontend.outputs.generation == ''
+        shell: bash
+        env:
+          FRONTEND_URI: ${{ steps.frontend.outputs.uri }}
+        run: |
+          archive="$RUNNER_TEMP/frontend-static.tar.gz"
+          tar czf "$archive" -C web/out .
+          # A concurrent publisher may already have saved this build.
+          if ! gcloud storage cp --if-generation-match=0 "$archive" "$FRONTEND_URI"; then
+            gcloud storage objects describe "$FRONTEND_URI" >/dev/null
+          fi
+
+      - name: Pin frontend artifact for deployment
+        env:
+          FRONTEND_URI: ${{ steps.frontend.outputs.uri }}
+          FRONTEND_GENERATION: ${{ steps.frontend.outputs.generation }}
+        shell: bash
+        run: |
+          generation="${FRONTEND_GENERATION:-$(gcloud storage objects describe "$FRONTEND_URI" --format='value(generation)')}"
+          if [[ ! "$generation" =~ ^[0-9]+$ ]]; then
+            echo "No valid generation for $FRONTEND_URI" >&2
+            exit 1
+          fi
+          echo "FRONTEND_ARTIFACT=$FRONTEND_URI#$generation" >> "$GITHUB_ENV"
 
       - name: Log in to Artifact Registry for Cloud Run
         uses: docker/login-action@v3
@@ -395,7 +437,7 @@ jobs:
           fi
           
           # Always run if there are code changes
-          if [[ "${{ steps.changes.outputs.backend }}" == "true" || "${{ steps.changes.outputs.frontend }}" == "true" || "${{ steps.changes.outputs.nginx }}" == "true" || "${{ steps.changes.outputs.redis }}" == "true" || "${{ steps.changes.outputs.rabbitmq }}" == "true" || "${{ steps.changes.outputs.prometheus }}" == "true" || "${{ steps.changes.outputs.grafana }}" == "true" || "${{ steps.changes.outputs.loki }}" == "true" || "${{ steps.changes.outputs.alloy }}" == "true" || "${{ steps.changes.outputs.tempo }}" == "true" || "${{ steps.changes.outputs['wg-easy'] }}" == "true" || "${{ steps.changes.outputs.compose }}" == "true" ]]; then
+          if [[ "${{ steps.changes.outputs.backend }}" == "true" || "${{ steps.changes.outputs.nginx }}" == "true" || "${{ steps.changes.outputs.redis }}" == "true" || "${{ steps.changes.outputs.rabbitmq }}" == "true" || "${{ steps.changes.outputs.prometheus }}" == "true" || "${{ steps.changes.outputs.grafana }}" == "true" || "${{ steps.changes.outputs.loki }}" == "true" || "${{ steps.changes.outputs.alloy }}" == "true" || "${{ steps.changes.outputs.tempo }}" == "true" || "${{ steps.changes.outputs['wg-easy'] }}" == "true" || "${{ steps.changes.outputs.compose }}" == "true" ]]; then
             echo "should_deploy=true" >> $GITHUB_OUTPUT
           else
             echo "should_deploy=false" >> $GITHUB_OUTPUT
@@ -450,7 +492,7 @@ jobs:
           # Run the Ansible playbook
           cd ansible && ANSIBLE_HOST_KEY_CHECKING=False ansible-playbook playbook.yml \
             --inventory inventory.yml \
-            --extra-vars "fastapi_image=$FASTAPI_IMAGE deploy_revision=$GITHUB_SHA ansible_user_var=${{ steps.secrets.outputs.ANSIBLE_USER }} docker_user=${{ steps.secrets.outputs.DOCKER_USERNAME }} docker_pass=${{ steps.secrets.outputs.DOCKER_PASSWORD }} gcp_project=${{ env.DEPLOY_GCP_PROJECT }} github_ref_name=${{ github.ref_name }} backend_changed=${{ steps.changes.outputs.backend }} frontend_changed=${{ steps.changes.outputs.frontend }} nginx_changed=${{ steps.changes.outputs.nginx }} redis_changed=${{ steps.changes.outputs.redis }} rabbitmq_changed=${{ steps.changes.outputs.rabbitmq }} prometheus_changed=${{ steps.changes.outputs.prometheus }} grafana_changed=${{ steps.changes.outputs.grafana }} loki_changed=${{ steps.changes.outputs.loki }} alloy_changed=${{ steps.changes.outputs.alloy }} tempo_changed=${{ steps.changes.outputs.tempo }} pyroscope_changed=${{ steps.changes.outputs.pyroscope }} wg_easy_changed=${{ steps.changes.outputs['wg-easy'] }} meilisearch_changed=${{ steps.changes.outputs.meilisearch }} compose_changed=${{ steps.changes.outputs.compose }} frontend_tarball_path='${{ steps.fe_artifact.outputs.path }}'"
+            --extra-vars "fastapi_image=$FASTAPI_IMAGE deploy_revision=$GITHUB_SHA ansible_user_var=${{ steps.secrets.outputs.ANSIBLE_USER }} docker_user=${{ steps.secrets.outputs.DOCKER_USERNAME }} docker_pass=${{ steps.secrets.outputs.DOCKER_PASSWORD }} gcp_project=${{ env.DEPLOY_GCP_PROJECT }} github_ref_name=${{ github.ref_name }} backend_changed=${{ steps.changes.outputs.backend }} nginx_changed=${{ steps.changes.outputs.nginx }} redis_changed=${{ steps.changes.outputs.redis }} rabbitmq_changed=${{ steps.changes.outputs.rabbitmq }} prometheus_changed=${{ steps.changes.outputs.prometheus }} grafana_changed=${{ steps.changes.outputs.grafana }} loki_changed=${{ steps.changes.outputs.loki }} alloy_changed=${{ steps.changes.outputs.alloy }} tempo_changed=${{ steps.changes.outputs.tempo }} pyroscope_changed=${{ steps.changes.outputs.pyroscope }} wg_easy_changed=${{ steps.changes.outputs['wg-easy'] }} meilisearch_changed=${{ steps.changes.outputs.meilisearch }} compose_changed=${{ steps.changes.outputs.compose }} frontend_artifact_uri='$FRONTEND_ARTIFACT' frontend_download_path='$RUNNER_TEMP/frontend-deploy.tar.gz'"
 
       - name: Cleanup OS Login SSH key
         if: always()

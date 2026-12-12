@@ -1,70 +1,107 @@
 ---
-# Static files are built in GitHub Actions and shipped as a tarball on the controller.
-# `frontend_tarball_path` is set by CI when frontend paths changed; empty skips deploy.
+- name: Determine whether the frontend artifact is deployed
+  when: frontend_artifact_uri | default('') | length > 0
+  block:
+    - name: Read the deployed frontend artifact identity
+      ansible.builtin.command:
+        argv:
+          - cat
+          - "/home/{{ ansible_user }}/nuspace/web/.frontend-artifact"
+      register: frontend_current_artifact
+      changed_when: false
+      failed_when: false
 
-- name: Ensure frontend out directory exists with proper permissions
-  ansible.builtin.file:
-    path: "/home/{{ ansible_user }}/nuspace/web/out"
-    state: directory
-    owner: "{{ ansible_user }}"
-    group: "{{ ansible_user }}"
-    mode: '0755'
-  when: frontend_tarball_path | default('') | length > 0
+    - name: Check that the deployed frontend exists
+      ansible.builtin.stat:
+        path: "/home/{{ ansible_user }}/nuspace/web/out/_hosts/root/index.html"
+      register: frontend_current_index
 
-- name: Clear previous static export
-  ansible.builtin.shell: |
-    set -e
-    rm -rf /home/{{ ansible_user }}/nuspace/web/out/*
-  args:
-    executable: /bin/bash
-  when: frontend_tarball_path | default('') | length > 0
+    - name: Compare the desired artifact with the version on the VM
+      ansible.builtin.set_fact:
+        frontend_rollout_needed: >-
+          {{
+            not frontend_current_index.stat.exists
+            or frontend_current_artifact.stdout | trim != frontend_artifact_uri
+          }}
 
-- name: Unpack frontend build from CI runner to VM
-  ansible.builtin.unarchive:
-    src: "{{ frontend_tarball_path }}"
-    dest: "/home/{{ ansible_user }}/nuspace/web/out"
-    remote_src: false
-    owner: "{{ ansible_user }}"
-    group: "{{ ansible_user }}"
-  when: frontend_tarball_path | default('') | length > 0
+- name: Install the pinned frontend artifact
+  when: frontend_rollout_needed | default(false) | bool
+  block:
+    - name: Download the frontend archive to the Ansible controller
+      ansible.builtin.command:
+        argv:
+          - gcloud
+          - storage
+          - cp
+          - "{{ frontend_artifact_uri }}"
+          - "{{ frontend_download_path }}"
+      delegate_to: localhost
+      become: false
 
-# One index.html per host lives under _hosts/ (web/src/lib/hosts); the root
-# host's is always there. The nginx include is in the repo checkout, not here.
-- name: Verify out files were created
-  ansible.builtin.stat:
-    path: "/home/{{ ansible_user }}/nuspace/web/out/_hosts/root/index.html"
-  register: dist_check
-  when: frontend_tarball_path | default('') | length > 0
+    - name: Create a staging directory for the frontend archive
+      ansible.builtin.tempfile:
+        state: directory
+        prefix: nuspace-frontend-
+      register: frontend_staging
 
-- name: Fail if out files are missing
-  ansible.builtin.fail:
-    msg: "Frontend artifact missing _hosts/root/index.html after unpack."
-  when:
-    - frontend_tarball_path | default('') | length > 0
-    - not dist_check.stat.exists
+    - name: Unpack the archive into the staging directory
+      ansible.builtin.unarchive:
+        src: "{{ frontend_download_path }}"
+        dest: "{{ frontend_staging.path }}"
+        remote_src: false
 
-- name: Show frontend deploy success message
-  ansible.builtin.debug:
-    msg: "Frontend static files from CI are deployed under web/out."
-  when: frontend_tarball_path | default('') | length > 0
+    - name: Validate the staged frontend
+      ansible.builtin.stat:
+        path: "{{ frontend_staging.path }}/_hosts/root/index.html"
+      register: frontend_staged_index
+      failed_when: not (frontend_staged_index.stat.isreg | default(false))
 
-- name: Recreate nginx service to pick up new out files
-  ansible.builtin.command: >
+    - name: Ensure rsync is available
+      ansible.builtin.package:
+        name: rsync
+        state: present
+
+    - name: Publish the validated static files without replacing the mounted directory
+      ansible.builtin.command:
+        argv:
+          - rsync
+          - --archive
+          - --delay-updates
+          - --delete-delay
+          - "--chown={{ ansible_user }}:{{ ansible_user }}"
+          - --chmod=D755,F644
+          - "{{ frontend_staging.path }}/"
+          - "/home/{{ ansible_user }}/nuspace/web/out/"
+
+  always:
+    - name: Remove the frontend staging directory
+      ansible.builtin.file:
+        path: "{{ frontend_staging.path }}"
+        state: absent
+      when: frontend_staging is defined and frontend_staging.path is defined
+
+- name: Ensure nginx is running for the deployed frontend
+  ansible.builtin.command: >-
     {{ compose_cmd }} -f /home/{{ ansible_user }}/nuspace/infra/prod.docker-compose.yml
     up --no-deps -d nginx
   when:
     - (nginx_changed | default(false)) | bool or
       (container_analysis is defined and 'nginx' in container_analysis.stdout) or
-      (frontend_tarball_path | default('') | length > 0)
+      (frontend_rollout_needed | default(false)) | bool
 
-# `up -d` leaves an unchanged container running on its old config, and the
-# route-table include (web/nginx/hosts.conf, synced with the repo) changes
-# with the frontend. Reload after the new _hosts/ entries are unpacked; a bad
-# include fails `nginx -t` here and the running config stays in place.
 - name: Reload nginx so it reads the route-table include
-  ansible.builtin.command: >
+  ansible.builtin.command: >-
     {{ compose_cmd }} -f /home/{{ ansible_user }}/nuspace/infra/prod.docker-compose.yml
     exec -T nginx sh -c 'nginx -t && nginx -s reload'
   when:
     - (nginx_changed | default(false)) | bool or
-      (frontend_tarball_path | default('') | length > 0)
+      (frontend_rollout_needed | default(false)) | bool
+
+- name: Record the frontend artifact after a successful reload
+  ansible.builtin.copy:
+    dest: "/home/{{ ansible_user }}/nuspace/web/.frontend-artifact"
+    content: "{{ frontend_artifact_uri }}\n"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: '0644'
+  when: frontend_rollout_needed | default(false) | bool
