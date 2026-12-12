@@ -84,7 +84,7 @@ export function SearchField({
             onValueChange(event.target.value)
           }}
           aria-label="Search Nuspace"
-          placeholder={isHero ? "what is math?" : "Search"}
+          placeholder={isHero ? "What is MATH 251 about?" : "Search"}
           autoComplete="off"
           enterKeyHint="search"
           className={cn(
