@@ -222,27 +222,6 @@ export function FrontDoor() {
         </div>
       </SearchField>
 
-      <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
-        <span className="text-meta text-muted-foreground">Try</span>
-        <ul
-          aria-label="Try searching for"
-          className="flex flex-wrap justify-center gap-1.5"
-        >
-          {SUGGESTED_TERMS.map((term) => (
-            <li key={term}>
-              <Button
-                variant="outline"
-                nativeButton={false}
-                className="rounded-control border-border bg-card px-3 text-meta font-normal text-foreground shadow-none hover:bg-accent hover:text-foreground dark:border-input dark:bg-card dark:hover:bg-accent"
-                render={<Link to="/" search={{ q: term }} />}
-              >
-                {term}
-              </Button>
-            </li>
-          ))}
-        </ul>
-      </div>
-
       <nav
         aria-label="Campus destinations"
         className="mt-10 grid w-full max-w-3xl grid-cols-2 gap-2.5 sm:grid-cols-4"

@@ -90,6 +90,12 @@ export interface ShellOptions {
    */
   search?: ComponentType
   /**
+   * When there is no active search query (`?q=`), strip the header brand,
+   * surface fill, and hairline borders from both header and footer so the
+   * front door sits directly on the page ground.
+   */
+  quietFrontDoor?: boolean
+  /**
    * No header, rail, footer or gutter: a screen that brings its own compact
    * bar and wants the whole viewport, like a Page and its editor.
    */

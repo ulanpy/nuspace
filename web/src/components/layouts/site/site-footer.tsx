@@ -8,9 +8,15 @@ const LINK =
  * right. All three live on the root host; from any other host the router's
  * rewrite links them there.
  */
-export function SiteFooter() {
+export function SiteFooter({ quiet = false }: { quiet?: boolean }) {
   return (
-    <footer className="border-t border-border bg-card text-meta text-muted-foreground">
+    <footer
+      className={
+        quiet
+          ? "bg-transparent text-meta text-muted-foreground"
+          : "border-t border-border bg-card text-meta text-muted-foreground"
+      }
+    >
       <nav
         aria-label="Footer"
         className="mx-auto flex max-w-7xl items-center gap-6 p-4 sm:px-7"

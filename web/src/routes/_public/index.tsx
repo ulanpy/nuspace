@@ -16,7 +16,7 @@ export const Route = createFileRoute("/_public/")({
   validateSearch: searchSchema,
   beforeLoad: ({ context }) =>
     context.queryClient.ensureQueryData(sessionQueryOptions),
-  staticData: { shell: { search: HeaderSearch } },
+  staticData: { shell: { search: HeaderSearch, quietFrontDoor: true } },
   component: SearchRoute,
 })
 

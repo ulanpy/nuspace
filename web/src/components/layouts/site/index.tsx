@@ -1,4 +1,4 @@
-import { Outlet, useMatches } from "@tanstack/react-router"
+import { Outlet, useMatches, useSearch } from "@tanstack/react-router"
 import { useQuery } from "@tanstack/react-query"
 
 import { visibleSections } from "@/lib/shell"
@@ -38,6 +38,11 @@ export function SiteLayout() {
   const { data: session } = useQuery(sessionQueryOptions)
   const user = session?.user ?? null
   const sections = visibleSections(shell.sections, Boolean(session))
+  const searchQuery = useSearch({
+    strict: false,
+    select: (search) => (typeof search.q === "string" ? search.q.trim() : ""),
+  })
+  const quiet = Boolean(shell.quietFrontDoor && !searchQuery)
 
   if (shell.bare) return <Outlet />
 
@@ -53,6 +58,7 @@ export function SiteLayout() {
         centered={shell.centered}
         footerInRail={shell.footerInRail}
         collapseRail={shell.collapseRail}
+        quiet={quiet}
       />
       <div
         className={
@@ -83,7 +89,9 @@ export function SiteLayout() {
           <Outlet />
         </main>
       </div>
-      {shell.footerInRail && !shell.collapseRail ? null : <SiteFooter />}
+      {shell.footerInRail && !shell.collapseRail ? null : (
+        <SiteFooter quiet={quiet} />
+      )}
     </div>
   )
 }

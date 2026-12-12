@@ -28,6 +28,7 @@ export function SiteHeader({
   centered = false,
   footerInRail = false,
   collapseRail = false,
+  quiet = false,
 }: {
   sections?: readonly RailSection[]
   user: CurrentUser | null
@@ -38,9 +39,16 @@ export function SiteHeader({
   centered?: boolean
   footerInRail?: boolean
   collapseRail?: boolean
+  quiet?: boolean
 }) {
   return (
-    <header className="sticky top-0 z-30 border-b border-border bg-card">
+    <header
+      className={
+        quiet
+          ? "sticky top-0 z-30 bg-transparent"
+          : "sticky top-0 z-30 border-b border-border bg-card"
+      }
+    >
       <div
         className={
           centered
@@ -59,22 +67,24 @@ export function SiteHeader({
           />
         ) : null}
 
-        <Link
-          to={brandTo}
-          aria-label={brand}
-          className={
-            centered
-              ? "flex shrink-0 items-center gap-2 rounded-control focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:pl-3"
-              : "flex shrink-0 items-center gap-2 rounded-control px-2 py-1 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none xl:w-44"
-          }
-        >
-          <img src={logoUrl} alt="" aria-hidden className="size-6" />
-          <span
-            className={Search ? "hidden text-title sm:inline" : "text-title"}
+        {!quiet ? (
+          <Link
+            to={brandTo}
+            aria-label={brand}
+            className={
+              centered
+                ? "flex shrink-0 items-center gap-2 rounded-control focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:pl-3"
+                : "flex shrink-0 items-center gap-2 rounded-control px-2 py-1 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none xl:w-44"
+            }
           >
-            {brand}
-          </span>
-        </Link>
+            <img src={logoUrl} alt="" aria-hidden className="size-6" />
+            <span
+              className={Search ? "hidden text-title sm:inline" : "text-title"}
+            >
+              {brand}
+            </span>
+          </Link>
+        ) : null}
 
         {Search ? (
           <div className="ml-2 flex max-w-2xl min-w-0 flex-1 items-center xl:ml-0">
