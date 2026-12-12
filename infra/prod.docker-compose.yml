@@ -62,7 +62,7 @@ services:
 
   fastapi:
     container_name: fastapi
-    image: kamikadze24/fastapi:latest
+    image: ${FASTAPI_IMAGE:?Set FASTAPI_IMAGE to the deployment image}
     cap_add:
       - NET_ADMIN
     networks:
@@ -90,7 +90,7 @@ services:
       - .env:/.env:ro
 
   migrate:
-    image: kamikadze24/fastapi:latest
+    image: ${FASTAPI_IMAGE:?Set FASTAPI_IMAGE to the deployment image}
     container_name: migrate
     networks:
       - nuros

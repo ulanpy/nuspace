@@ -14,6 +14,7 @@ jobs:
       contents: read
     env:
       GCLOUD_VERSION: '472.0.0'
+      FASTAPI_REPOSITORY: kamikadze24/fastapi
       # Keep deploy target values in job env so both ${{ env.* }} expressions
       # and shell $VAR references see the same non-empty values from job start.
       DEPLOY_GCP_PROJECT: ${{ github.ref_name == 'main' && 'nuspace2025' || 'nuspace-staging' }}
@@ -34,6 +35,7 @@ jobs:
               - 'backend/**'
             frontend:
               - 'web/**'
+              - '.github/workflows/deploy.yml'
             nginx:
               - 'infra/nginx/**'
             meilisearch:
@@ -74,24 +76,49 @@ jobs:
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: kamikadze24/fastapi
+          images: ${{ env.FASTAPI_REPOSITORY }}
           tags: |
             type=sha,format=short
             type=raw,value=latest
 
+      - name: Look up FastAPI image for this backend tree
+        id: fastapi_lookup
+        shell: bash
+        run: |
+          image="$FASTAPI_REPOSITORY:$GITHUB_REF_NAME-$(git rev-parse HEAD:backend)"
+          echo "tag=$image" >> "$GITHUB_OUTPUT"
+          if digest=$(docker buildx imagetools inspect "$image" --format '{{.Manifest.Digest}}' 2>&1); then
+            echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          elif [[ "$digest" != *"not found"* && "$digest" != *"manifest unknown"* ]]; then
+            echo "$digest" >&2
+            exit 1
+          fi
+
       # --- Build FastAPI Image ---
       - name: Build and Push FastAPI Image
-        if: steps.changes.outputs.backend == 'true'
+        id: fastapi_build
+        if: steps.fastapi_lookup.outputs.digest == ''
         uses: docker/build-push-action@v5
         with:
           context: backend
           file: backend/Dockerfile
           push: true
-          # Push both sha and latest so Cloud Run Job and VM never drift to a stale :latest
-          tags: ${{ steps.meta.outputs.tags }}
+          tags: ${{ steps.fastapi_lookup.outputs.tag }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=fastapi
           cache-to: type=gha,mode=max,scope=fastapi
+
+      - name: Pin FastAPI deploy image
+        shell: bash
+        env:
+          FASTAPI_DIGEST: ${{ steps.fastapi_build.outputs.digest || steps.fastapi_lookup.outputs.digest }}
+        run: |
+          if [[ ! "$FASTAPI_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "FastAPI image digest missing or invalid" >&2
+            exit 1
+          fi
+          echo "FASTAPI_IMAGE=$FASTAPI_REPOSITORY@$FASTAPI_DIGEST" >> "$GITHUB_ENV"
+          echo "Deploying $FASTAPI_REPOSITORY@$FASTAPI_DIGEST to $DEPLOY_GCP_PROJECT"
 
       - name: Build and Push Postgres WAL-G Image
         if: steps.changes.outputs.compose == 'true'
@@ -205,44 +232,50 @@ jobs:
           gcloud config set project "$DEPLOY_GCP_PROJECT"
 
       - name: Update schedule-sync Cloud Run Job image
-        if: steps.changes.outputs.backend == 'true'
         run: |
           # Keep Cloud Run Job parsers in sync with the FastAPI image (PDF parse → GCS).
           # Job must already exist (terraform apply). Image tag is ignored by Terraform lifecycle.
           # Explicit command avoids start.sh → uvicorn → full Config (job has no .env).
-          if ! gcloud run jobs describe schedule-sync-job \
+          if ! current_image=$(gcloud run jobs describe schedule-sync-job \
             --region=europe-central2 \
-            --project="$DEPLOY_GCP_PROJECT" >/dev/null 2>&1; then
+            --project="$DEPLOY_GCP_PROJECT" \
+            --format='value(spec.template.spec.template.spec.containers[0].image)' 2>/dev/null); then
             echo "schedule-sync-job not found in $DEPLOY_GCP_PROJECT (apply terraform first); skipping image update"
             exit 0
           fi
+          if [ "$current_image" = "$FASTAPI_IMAGE" ] || [ "$current_image" = "docker.io/$FASTAPI_IMAGE" ]; then
+            exit 0
+          fi
           gcloud run jobs update schedule-sync-job \
-            --image="kamikadze24/fastapi:${{ steps.meta.outputs.version }}" \
+            --image="$FASTAPI_IMAGE" \
             --command=/nuros/backend/.venv/bin/python \
             --args=-m,backend.modules.courses.registrar.schedule_sync_job \
             --update-env-vars="PYTHONPATH=/nuros,PYTHONUNBUFFERED=1" \
             --region=europe-central2 \
             --project="$DEPLOY_GCP_PROJECT"
-          echo "Updated schedule-sync-job to kamikadze24/fastapi:${{ steps.meta.outputs.version }}"
+          echo "Updated schedule-sync-job to $FASTAPI_IMAGE"
 
       - name: Update channel-poll Cloud Run Job image
-        if: steps.changes.outputs.backend == 'true'
         run: |
           # Keep the Telegram channel poll job on the FastAPI image. Job must already exist (terraform apply).
-          if ! gcloud run jobs describe channel-poll-job \
+          if ! current_image=$(gcloud run jobs describe channel-poll-job \
             --region=europe-central2 \
-            --project="$DEPLOY_GCP_PROJECT" >/dev/null 2>&1; then
+            --project="$DEPLOY_GCP_PROJECT" \
+            --format='value(spec.template.spec.template.spec.containers[0].image)' 2>/dev/null); then
             echo "channel-poll-job not found in $DEPLOY_GCP_PROJECT (apply terraform first); skipping image update"
             exit 0
           fi
+          if [ "$current_image" = "$FASTAPI_IMAGE" ] || [ "$current_image" = "docker.io/$FASTAPI_IMAGE" ]; then
+            exit 0
+          fi
           gcloud run jobs update channel-poll-job \
-            --image="kamikadze24/fastapi:${{ steps.meta.outputs.version }}" \
+            --image="$FASTAPI_IMAGE" \
             --command=/nuros/backend/.venv/bin/python \
             --args=-m,backend.modules.search.channel_poll_job \
             --update-env-vars="PYTHONPATH=/nuros,PYTHONUNBUFFERED=1" \
             --region=europe-central2 \
             --project="$DEPLOY_GCP_PROJECT"
-          echo "Updated channel-poll-job to kamikadze24/fastapi:${{ steps.meta.outputs.version }}"
+          echo "Updated channel-poll-job to $FASTAPI_IMAGE"
 
       - name: Get VM information and Docker credentials from Secret Manager
         id: secrets
@@ -388,7 +421,7 @@ jobs:
           # Run the Ansible playbook
           cd ansible && ANSIBLE_HOST_KEY_CHECKING=False ansible-playbook playbook.yml \
             --inventory inventory.yml \
-            --extra-vars "docker_image_tag=${{ steps.meta.outputs.version }} ansible_user_var=${{ steps.secrets.outputs.ANSIBLE_USER }} docker_user=${{ steps.secrets.outputs.DOCKER_USERNAME }} docker_pass=${{ steps.secrets.outputs.DOCKER_PASSWORD }} gcp_project=${{ env.DEPLOY_GCP_PROJECT }} github_ref_name=${{ github.ref_name }} backend_changed=${{ steps.changes.outputs.backend }} frontend_changed=${{ steps.changes.outputs.frontend }} nginx_changed=${{ steps.changes.outputs.nginx }} redis_changed=${{ steps.changes.outputs.redis }} rabbitmq_changed=${{ steps.changes.outputs.rabbitmq }} prometheus_changed=${{ steps.changes.outputs.prometheus }} grafana_changed=${{ steps.changes.outputs.grafana }} loki_changed=${{ steps.changes.outputs.loki }} alloy_changed=${{ steps.changes.outputs.alloy }} tempo_changed=${{ steps.changes.outputs.tempo }} pyroscope_changed=${{ steps.changes.outputs.pyroscope }} wg_easy_changed=${{ steps.changes.outputs['wg-easy'] }} meilisearch_changed=${{ steps.changes.outputs.meilisearch }} compose_changed=${{ steps.changes.outputs.compose }} frontend_tarball_path='${{ steps.fe_artifact.outputs.path }}'"
+            --extra-vars "fastapi_image=$FASTAPI_IMAGE deploy_revision=$GITHUB_SHA ansible_user_var=${{ steps.secrets.outputs.ANSIBLE_USER }} docker_user=${{ steps.secrets.outputs.DOCKER_USERNAME }} docker_pass=${{ steps.secrets.outputs.DOCKER_PASSWORD }} gcp_project=${{ env.DEPLOY_GCP_PROJECT }} github_ref_name=${{ github.ref_name }} backend_changed=${{ steps.changes.outputs.backend }} frontend_changed=${{ steps.changes.outputs.frontend }} nginx_changed=${{ steps.changes.outputs.nginx }} redis_changed=${{ steps.changes.outputs.redis }} rabbitmq_changed=${{ steps.changes.outputs.rabbitmq }} prometheus_changed=${{ steps.changes.outputs.prometheus }} grafana_changed=${{ steps.changes.outputs.grafana }} loki_changed=${{ steps.changes.outputs.loki }} alloy_changed=${{ steps.changes.outputs.alloy }} tempo_changed=${{ steps.changes.outputs.tempo }} pyroscope_changed=${{ steps.changes.outputs.pyroscope }} wg_easy_changed=${{ steps.changes.outputs['wg-easy'] }} meilisearch_changed=${{ steps.changes.outputs.meilisearch }} compose_changed=${{ steps.changes.outputs.compose }} frontend_tarball_path='${{ steps.fe_artifact.outputs.path }}'"
 
       - name: Cleanup OS Login SSH key
         if: always()

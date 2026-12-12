@@ -1,9 +1,9 @@
 ---
-- name: Pull latest changes from git repository
+- name: Check out the deployment revision
   ansible.builtin.git:
     repo: "https://github.com/ulanpy/nuspace.git"
     dest: "/home/{{ ansible_user }}/nuspace"
-    version: "{{ github_ref_name | default('main') }}"
+    version: "{{ deploy_revision | default(github_ref_name | default('main')) }}"
     force: yes
 
 

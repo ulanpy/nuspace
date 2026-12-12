@@ -8,7 +8,7 @@
       failed_when: false
       changed_when: false
 
-- name: Pull backend images to ensure freshest tags are present
+- name: Pull the selected backend image
   block:
     - name: Pull fastapi image
       ansible.builtin.shell: |
@@ -21,26 +21,20 @@
 
 - name: Capture freshly pulled backend image IDs
   block:
-    - name: Get latest fastapi image ID
+    - name: Get the selected FastAPI image ID
       ansible.builtin.command:
-        cmd: docker image inspect kamikadze24/fastapi:latest --format='{{"{{.Id}}"}}'
-      register: fastapi_latest_image
-      failed_when: fastapi_latest_image.rc != 0
+        cmd: docker image inspect {{ fastapi_image | quote }} --format='{{"{{.Id}}"}}'
+      register: fastapi_target_image
       changed_when: false
 
     - name: Determine backend rollout requirement
       ansible.builtin.set_fact:
-        fastapi_image_changed: >-
-          {{
-            fastapi_current_image.rc != 0 or
-            fastapi_current_image.stdout.strip() != fastapi_latest_image.stdout.strip()
-          }}
         backend_rollout_needed: >-
           {{
             (backend_changed | default(false)) | bool
             or (container_analysis is defined and 'fastapi' in container_analysis.stdout)
             or fastapi_current_image.rc != 0
-            or fastapi_current_image.stdout.strip() != fastapi_latest_image.stdout.strip()
+            or fastapi_current_image.stdout.strip() != fastapi_target_image.stdout.strip()
           }}
 
 - name: Ensure postgres is up before migrations
