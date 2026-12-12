@@ -106,17 +106,18 @@ function shuffled<T>(items: readonly T[]): T[] {
   return copy
 }
 
-/** The front-door wordmark: Nuspace mark paired with the hero heading. */
+/** The front-door wordmark: the Nuspace mark forms the capital N. */
 function Wordmark() {
   return (
-    <h1 className="flex items-center gap-3.5 text-hero text-foreground">
+    <h1 className="inline-flex items-baseline text-hero text-foreground select-none">
       <img
         src={logoUrl}
         alt=""
         aria-hidden
-        className="size-10 shrink-0 sm:size-11"
+        className="mr-[0.03em] h-[0.72em] w-auto shrink-0 translate-y-[0.01em]"
       />
-      <span>Nuspace</span>
+      <span className="sr-only">N</span>
+      <span>uspace</span>
     </h1>
   )
 }
