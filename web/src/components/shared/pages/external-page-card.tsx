@@ -1,6 +1,11 @@
 import type { ReactNode } from "react"
 import { Link } from "@tanstack/react-router"
-import { ArrowBigDownIcon, ArrowBigUpIcon, BookmarkIcon } from "lucide-react"
+import {
+  BookmarkIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
+  LockIcon,
+} from "lucide-react"
 
 import { useSession } from "@/hooks/use-session"
 import { selectMedia, type Media } from "@/lib/media"
@@ -16,7 +21,6 @@ import { ResilientImage } from "@/components/shared/media/resilient-image"
 import { visibilityLabel } from "@/components/shared/pages/visibilities"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card } from "@/components/ui/card"
 
 export interface ExternalPageCardItem {
   slug: string
@@ -36,10 +40,19 @@ export interface ExternalPageCardItem {
   is_saved?: boolean
 }
 
+function initialsOf(name: string) {
+  const words = name.trim().split(/\s+/).filter(Boolean)
+  const letters =
+    words.length > 1
+      ? `${words[0].charAt(0)}${words[1].charAt(0)}`
+      : name.trim().slice(0, 2)
+  return letters.toUpperCase()
+}
+
 /**
- * Full-width compact Page row with an external left vote rail, smaller 16:9
- * thumbnail, top metadata bar (author link, updated date, optional visibility),
- * title, fixed-height 2-line description, bookmark toggle, and inline actions.
+ * Full-width Page row: vote column, 16:9 thumbnail (initials when there is no
+ * image), title, one-line description, meta line, bookmark toggle and inline
+ * actions. The whole row is the link target.
  */
 export function ExternalPageCard({
   page,
@@ -47,6 +60,7 @@ export function ExternalPageCard({
   showOwner = false,
   interactive = true,
   showEngagement = interactive,
+  headingAs = "h2",
   actions,
 }: {
   page: ExternalPageCardItem
@@ -54,6 +68,7 @@ export function ExternalPageCard({
   showOwner?: boolean
   interactive?: boolean
   showEngagement?: boolean
+  headingAs?: "h2" | "h3"
   actions?: ReactNode
 }) {
   const session = useSession()
@@ -69,10 +84,13 @@ export function ExternalPageCard({
     ? `${page.owner_user.name} ${page.owner_user.surname}`.trim()
     : ""
   const ownerHandle = page.owner_user?.handle ?? null
-  const showAuthor = showOwner && ownerFullName.length > 0
+  const showAuthor =
+    showOwner && ownerFullName.length > 0 && ownerFullName !== page.name.trim()
+  const showMembersOnly = showVisibility && page.visibility === "internal"
   const updatedLabel = page.updated_at
-    ? `Updated ${formatCampusDate(page.updated_at)}`
+    ? formatCampusDate(page.updated_at)
     : null
+  const Heading = headingAs
 
   const handleVote = (target: -1 | 1) => {
     if (!session) {
@@ -91,43 +109,44 @@ export function ExternalPageCard({
     saveMutation.mutate({ slug: page.slug, saved: !isSaved })
   }
 
+  const upvoteLabel = session
+    ? myVote === 1
+      ? `Remove upvote from ${page.name}`
+      : `Upvote ${page.name}`
+    : `Sign in to upvote ${page.name}`
+
+  const downvoteLabel = session
+    ? myVote === -1
+      ? `Remove downvote from ${page.name}`
+      : `Downvote ${page.name}`
+    : `Sign in to downvote ${page.name}`
+
   return (
-    <div className="flex items-center gap-2 sm:gap-2.5">
+    <div className="relative flex min-w-0 flex-col gap-2.5 overflow-hidden rounded-panel border bg-card p-3 focus-within:ring-2 focus-within:ring-ring/50 hover:bg-accent/40 sm:flex-row sm:items-start sm:gap-4">
       {showEngagement ? (
-        <div
-          className="flex w-9 shrink-0 flex-col items-center gap-0.5"
+        <fieldset
+          className="relative z-10 m-0 hidden w-10 shrink-0 flex-col items-center self-center border-0 p-0 sm:flex"
           aria-label="Votes"
         >
           <Button
             type="button"
             size="icon-xs"
             variant="ghost"
-            aria-label={
-              session
-                ? myVote === 1
-                  ? `Remove upvote from ${page.name}`
-                  : `Upvote ${page.name}`
-                : `Sign in to upvote ${page.name}`
-            }
+            aria-label={upvoteLabel}
             aria-pressed={myVote === 1}
             title={session ? "Upvote" : "Sign in to vote"}
             className={cn(
-              "text-muted-foreground hover:text-primary",
+              "text-muted-foreground",
               myVote === 1 && "text-primary"
             )}
             onClick={() => handleVote(1)}
           >
-            <ArrowBigUpIcon
-              aria-hidden
-              className={cn(myVote === 1 && "fill-current")}
-            />
+            <ChevronUpIcon aria-hidden />
           </Button>
           <span
             className={cn(
-              "min-w-5 text-center text-xs font-semibold tabular-nums",
-              myVote === 1 && "text-primary",
-              myVote === -1 && "text-destructive",
-              myVote === 0 && "text-foreground/80"
+              "text-title tabular-nums",
+              myVote !== 0 && "text-primary"
             )}
           >
             {voteScore}
@@ -136,142 +155,179 @@ export function ExternalPageCard({
             type="button"
             size="icon-xs"
             variant="ghost"
-            aria-label={
-              session
-                ? myVote === -1
-                  ? `Remove downvote from ${page.name}`
-                  : `Downvote ${page.name}`
-                : `Sign in to downvote ${page.name}`
-            }
+            aria-label={downvoteLabel}
             aria-pressed={myVote === -1}
             title={session ? "Downvote" : "Sign in to vote"}
             className={cn(
-              "text-muted-foreground hover:text-destructive",
-              myVote === -1 && "text-destructive"
+              "text-muted-foreground",
+              myVote === -1 && "text-primary"
             )}
             onClick={() => handleVote(-1)}
           >
-            <ArrowBigDownIcon
-              aria-hidden
-              className={cn(myVote === -1 && "fill-current")}
-            />
+            <ChevronDownIcon aria-hidden />
           </Button>
-        </div>
+        </fieldset>
       ) : null}
 
-      <Card className="relative min-w-0 flex-1 gap-0 p-3 transition-shadow duration-(--duration-fast) focus-within:ring-2 focus-within:ring-ring hover:shadow-md">
-        <div className="flex items-start gap-3">
-          <div className="aspect-video w-24 shrink-0 self-center overflow-hidden rounded-md border border-border/60 bg-page/10 sm:w-28">
-            <ResilientImage
-              src={bannerUrl}
-              alt={`${page.name} thumbnail`}
-              containerClassName="size-full"
-              fallback={
-                <span className="block size-full bg-page/10" aria-hidden />
-              }
-            />
-          </div>
-
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <div className="flex h-5 min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-              {showAuthor ? (
-                ownerHandle ? (
-                  <Link
-                    to="/my/u/$handle"
-                    params={{ handle: ownerHandle }}
-                    className="relative z-10 max-w-44 truncate rounded-xs font-medium text-foreground/85 underline-offset-4 transition-colors hover:text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                  >
-                    {ownerFullName}
-                  </Link>
-                ) : (
-                  <span className="max-w-44 truncate font-medium text-foreground/85">
-                    {ownerFullName}
-                  </span>
-                )
-              ) : null}
-              {showAuthor && updatedLabel ? (
-                <span aria-hidden className="shrink-0">
-                  ·
-                </span>
-              ) : null}
-              {updatedLabel ? (
-                <time
-                  dateTime={page.updated_at}
-                  className="shrink-0 truncate tabular-nums"
-                >
-                  {updatedLabel}
-                </time>
-              ) : null}
-              {showVisibility && page.visibility ? (
-                <Badge
-                  variant="outline"
-                  className="h-4.5 shrink-0 px-1.5 text-[11px] leading-none"
-                >
-                  {visibilityLabel(page.visibility)}
-                </Badge>
-              ) : null}
-            </div>
-
-            <h3 className="h-6 min-w-0 truncate text-base/6 font-semibold tracking-tight">
-              {interactive ? (
+      <div className="flex min-w-0 flex-1 items-start gap-3 sm:flex-row-reverse sm:gap-4">
+        <div className="flex min-w-0 flex-1 flex-col gap-1 overflow-hidden">
+          <div className="flex h-5 min-w-0 flex-nowrap items-center gap-1.5 text-meta text-muted-foreground">
+            {showAuthor ? (
+              ownerHandle ? (
                 <Link
-                  to="/my/p/$slug"
-                  params={{ slug: page.slug }}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="after:absolute after:inset-0 focus-visible:outline-none"
+                  to="/my/u/$handle"
+                  params={{ handle: ownerHandle }}
+                  className="relative z-10 max-w-44 min-w-0 truncate rounded-tile hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                 >
-                  {page.name}
+                  {ownerFullName}
                 </Link>
               ) : (
-                page.name
-              )}
-            </h3>
-
-            <p className="line-clamp-2 h-10 text-sm/5 text-muted-foreground">
-              {page.description ?? ""}
-            </p>
+                <span className="max-w-44 min-w-0 truncate">
+                  {ownerFullName}
+                </span>
+              )
+            ) : null}
+            {showAuthor && updatedLabel ? (
+              <span aria-hidden className="shrink-0">
+                ·
+              </span>
+            ) : null}
+            {updatedLabel ? (
+              <time
+                dateTime={page.updated_at}
+                className="min-w-0 truncate tabular-nums"
+              >
+                {updatedLabel}
+              </time>
+            ) : null}
+            {showMembersOnly ? (
+              <Badge variant="outline" className="shrink-0">
+                <LockIcon aria-hidden className="size-3" />
+                {visibilityLabel("internal")}
+              </Badge>
+            ) : null}
           </div>
 
-          {showEngagement || actions ? (
-            <div className="relative z-10 flex shrink-0 items-start gap-1">
-              {showEngagement ? (
-                <Button
-                  type="button"
-                  size="icon-sm"
-                  variant="ghost"
-                  aria-label={
-                    session
-                      ? isSaved
-                        ? `Remove ${page.name} from saved`
-                        : `Save ${page.name}`
-                      : `Sign in to save ${page.name}`
-                  }
-                  aria-pressed={isSaved}
-                  title={
-                    session
-                      ? isSaved
-                        ? "Saved"
-                        : "Save"
-                      : "Sign in to save"
-                  }
-                  className={cn(
-                    "text-muted-foreground hover:text-foreground",
-                    isSaved && "text-primary hover:text-primary"
-                  )}
-                  onClick={handleToggleSave}
-                >
-                  <BookmarkIcon
-                    aria-hidden
-                    className={cn("size-4", isSaved && "fill-current")}
-                  />
-                </Button>
-              ) : null}
-              {actions}
-            </div>
-          ) : null}
+          <Heading className="h-6 min-w-0 truncate text-title">
+            {interactive ? (
+              <Link
+                to="/my/p/$slug"
+                params={{ slug: page.slug }}
+                className="after:absolute after:inset-0 after:rounded-panel focus-visible:outline-none"
+              >
+                {page.name}
+              </Link>
+            ) : (
+              page.name
+            )}
+          </Heading>
+
+          <p className="line-clamp-2 h-10 text-body text-muted-foreground">
+            {page.description ?? ""}
+          </p>
         </div>
-      </Card>
+
+        <div className="aspect-video w-20 shrink-0 overflow-hidden rounded-tile bg-muted sm:w-28 sm:self-center">
+          <ResilientImage
+            src={bannerUrl}
+            alt={`${page.name} thumbnail`}
+            containerClassName="size-full"
+            fallback={
+              <span
+                aria-hidden
+                className="grid size-full place-items-center bg-muted text-title text-muted-foreground"
+              >
+                {initialsOf(page.name)}
+              </span>
+            }
+          />
+        </div>
+      </div>
+
+      {showEngagement || actions ? (
+        <div className="relative z-10 flex items-center justify-between gap-2 border-t border-border pt-2 sm:shrink-0 sm:items-start sm:justify-end sm:gap-1 sm:border-t-0 sm:pt-0">
+          {showEngagement ? (
+            <fieldset
+              className="m-0 inline-flex items-center gap-0.5 rounded-control border border-border bg-muted/40 p-0.5 sm:hidden"
+              aria-label="Votes"
+            >
+              <Button
+                type="button"
+                size="icon-sm"
+                variant="ghost"
+                aria-label={upvoteLabel}
+                aria-pressed={myVote === 1}
+                title={session ? "Upvote" : "Sign in to vote"}
+                className={cn(
+                  "size-8 text-muted-foreground",
+                  myVote === 1 && "text-primary"
+                )}
+                onClick={() => handleVote(1)}
+              >
+                <ChevronUpIcon aria-hidden />
+              </Button>
+              <span
+                className={cn(
+                  "min-w-6 text-center text-body font-medium tabular-nums",
+                  myVote !== 0 && "text-primary"
+                )}
+              >
+                {voteScore}
+              </span>
+              <Button
+                type="button"
+                size="icon-sm"
+                variant="ghost"
+                aria-label={downvoteLabel}
+                aria-pressed={myVote === -1}
+                title={session ? "Downvote" : "Sign in to vote"}
+                className={cn(
+                  "size-8 text-muted-foreground",
+                  myVote === -1 && "text-primary"
+                )}
+                onClick={() => handleVote(-1)}
+              >
+                <ChevronDownIcon aria-hidden />
+              </Button>
+            </fieldset>
+          ) : (
+            <span className="sm:hidden" />
+          )}
+
+          <div className="flex shrink-0 items-center gap-1">
+            {showEngagement ? (
+              <Button
+                type="button"
+                size="icon-sm"
+                variant="ghost"
+                aria-label={
+                  session
+                    ? isSaved
+                      ? `Remove ${page.name} from saved`
+                      : `Save ${page.name}`
+                    : `Sign in to save ${page.name}`
+                }
+                aria-pressed={isSaved}
+                title={
+                  session ? (isSaved ? "Saved" : "Save") : "Sign in to save"
+                }
+                className={cn(
+                  "size-9 sm:size-8",
+                  "text-muted-foreground",
+                  isSaved && "text-primary hover:text-primary"
+                )}
+                onClick={handleToggleSave}
+              >
+                <BookmarkIcon
+                  aria-hidden
+                  className={cn("size-4", isSaved && "fill-current")}
+                />
+              </Button>
+            ) : null}
+            {actions}
+          </div>
+        </div>
+      ) : null}
     </div>
   )
 }

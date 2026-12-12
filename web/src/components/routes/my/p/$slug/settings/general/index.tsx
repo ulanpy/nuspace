@@ -1,10 +1,12 @@
-import { useState, type ReactNode } from "react"
+import { useState } from "react"
 import { useNavigate } from "@tanstack/react-router"
-import { CameraIcon, CheckIcon, Trash2Icon } from "lucide-react"
+import { CameraIcon, Loader2Icon, Trash2Icon } from "lucide-react"
 import { toast } from "sonner"
 
 import { apiErrorMessage } from "@/api/errors"
 import { ConfirmDialog } from "@/components/shared/confirm-dialog"
+import { FormActions } from "@/components/shared/form/form-actions"
+import { FormField } from "@/components/shared/form/form-field"
 import { EditBannerDialog } from "@/components/shared/media/edit-banner-dialog"
 import { ResilientImage } from "@/components/shared/media/resilient-image"
 import type { ImageDraftChoice } from "@/components/shared/media/use-cropped-image-draft"
@@ -18,7 +20,6 @@ import {
   ItemActions,
   ItemContent,
   ItemDescription,
-  ItemGroup,
   ItemTitle,
 } from "@/components/ui/item"
 import { Textarea } from "@/components/ui/textarea"
@@ -35,30 +36,6 @@ import {
   type PageVisibilityValue,
 } from "@/lib/pages"
 import { slugSchema } from "@/lib/slug"
-
-function FieldRow({
-  label,
-  description,
-  children,
-}: {
-  label: string
-  description?: ReactNode
-  children: ReactNode
-}) {
-  return (
-    <Item variant="muted">
-      <ItemContent>
-        <ItemTitle>{label}</ItemTitle>
-        {description ? (
-          <ItemDescription className="line-clamp-none">
-            {description}
-          </ItemDescription>
-        ) : null}
-        <div className="mt-2">{children}</div>
-      </ItemContent>
-    </Item>
-  )
-}
 
 function RenameWarning({ from, to }: { from: string; to: string }) {
   const hostname = window.location.hostname
@@ -119,16 +96,17 @@ export function GeneralSettings({ page }: { page: PageEntity }) {
     (canEditName && cleanName !== page.name) ||
     (canEditDescription &&
       (cleanDescription || null) !== (page.description ?? null)) ||
-    (canEditSlug && cleanSlug !== page.slug)
+    (canEditSlug && cleanSlug !== page.slug) ||
+    (canEditVisibility && visibility !== page.visibility)
 
   const saveDetails = (update: PageUpdate) => {
-    const loading = toast.loading("Saving page…")
+    const loading = toast.loading("Saving changes…")
     updatePage.mutate(
       { slug: page.slug, id: page.id, body: update, items: [] },
       {
         onSuccess: (result) => {
           setPendingRename(null)
-          toast.success("Page updated.", { id: loading })
+          toast.success("Changes saved.", { id: loading })
           const currentSlug = result.entity.slug ?? page.slug
           if (currentSlug !== page.slug) {
             void navigate({
@@ -139,7 +117,7 @@ export function GeneralSettings({ page }: { page: PageEntity }) {
           }
         },
         onError: (error) => {
-          toast.error(apiErrorMessage(error, "Could not save. Try again."), {
+          toast.error(apiErrorMessage(error, "Couldn't save. Try again."), {
             id: loading,
           })
         },
@@ -157,6 +135,9 @@ export function GeneralSettings({ page }: { page: PageEntity }) {
     ) {
       update.description = cleanDescription || null
     }
+    if (canEditVisibility && visibility !== page.visibility) {
+      update.visibility = visibility
+    }
     if (canEditSlug && cleanSlug !== page.slug) {
       update.slug = cleanSlug
       setPendingRename(update)
@@ -165,33 +146,15 @@ export function GeneralSettings({ page }: { page: PageEntity }) {
     if (Object.keys(update).length > 0) saveDetails(update)
   }
 
-  const saveVisibility = (next: PageVisibilityValue) => {
-    if (next === visibility || !canEditVisibility) return
-    const previous = visibility
-    setVisibility(next)
-    updatePage.mutate(
-      { slug: page.slug, id: page.id, body: { visibility: next }, items: [] },
-      {
-        onSuccess: () => {
-          toast.success("Visibility updated.")
-        },
-        onError: (error) => {
-          setVisibility(previous)
-          toast.error(
-            apiErrorMessage(error, "Could not change visibility. Try again.")
-          )
-        },
-      }
-    )
-  }
-
   const saveBanner = async (choice: ImageDraftChoice) => {
     if (choice.kind === "unchanged") {
       setBannerDialogOpen(false)
       return
     }
     const deletedIds = existingBanner ? [existingBanner.id] : undefined
-    const update: PageUpdate = deletedIds ? { media_ids_to_delete: deletedIds } : {}
+    const update: PageUpdate = deletedIds
+      ? { media_ids_to_delete: deletedIds }
+      : {}
     const items =
       choice.kind === "upload" ? toPageUploadItems([], [choice.file]) : []
 
@@ -208,130 +171,131 @@ export function GeneralSettings({ page }: { page: PageEntity }) {
       setBannerDialogOpen(false)
     } catch (error) {
       toast.error(
-        apiErrorMessage(error, "Could not update thumbnail. Try again.")
+        apiErrorMessage(error, "Couldn't update thumbnail. Try again.")
       )
     }
   }
 
-  const detailsActions =
-    canEditName || canEditDescription || canEditSlug ? (
-      <Button
-        type="button"
-        size="sm"
-        disabled={
-          cleanName.length === 0 ||
-          Boolean(slugError) ||
-          !hasDetailChanges ||
-          updatePage.isPending
-        }
-        onClick={handleSaveDetails}
-      >
-        <CheckIcon aria-hidden />
-        Save
-      </Button>
-    ) : undefined
+  const canEditAny =
+    canEditName || canEditDescription || canEditSlug || canEditVisibility
 
   return (
     <>
-      <SettingsSection title="Page" actions={detailsActions}>
-        <ItemGroup>
-          <FieldRow label="Name">
+      <SettingsSection title="Page">
+        <form
+          className="space-y-5 rounded-panel border bg-card p-4"
+          onSubmit={(event) => {
+            event.preventDefault()
+            handleSaveDetails()
+          }}
+        >
+          <FormField label="Name" htmlFor="page-name">
             <Input
+              id="page-name"
               value={name}
-              aria-label="Page name"
               disabled={!canEditName}
               onChange={(event) => setName(event.target.value)}
             />
-          </FieldRow>
+          </FormField>
 
-          <FieldRow
+          <FormField
             label="Description"
-            description="Shown on Page cards and link previews."
+            htmlFor="page-description"
+            optional
+            helper="Shown on Page cards and link previews."
           >
             <Textarea
+              id="page-description"
               value={description}
-              aria-label="Page description"
               rows={2}
               maxLength={300}
               disabled={!canEditDescription}
               onChange={(event) => setDescription(event.target.value)}
             />
-          </FieldRow>
+          </FormField>
 
-          <Item variant="muted">
-            <ItemContent>
-              <ItemTitle>Address</ItemTitle>
-              <ItemDescription className="line-clamp-none">
-                Global link at{" "}
-                {pageAddress(cleanSlug || "...", window.location.hostname)}
-              </ItemDescription>
-
-              <Input
-                value={slug}
-                aria-label="Page address"
-                aria-invalid={Boolean(slugError)}
-                disabled={!canEditSlug}
-                autoComplete="off"
-                spellCheck={false}
-                className="mt-2 max-w-60 bg-background"
-                onChange={(event) => setSlug(event.target.value.toLowerCase())}
-              />
-
-              {slugError ? (
-                <p className="mt-1.5 text-xs text-destructive">{slugError}</p>
-              ) : null}
-            </ItemContent>
-          </Item>
-
-          <Item variant="muted">
-            <div className="aspect-video w-28 shrink-0 overflow-hidden rounded-md border border-border bg-page/10">
-              <ResilientImage
-                src={existingBanner?.url ?? null}
-                alt="Page thumbnail"
-                containerClassName="size-full"
-                fallback={
-                  <span aria-hidden className="block size-full bg-page/10" />
-                }
-              />
-            </div>
-            <ItemContent>
-              <ItemTitle>Thumbnail</ItemTitle>
-              <ItemDescription className="line-clamp-none">
-                Recommended: 640 × 360 px (16:9).
-              </ItemDescription>
-            </ItemContent>
-            <ItemActions className="ml-auto">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setBannerDialogOpen(true)}
-              >
-                <CameraIcon aria-hidden />
-                Edit thumbnail
-              </Button>
-            </ItemActions>
-          </Item>
+          <FormField
+            label="Address"
+            htmlFor="page-address"
+            helper={`Global link at ${pageAddress(cleanSlug || "...", window.location.hostname)}`}
+            error={slugError}
+          >
+            <Input
+              id="page-address"
+              value={slug}
+              aria-invalid={Boolean(slugError)}
+              disabled={!canEditSlug}
+              autoComplete="off"
+              spellCheck={false}
+              className="max-w-60"
+              onChange={(event) => setSlug(event.target.value.toLowerCase())}
+            />
+          </FormField>
 
           {canEditVisibility ? (
-            <Item variant="muted">
-              <ItemContent>
-                <ItemTitle id="page-visibility-label">Visibility</ItemTitle>
-                <ItemDescription className="line-clamp-none">
-                  {visibilityCopy(visibility).description}
-                </ItemDescription>
-              </ItemContent>
-              <ItemActions className="ml-auto">
-                <VisibilityPicker
-                  value={visibility}
-                  onValueChange={saveVisibility}
-                  disabled={updatePage.isPending}
-                  idPrefix="page-visibility-label"
-                />
-              </ItemActions>
-            </Item>
+            <FormField
+              label="Visibility"
+              htmlFor="page-visibility"
+              helper={visibilityCopy(visibility).description}
+            >
+              <VisibilityPicker
+                value={visibility}
+                onValueChange={setVisibility}
+                disabled={updatePage.isPending}
+                idPrefix="page-visibility"
+              />
+            </FormField>
           ) : null}
-        </ItemGroup>
+
+          {canEditAny ? (
+            <FormActions>
+              <Button
+                type="submit"
+                disabled={
+                  cleanName.length === 0 ||
+                  Boolean(slugError) ||
+                  !hasDetailChanges ||
+                  updatePage.isPending
+                }
+              >
+                {updatePage.isPending ? (
+                  <Loader2Icon className="animate-spin" aria-hidden />
+                ) : null}
+                Save changes
+              </Button>
+            </FormActions>
+          ) : null}
+        </form>
+      </SettingsSection>
+
+      <SettingsSection title="Thumbnail">
+        <Item variant="muted">
+          <div className="aspect-video w-28 shrink-0 overflow-hidden rounded-tile border border-border bg-page/10">
+            <ResilientImage
+              src={existingBanner?.url ?? null}
+              alt="Page thumbnail"
+              containerClassName="size-full"
+              fallback={
+                <span aria-hidden className="block size-full bg-page/10" />
+              }
+            />
+          </div>
+          <ItemContent>
+            <ItemDescription className="line-clamp-none">
+              Recommended: 640 × 360 px (16:9).
+            </ItemDescription>
+          </ItemContent>
+          <ItemActions className="ml-auto">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setBannerDialogOpen(true)}
+            >
+              <CameraIcon aria-hidden />
+              Edit thumbnail
+            </Button>
+          </ItemActions>
+        </Item>
       </SettingsSection>
 
       {page.permissions.can_delete ? (
@@ -395,7 +359,7 @@ export function GeneralSettings({ page }: { page: PageEntity }) {
             },
             onError: (error) => {
               toast.error(
-                apiErrorMessage(error, "Could not delete Page. Try again.")
+                apiErrorMessage(error, "Couldn't delete Page. Try again.")
               )
             },
           })
@@ -407,7 +371,7 @@ export function GeneralSettings({ page }: { page: PageEntity }) {
         onOpenChange={(open) => {
           if (!open) setPendingRename(null)
         }}
-        title="Change this page's address?"
+        title="Change this Page's address?"
         description={
           pendingRename?.slug ? (
             <RenameWarning from={page.slug} to={pendingRename.slug} />

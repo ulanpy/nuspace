@@ -1,23 +1,29 @@
 import type { ReactNode } from "react"
 
-import { PageHeader } from "@/components/shared/page/header"
+import {
+  PageHeader,
+  type PageHeaderBack,
+} from "@/components/shared/page/header"
 import { cn } from "@/lib/utils"
 
 interface PageProps {
   /** Omit on a page that brings its own heading, e.g. the landing hero. */
   title?: ReactNode
   description?: ReactNode
-  eyebrow?: ReactNode
   actions?: ReactNode
-  /** Drawn to the left of the title block. See `PageHeader`'s `media`. */
+  /** Replaces the site tile left of the title. See `PageHeader`'s `media`. */
   media?: ReactNode
+  /** Hide the site tile left of the title. Defaults to shown. */
+  mark?: boolean
+  /** A small back link above the title, to the parent screen. */
+  back?: PageHeaderBack
   /**
    * `prose` caps the body at `max-w-3xl` for pages that are read rather than
-   * scanned, and centres that column. `wide` leaves the body uncapped inside
-   * the box.
+   * scanned, and centres that column. `wide` caps the outer box at `max-w-7xl`
+   * (default). `full` spans the full viewport width (e.g. Schedule builder).
    */
-  width?: "wide" | "prose"
-  /** For the centred header on the public pages; nothing else needs it. */
+  width?: "wide" | "prose" | "full"
+  /** Extra classes for the header box. */
   headerClassName?: string
   className?: string
   children: ReactNode
@@ -46,27 +52,35 @@ interface PageProps {
 export function Page({
   title,
   description,
-  eyebrow,
   actions,
   media,
+  mark,
+  back,
   width = "wide",
   headerClassName,
   className,
   children,
 }: PageProps) {
-  // `media` counts: a page whose only header content is an avatar has a header.
-  const hasHeader = Boolean(title ?? description ?? eyebrow ?? actions ?? media)
+  // `media` and `back` count: a page whose only header content is an avatar or a back link has a header.
+  const hasHeader = Boolean(title ?? description ?? actions ?? media ?? back)
   const column = width === "prose" && "mx-auto max-w-3xl"
 
   return (
-    <div className={cn("mx-auto w-full max-w-7xl", className)}>
+    <div
+      className={cn(
+        "mx-auto w-full",
+        width !== "full" && "max-w-7xl",
+        className
+      )}
+    >
       {hasHeader && (
         <PageHeader
           title={title}
           description={description}
-          eyebrow={eyebrow}
           actions={actions}
           media={media}
+          mark={mark}
+          back={back}
           className={cn(headerClassName, column)}
         />
       )}

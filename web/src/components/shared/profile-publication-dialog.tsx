@@ -81,7 +81,10 @@ export function ProfilePublicationDialog({
               : "Refresh the page to review the current profile publication terms."}
           </DialogDescription>
         </DialogHeader>
-        <label htmlFor={handleId} className="grid gap-1.5 text-sm font-medium">
+        <label
+          htmlFor={handleId}
+          className="grid gap-1.5 text-body font-medium"
+        >
           Profile handle
           <Input
             id={handleId}
@@ -95,15 +98,15 @@ export function ProfilePublicationDialog({
             }}
           />
         </label>
-        <p className="text-sm text-muted-foreground">
+        <p className="text-meta text-muted-foreground">
           You can change the handle before sharing it with this audience.
         </p>
         {error || handleError ? (
-          <p role="alert" className="text-sm text-destructive">
+          <p role="alert" className="text-meta text-destructive">
             {error ?? handleError}
           </p>
         ) : null}
-        <p className="text-sm text-muted-foreground">
+        <p className="text-meta text-muted-foreground">
           You can change visibility in settings. Read the{" "}
           <Link
             to="/privacy"

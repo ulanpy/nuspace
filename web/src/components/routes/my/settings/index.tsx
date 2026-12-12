@@ -1,25 +1,19 @@
 import { useState } from "react"
-import { Link, useNavigate } from "@tanstack/react-router"
+import { useNavigate } from "@tanstack/react-router"
 import { useQuery } from "@tanstack/react-query"
-import { ArrowLeftIcon, CheckIcon } from "lucide-react"
+import { Loader2Icon } from "lucide-react"
 import { toast } from "sonner"
 
 import { apiErrorMessage } from "@/api/errors"
 import { EventNotificationsItem } from "@/components/routes/my/settings/event-notifications"
+import { FormActions } from "@/components/shared/form/form-actions"
+import { FormField } from "@/components/shared/form/form-field"
 import { Page } from "@/components/shared/page"
-import { PageAction } from "@/components/shared/page/action"
+import { QueryError } from "@/components/shared/query/boundary"
 import { VisibilityPicker } from "@/components/shared/pages/visibility-picker"
 import { ProfilePublicationDialog } from "@/components/shared/profile-publication-dialog"
 import { SettingsSection } from "@/components/shared/settings/settings-section"
 import { TelegramLink } from "@/components/shared/telegram/telegram-link"
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
@@ -67,8 +61,10 @@ function ProfileSettingsBody({ settings }: { settings: ProfileSettings }) {
       ? "Handle cannot be empty."
       : (parsedHandle.error.issues[0]?.message ?? "That handle can't be used.")
 
+  const handleChanged = cleanHandle !== savedHandle
+
   const saveHandle = async () => {
-    if (!parsedHandle.success) return
+    if (!parsedHandle.success || !handleChanged) return
     setHandleServerError(null)
     try {
       const next = await updateProfile.mutateAsync({
@@ -76,15 +72,17 @@ function ProfileSettingsBody({ settings }: { settings: ProfileSettings }) {
       })
       setSavedHandle(next.handle)
       setHandle(next.handle)
-      toast.success("Handle saved.")
+      toast.success("Changes saved.")
       void navigate({
         to: "/my/u/$handle",
         params: { handle: next.handle },
       })
     } catch (error) {
-      setHandleServerError(
-        apiErrorMessage(error, "Could not update handle. Try again.")
+      const message = apiErrorMessage(
+        error,
+        "Couldn't save changes. Try again."
       )
+      setHandleServerError(message)
     }
   }
 
@@ -102,7 +100,7 @@ function ProfileSettingsBody({ settings }: { settings: ProfileSettings }) {
         },
         onError: (error) => {
           toast.error(
-            apiErrorMessage(error, "Could not update visibility. Try again.")
+            apiErrorMessage(error, "Couldn't update visibility. Try again.")
           )
         },
       }
@@ -111,108 +109,75 @@ function ProfileSettingsBody({ settings }: { settings: ProfileSettings }) {
 
   return (
     <>
-      <Breadcrumb className="mb-3">
-        <BreadcrumbList>
-          <BreadcrumbItem>
-            <BreadcrumbLink
-              render={
-                <Link to="/my/u/$handle" params={{ handle: savedHandle }} />
+      <Page
+        title="Profile settings"
+        description={`${me.name} · ${me.email}`}
+        back={{
+          label: "Back to Profile",
+          to: "/my/u/$handle",
+          params: { handle: savedHandle },
+        }}
+        width="prose"
+      >
+        <SettingsSection title="Handle and visibility">
+          <form
+            className="space-y-5 rounded-panel border bg-card p-4"
+            onSubmit={(event) => {
+              event.preventDefault()
+              void saveHandle()
+            }}
+          >
+            <FormField
+              label="Handle"
+              htmlFor="profile-handle"
+              helper={`Your Profile address: ${profileAddress(cleanHandle || "...", window.location.hostname)}`}
+              error={handleError}
+            >
+              <Input
+                id="profile-handle"
+                value={handle}
+                aria-invalid={Boolean(handleError)}
+                autoComplete="off"
+                spellCheck={false}
+                className="max-w-60"
+                onChange={(event) => {
+                  setHandle(event.target.value.toLowerCase())
+                  setHandleServerError(null)
+                }}
+              />
+            </FormField>
+
+            <FormField
+              label="Visibility"
+              htmlFor="profile-visibility"
+              helper={
+                visibility === "private"
+                  ? `Hidden from People and returns 404 at /u/${savedHandle}.`
+                  : PROFILE_VISIBILITY_COPY[visibility]
               }
             >
-              Profile
-            </BreadcrumbLink>
-          </BreadcrumbItem>
-          <BreadcrumbSeparator />
-          <BreadcrumbItem>
-            <BreadcrumbPage>Profile Settings</BreadcrumbPage>
-          </BreadcrumbItem>
-        </BreadcrumbList>
-      </Breadcrumb>
+              <VisibilityPicker
+                value={visibility}
+                onValueChange={saveVisibility}
+                disabled={updateProfile.isPending}
+                idPrefix="profile-visibility"
+              />
+            </FormField>
 
-      <Page
-        title="Profile Settings"
-        description={`${me.name} · ${me.email}`}
-        actions={
-          <PageAction
-            icon={ArrowLeftIcon}
-            variant="secondary"
-            to="/my/u/$handle"
-            params={{ handle: savedHandle }}
-          >
-            Back to Profile
-          </PageAction>
-        }
-      >
-        <SettingsSection title="Profile">
-          <ItemGroup>
-            <Item variant="muted">
-              <ItemContent>
-                <ItemTitle>Handle</ItemTitle>
-                <ItemDescription className="line-clamp-none">
-                  Your Profile address at{" "}
-                  {profileAddress(
-                    cleanHandle || "...",
-                    window.location.hostname
-                  )}
-                </ItemDescription>
-
-                <Input
-                  value={handle}
-                  aria-label="Profile handle"
-                  aria-invalid={Boolean(handleError)}
-                  autoComplete="off"
-                  spellCheck={false}
-                  className="mt-2 max-w-60 bg-background"
-                  onChange={(event) => {
-                    setHandle(event.target.value.toLowerCase())
-                    setHandleServerError(null)
-                  }}
-                />
-
-                {handleError ? (
-                  <p className="mt-1.5 text-xs text-destructive">
-                    {handleError}
-                  </p>
+            <FormActions>
+              <Button
+                type="submit"
+                disabled={
+                  !handleChanged || Boolean(handleError) || updateProfile.isPending
+                }
+              >
+                {updateProfile.isPending ? (
+                  <Loader2Icon className="animate-spin" aria-hidden />
                 ) : null}
-              </ItemContent>
-              <ItemActions className="ml-auto">
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={
-                    Boolean(handleError) ||
-                    cleanHandle === savedHandle ||
-                    updateProfile.isPending
-                  }
-                  onClick={() => {
-                    void saveHandle()
-                  }}
-                >
-                  <CheckIcon aria-hidden />
-                  Save
-                </Button>
-              </ItemActions>
-            </Item>
-
-            <Item variant="muted">
-              <ItemContent>
-                <ItemTitle id="profile-visibility-label">Visibility</ItemTitle>
-                <ItemDescription className="line-clamp-none">
-                  {visibility === "private"
-                    ? `Hidden from People and returns 404 at /u/${savedHandle}.`
-                    : PROFILE_VISIBILITY_COPY[visibility]}
-                </ItemDescription>
-              </ItemContent>
-              <ItemActions className="ml-auto">
-                <VisibilityPicker
-                  value={visibility}
-                  onValueChange={saveVisibility}
-                  disabled={updateProfile.isPending}
-                  idPrefix="profile-visibility-label"
-                />
-              </ItemActions>
-            </Item>
-          </ItemGroup>
+                Save changes
+              </Button>
+            </FormActions>
+          </form>
         </SettingsSection>
 
         <SettingsSection title="Notifications">
@@ -249,10 +214,10 @@ export function ProfileSettingsScreen() {
 
   if (settingsQuery.isPending) {
     return (
-      <Page title="Profile Settings">
+      <Page title="Profile settings" width="prose">
         <div className="space-y-4">
-          <Skeleton className="h-28 w-full rounded-xl" />
-          <Skeleton className="h-24 w-full rounded-xl" />
+          <Skeleton className="h-28 w-full rounded-panel" />
+          <Skeleton className="h-24 w-full rounded-panel" />
         </div>
       </Page>
     )
@@ -260,10 +225,14 @@ export function ProfileSettingsScreen() {
 
   if (settingsQuery.isError || !settingsQuery.data) {
     return (
-      <Page title="Profile Settings">
-        <p className="text-sm text-destructive">
-          Could not load your profile settings. Try refreshing the page.
-        </p>
+      <Page title="Profile settings" width="prose">
+        <QueryError
+          title="Couldn't load your profile settings"
+          error={settingsQuery.error}
+          onRetry={() => {
+            void settingsQuery.refetch()
+          }}
+        />
       </Page>
     )
   }

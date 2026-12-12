@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import type { ReactNode } from "react"
+import { Link } from "@tanstack/react-router"
 import {
   ArrowLeftIcon,
   CalendarPlusIcon,
@@ -10,6 +11,7 @@ import {
   PencilIcon,
   Share2Icon,
   Trash2Icon,
+  UserIcon,
   UsersIcon,
 } from "lucide-react"
 
@@ -19,12 +21,16 @@ import {
   eventGoogleCalendarUrl,
   eventPolicyLabel,
   formatEventDateRange,
+  formatEventDay,
+  formatEventTime,
   getEventTiming,
 } from "@/lib/events"
 import { selectMedia } from "@/lib/media/functions"
-import { cn, formatCampusDate, formatCampusTime } from "@/lib/utils"
+import { cn } from "@/lib/utils"
+import { ExternalLink } from "@/components/shared/external-link"
 import { Markdown } from "@/components/shared/markdown/renderer"
 import { ResilientImage } from "@/components/shared/media/resilient-image"
+import { QueryError } from "@/components/shared/query/boundary"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { BOARD_CORK, BOARD_FRAME, PAPER_GRAIN } from "./board-style"
@@ -57,7 +63,7 @@ function BoardDialog({
         aria-labelledby={labelledBy}
         showCloseButton={false}
         style={BOARD_FRAME}
-        className="top-0 left-0 flex h-dvh max-h-none w-full max-w-none translate-0 flex-col gap-0 overflow-hidden rounded-none bg-transparent p-1.5 text-sm shadow-2xl ring-1 ring-black/50 sm:top-1/2 sm:left-1/2 sm:h-auto sm:max-h-[90dvh] sm:max-w-3xl sm:-translate-1/2 sm:rounded-2xl sm:p-3"
+        className="top-0 left-0 flex h-dvh max-h-none w-full max-w-none translate-0 flex-col gap-0 overflow-hidden rounded-none bg-transparent p-1.5 text-body shadow-2xl ring-1 ring-black/50 sm:top-1/2 sm:left-1/2 sm:h-auto sm:max-h-[90dvh] sm:max-w-3xl sm:-translate-1/2 sm:rounded-2xl sm:p-3"
       >
         <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-none sm:rounded-lg">
           <div aria-hidden className="absolute inset-0" style={BOARD_CORK} />
@@ -73,13 +79,13 @@ function BoardDialog({
 }
 
 const BAR_BUTTON =
-  "text-stone-100 hover:bg-white/15 hover:text-white aria-expanded:bg-white/15"
+  "text-board-bar-foreground hover:bg-white/15 hover:text-board-bar-foreground focus-visible:ring-2 focus-visible:ring-board-bar-foreground aria-expanded:bg-white/15"
 
 function BackToBoard({ onClose }: { onClose: () => void }) {
   return (
     <Button
       variant="ghost"
-      className={cn("-ml-1 h-11 sm:h-9", BAR_BUTTON)}
+      className={cn("-ml-1 h-11 sm:h-10", BAR_BUTTON)}
       onClick={onClose}
     >
       <ArrowLeftIcon aria-hidden />
@@ -95,7 +101,7 @@ function SheetPin() {
       aria-hidden
       className="absolute -top-2 left-1/2 -ml-2 size-4 rounded-full"
       style={{
-        backgroundColor: "#e5484d",
+        backgroundColor: "var(--board-pin)",
         backgroundImage:
           "radial-gradient(circle at 32% 28%, rgb(255 255 255 / 0.8), transparent 45%)",
         boxShadow:
@@ -166,6 +172,11 @@ export function EventDialog({
     .map((media) => media.url)
   const flyer = selectMedia(event.media, "carousel")
 
+  const organiserName = [event.creator.name, event.creator.surname]
+    .filter(Boolean)
+    .join(" ")
+  const organiserHandle = event.creator.handle
+
   const copyLink = () => {
     navigator.clipboard
       .writeText(canonicalUrl())
@@ -181,30 +192,34 @@ export function EventDialog({
       .catch(() => undefined)
   }
 
-  const stampParts = [
+  const timingLabel =
     timing.kind === "upcoming"
       ? `${timing.label} ${timing.detail}`
-      : `${timing.label} · ${timing.detail}`,
-    eventPolicyLabel(event.policy),
-    ...(event.tag === "regular" ? [] : [event.tag]),
-  ]
+      : `${timing.label} · ${timing.detail}`
+
+  const timingBadgeClass =
+    timing.kind === "ongoing"
+      ? "border-board-live/40 bg-board-live/10 text-board-live"
+      : timing.kind === "finished"
+        ? "border-board-rule bg-board-placeholder/70 text-board-ink-subtle"
+        : "border-primary/35 bg-primary/10 text-primary"
 
   return (
     <BoardDialog onClose={onClose} labelledBy="event-title">
-      <div className="relative flex items-center gap-2 px-1.5 py-2 sm:px-2.5">
+      <div className="relative flex items-center gap-2 border-b border-black/25 bg-board-bar p-2 sm:px-3">
         <BackToBoard onClose={onClose} />
         <Button
           variant="ghost"
           aria-label={copied ? "Link copied" : "Copy event link"}
           onClick={copyLink}
-          className={cn("ml-auto size-11 sm:size-8", BAR_BUTTON)}
+          className={cn("ml-auto size-11 sm:size-10", BAR_BUTTON)}
         >
           {copied ? <CheckIcon aria-hidden /> : <Share2Icon aria-hidden />}
         </Button>
       </div>
 
-      <div className="relative min-h-0 flex-1 overflow-y-auto px-2 pt-3 pb-5 sm:px-7">
-        <article className="relative mx-auto max-w-2xl bg-[#fffdf8] px-4 py-5 text-stone-900 shadow-[0_1px_1px_rgb(0_0_0/0.35),0_18px_28px_-10px_rgb(0_0_0/0.7)] sm:rotate-[-0.4deg] sm:p-6">
+      <div className="relative min-h-0 flex-1 overflow-y-auto px-2 pt-4 pb-5 sm:px-7">
+        <article className="board-sheet relative mx-auto max-w-2xl bg-board-paper px-4 py-5 text-board-ink shadow-[0_1px_1px_rgb(0_0_0/0.35),0_18px_28px_-10px_rgb(0_0_0/0.7)] sm:rotate-[-0.4deg] sm:p-6">
           <SheetPin />
           <div
             aria-hidden
@@ -220,7 +235,7 @@ export function EventDialog({
                   alt={`Poster for ${event.name}`}
                 />
               ) : (
-                <div className="relative aspect-3/4 overflow-hidden bg-stone-200 shadow-[0_1px_2px_rgb(0_0_0/0.3)] ring-1 ring-stone-900/10">
+                <div className="relative aspect-3/4 overflow-hidden bg-board-placeholder shadow-[0_1px_2px_rgb(0_0_0/0.3)] ring-1 ring-board-ink/10">
                   {flyer ? (
                     <ResilientImage
                       src={flyer.url}
@@ -238,67 +253,108 @@ export function EventDialog({
             </div>
 
             <div className="min-w-0 space-y-2">
-              <p className="text-[11px] font-semibold tracking-[0.14em] text-stone-500 uppercase">
+              <p className="text-caption font-semibold tracking-[0.14em] text-board-ink-subtle uppercase">
                 {event.type}
               </p>
               <DialogTitle
                 id="event-title"
-
-                className="font-serif text-2xl/tight font-bold text-balance sm:text-3xl"
+                className="font-serif text-display text-balance"
               >
                 {event.name}
               </DialogTitle>
 
-              <ul className="space-y-1.5 pt-1 text-sm">
+              <ul className="space-y-1.5 pt-1 text-body">
                 <li className="flex items-start gap-2">
                   <ClockIcon
-                    className="mt-0.5 size-4 shrink-0 text-stone-500"
+                    className="mt-0.5 size-4 shrink-0 text-board-ink-subtle"
                     aria-hidden
                   />
                   <span>
                     {isRecruitment
-                      ? `Apply by ${formatCampusDate(event.end_datetime)}, ${formatCampusTime(event.end_datetime)}`
-                      : `${formatEventDateRange(event.start_datetime, event.end_datetime)}, ${formatCampusTime(event.start_datetime)}`}
+                      ? `Apply by ${formatEventDay(event.end_datetime)}, ${formatEventTime(event.end_datetime)}`
+                      : formatEventDateRange(
+                          event.start_datetime,
+                          event.end_datetime,
+                          now
+                        )}{" "}
+                    <span className="text-meta text-board-ink-subtle">
+                      (Almaty)
+                    </span>
                   </span>
                 </li>
                 <li className="flex items-start gap-2">
                   <MapPinIcon
-                    className="mt-0.5 size-4 shrink-0 text-stone-500"
+                    className="mt-0.5 size-4 shrink-0 text-board-ink-subtle"
                     aria-hidden
                   />
                   <span>{event.place}</span>
                 </li>
+                {organiserName && (
+                  <li className="flex items-start gap-2">
+                    <UserIcon
+                      className="mt-0.5 size-4 shrink-0 text-board-ink-subtle"
+                      aria-hidden
+                    />
+                    <span>
+                      Hosted by{" "}
+                      {organiserHandle ? (
+                        <Link
+                          to="/my/u/$handle"
+                          params={{ handle: organiserHandle }}
+                          className="font-medium text-primary underline-offset-3 hover:underline focus-visible:ring-2 focus-visible:ring-board-ink focus-visible:outline-none"
+                        >
+                          {organiserName}
+                        </Link>
+                      ) : (
+                        organiserName
+                      )}
+                    </span>
+                  </li>
+                )}
                 {!isRecruitment && (
                   <li className="flex items-start gap-2">
                     <UsersIcon
-                      className="mt-0.5 size-4 shrink-0 text-stone-500"
+                      className="mt-0.5 size-4 shrink-0 text-board-ink-subtle"
                       aria-hidden
                     />
-                    <span>{event.attendees_count} going</span>
+                    <span className="tabular-nums">
+                      {event.attendees_count} going
+                    </span>
                   </li>
                 )}
               </ul>
 
-              <p className="pt-1">
-                <span className="inline-block -rotate-1 border border-stone-400/70 px-1.5 py-0.5 text-[11px] font-semibold tracking-wide uppercase">
-                  {stampParts.join(" · ")}
+              <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                <span
+                  className={cn(
+                    "inline-flex items-center rounded-tile border px-2 py-0.5 text-caption font-semibold",
+                    timingBadgeClass
+                  )}
+                >
+                  {timingLabel}
                 </span>
-              </p>
+                <span className="inline-flex items-center rounded-tile border border-board-rule-strong/50 bg-board-note px-2 py-0.5 text-caption font-medium text-board-ink-muted">
+                  {eventPolicyLabel(event.policy)}
+                </span>
+                {event.tag !== "regular" && (
+                  <span className="inline-flex items-center rounded-tile border border-board-rule-strong/50 bg-board-paper px-2 py-0.5 text-caption font-medium text-board-ink-muted capitalize">
+                    {event.tag}
+                  </span>
+                )}
+              </div>
             </div>
           </div>
 
           {event.description && (
-            <div className="relative mt-5 space-y-2 border-t border-dashed border-stone-300 pt-4">
-              <h2 className="font-serif text-base font-bold">
-                About this event
-              </h2>
-              <Markdown className="text-stone-700">
+            <div className="relative mt-5 space-y-2 border-t border-dashed border-board-rule pt-4">
+              <h2 className="font-serif text-title">About this event</h2>
+              <Markdown className="text-board-ink-muted">
                 {event.description}
               </Markdown>
             </div>
           )}
 
-          <p className="relative mt-5 border-t border-dashed border-stone-300 pt-3 text-[11px] break-all text-stone-500">
+          <p className="relative mt-5 border-t border-dashed border-board-rule pt-3 text-caption break-all text-board-ink-subtle">
             {window.location.host}
             {window.location.pathname}
           </p>
@@ -311,11 +367,11 @@ export function EventDialog({
         canEdit ||
         canDelete ||
         deleteError) && (
-        <div className="relative border-t border-black/25 bg-black/15 px-2 py-3 sm:px-3">
+        <div className="board-sheet relative border-t border-black/25 bg-board-bar px-2 py-3 sm:px-3">
           {deleteError && (
             <p
               role="alert"
-              className="mb-2 rounded bg-red-950/60 px-2 py-1 text-sm text-red-100"
+              className="mb-2 rounded-control bg-board-paper px-2.5 py-1.5 text-body text-destructive"
             >
               {deleteError}
             </p>
@@ -325,12 +381,12 @@ export function EventDialog({
               <Button
                 disabled={isTogglingGoing}
                 aria-pressed={event.is_going}
-                title={event.is_going ? "Tap to cancel" : undefined}
+                title={event.is_going ? "Mark as not going" : undefined}
                 onClick={onToggleGoing}
                 className={cn(
-                  "h-11 w-full bg-stone-50 text-stone-900 hover:bg-white sm:w-auto",
+                  "h-11 w-full sm:w-auto",
                   event.is_going &&
-                    "bg-emerald-200 text-emerald-950 hover:bg-emerald-100"
+                    "bg-success text-success-foreground hover:bg-success/90"
                 )}
               >
                 {event.is_going && <CheckIcon aria-hidden />}
@@ -340,40 +396,33 @@ export function EventDialog({
             {actions.registerAt && (
               <Button
                 nativeButton={false}
-                className="h-11 w-full bg-stone-50 text-stone-900 hover:bg-white sm:w-auto"
+                variant="secondary"
+                className="h-11 w-full sm:w-auto"
                 render={
-                  <a
-                    href={actions.registerAt}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
+                  <ExternalLink href={actions.registerAt} hideIcon>
                     <ExternalLinkIcon aria-hidden />
                     Register
-                  </a>
+                  </ExternalLink>
                 }
               />
             )}
             {actions.calendar && (
               <Button
                 nativeButton={false}
-                variant="outline"
-                className="h-11 w-full border-stone-100/30 bg-transparent text-stone-100 hover:bg-white/10 hover:text-white sm:w-auto"
+                variant="secondary"
+                className="h-11 w-full sm:w-auto"
                 render={
-                  <a
-                    href={eventGoogleCalendarUrl(event)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
+                  <ExternalLink href={eventGoogleCalendarUrl(event)} hideIcon>
                     <CalendarPlusIcon aria-hidden />
                     Add to calendar
-                  </a>
+                  </ExternalLink>
                 }
               />
             )}
             {canEdit && (
               <Button
-                variant="ghost"
-                className="h-11 w-full text-stone-200 hover:bg-white/10 hover:text-white sm:w-auto"
+                variant="secondary"
+                className="h-11 w-full sm:w-auto"
                 onClick={onEdit}
               >
                 <PencilIcon aria-hidden />
@@ -382,8 +431,8 @@ export function EventDialog({
             )}
             {canDelete && (
               <Button
-                variant="ghost"
-                className="h-11 w-full text-red-200 hover:bg-red-950/40 hover:text-red-100 sm:w-auto"
+                variant="destructive"
+                className="h-11 w-full sm:w-auto"
                 onClick={onDelete}
               >
                 <Trash2Icon aria-hidden />
@@ -399,27 +448,59 @@ export function EventDialog({
   )
 }
 
-/** What the dialog says when the event cannot be opened. */
+/** What the dialog says when the event does not exist (404). */
 export function EventUnavailableDialog({ onClose }: { onClose: () => void }) {
   return (
     <BoardDialog onClose={onClose} labelledBy="event-unavailable">
-      <div className="relative flex items-center gap-2 px-1.5 py-2 sm:px-2.5">
+      <div className="relative flex items-center gap-2 border-b border-black/25 bg-board-bar p-2 sm:px-3">
         <BackToBoard onClose={onClose} />
       </div>
-      <div className="relative px-2 pt-3 pb-8 sm:px-7">
-        <article className="relative mx-auto max-w-md bg-[#fffdf8] px-4 py-6 text-stone-900 shadow-[0_1px_1px_rgb(0_0_0/0.35),0_18px_28px_-10px_rgb(0_0_0/0.7)] sm:px-6">
+      <div className="relative px-2 pt-4 pb-8 sm:px-7">
+        <article className="board-sheet relative mx-auto max-w-md bg-board-paper px-4 py-6 text-board-ink shadow-[0_1px_1px_rgb(0_0_0/0.35),0_18px_28px_-10px_rgb(0_0_0/0.7)] sm:px-6">
           <SheetPin />
           <DialogTitle
             id="event-unavailable"
-
-            className="font-serif text-2xl/tight font-bold"
+            className="font-serif text-headline"
           >
-            This event isn’t here
+            This event isn’t available
           </DialogTitle>
-          <p className="mt-2 text-stone-700">
-            It may have been taken down, or the link is wrong. The board has
-            everything that is up.
+          <p className="mt-2 text-board-ink-muted">
+            It may have been removed, or the link is wrong. Go back to the board
+            to see current events.
           </p>
+        </article>
+      </div>
+    </BoardDialog>
+  )
+}
+
+/** What the dialog says when loading the event failed for a network or server reason. */
+export function EventErrorDialog({
+  error,
+  onRetry,
+  onClose,
+}: {
+  error: unknown
+  onRetry: () => void
+  onClose: () => void
+}) {
+  return (
+    <BoardDialog onClose={onClose} labelledBy="event-load-error">
+      <div className="relative flex items-center gap-2 border-b border-black/25 bg-board-bar p-2 sm:px-3">
+        <BackToBoard onClose={onClose} />
+      </div>
+      <div className="relative px-2 pt-4 pb-8 sm:px-7">
+        <article className="board-sheet relative mx-auto max-w-md bg-board-paper px-4 py-6 text-board-ink shadow-[0_1px_1px_rgb(0_0_0/0.35),0_18px_28px_-10px_rgb(0_0_0/0.7)] sm:px-6">
+          <SheetPin />
+          <DialogTitle id="event-load-error" className="sr-only">
+            Couldn’t load event
+          </DialogTitle>
+          <QueryError
+            title="Couldn’t load event"
+            error={error}
+            onRetry={onRetry}
+            className="border-0 bg-transparent px-0 py-2"
+          />
         </article>
       </div>
     </BoardDialog>

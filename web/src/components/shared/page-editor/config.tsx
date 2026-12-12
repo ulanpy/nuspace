@@ -13,6 +13,7 @@ import { Accordion, type AccordionProps } from "./blocks/Accordion"
 import { Button, type ButtonProps } from "./blocks/Button"
 import { Callout, type CalloutProps } from "./blocks/Callout"
 import { Card, type CardProps } from "./blocks/Card"
+import { CodeBlock, type CodeBlockProps } from "./blocks/CodeBlock"
 import { Divider, type DividerProps } from "./blocks/Divider"
 import { Flex, type FlexProps } from "./blocks/Flex"
 import { Grid, type GridProps } from "./blocks/Grid"
@@ -23,6 +24,7 @@ import { LinkTree, type LinkTreeProps } from "./blocks/LinkTree"
 import { RichText, type RichTextProps } from "./blocks/RichText"
 import { Space, type SpaceProps } from "./blocks/Space"
 import { Stats, type StatsProps } from "./blocks/Stats"
+import { Table, type TableProps } from "./blocks/Table"
 import { Text, type TextProps } from "./blocks/Text"
 import { Video, type VideoProps } from "./blocks/Video"
 
@@ -31,6 +33,7 @@ type PageComponents = {
   Button: ButtonProps
   Callout: CalloutProps
   Card: CardProps
+  CodeBlock: CodeBlockProps
   Divider: DividerProps
   Flex: FlexProps
   Grid: GridProps
@@ -41,6 +44,7 @@ type PageComponents = {
   RichText: RichTextProps
   Space: SpaceProps
   Stats: StatsProps
+  Table: TableProps
   Text: TextProps
   Video: VideoProps
 }
@@ -87,6 +91,7 @@ export const pageEditorConfig: PageEditorConfig = {
     Button: Button,
     Callout: Callout,
     Card: Card,
+    CodeBlock: CodeBlock,
     Divider: Divider,
     Flex: Flex,
     Grid: Grid,
@@ -97,6 +102,7 @@ export const pageEditorConfig: PageEditorConfig = {
     RichText: RichText,
     Space: Space,
     Stats: Stats,
+    Table: Table,
     Text: Text,
     Video: Video,
   },
@@ -106,12 +112,12 @@ export const pageEditorConfig: PageEditorConfig = {
       title: "Layout",
     },
     typography: {
-      components: ["Heading", "Text", "RichText", "Callout"],
+      components: ["Heading", "Text", "RichText", "Callout", "CodeBlock"],
       title: "Typography",
     },
     actions: { components: ["Button", "Hero", "LinkTree"], title: "Actions" },
     media: { components: ["Image", "Video"], title: "Media" },
-    other: { components: ["Card", "Stats", "Accordion"], title: "Other" },
+    other: { components: ["Card", "Stats", "Accordion", "Table"], title: "Other" },
   },
   root: {
     fields: {

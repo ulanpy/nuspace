@@ -65,7 +65,7 @@ function EditAvatarDialogBody({
             fallback={
               <span
                 aria-hidden
-                className="grid size-full place-items-center bg-page/15 text-2xl font-semibold text-page"
+                className="grid size-full place-items-center bg-page/15 text-headline text-page"
               >
                 {initials}
               </span>
@@ -110,7 +110,9 @@ function EditAvatarDialogBody({
           ) : null}
         </div>
 
-        {error ? <p className="text-xs text-destructive">{error}</p> : null}
+        {error ? (
+          <p className="text-caption text-destructive">{error}</p>
+        ) : null}
       </div>
 
       <DialogFooter>

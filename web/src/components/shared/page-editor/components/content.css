@@ -1,0 +1,582 @@
+/*
+  Page-content styles shared between the Puck editor canvas (editor.tsx) and the
+  published page renderer (page-renderer.tsx). Covers RichText live-preview math,
+  adaptive RichText code styling, Table blocks, and CodeBlock syntax highlighting.
+*/
+
+/* --- Math (KaTeX + @tiptap/extension-mathematics) ---------------------- */
+
+.tiptap-mathematics-render {
+  border-radius: 4px;
+  transition:
+    outline-color 140ms ease,
+    background-color 140ms ease;
+}
+
+.tiptap-mathematics-render--editable {
+  cursor: pointer;
+}
+
+.tiptap-mathematics-render--editable:hover {
+  background-color: color-mix(
+    in srgb,
+    var(--nuspace-accent, #1d4ed8) 8%,
+    transparent
+  );
+  outline: 1px dashed
+    color-mix(in srgb, var(--nuspace-accent, #1d4ed8) 45%, transparent);
+  outline-offset: 2px;
+}
+
+.tiptap-mathematics-render[data-type="inline-math"] {
+  display: inline;
+  padding: 0 2px;
+}
+
+.tiptap-mathematics-render[data-type="block-math"],
+.nuspace-math-block {
+  display: block;
+  text-align: center;
+  margin: 0.9em 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.25em 0;
+}
+
+.nuspace-math-inline {
+  display: inline;
+}
+
+.nuspace-math-inline .katex,
+.nuspace-math-block .katex,
+.tiptap-mathematics-render .katex {
+  font-size: 1.05em;
+}
+
+/*
+  Puck's RichTextEditor CSS sets `.rich-text * { white-space: pre-wrap }` and
+  index.css sets `* { overflow-wrap: anywhere }`, which collapses KaTeX's
+  `width: min-content` containers into 1-character vertical columns.
+*/
+.nuspace-richtext .rich-text .katex,
+.nuspace-richtext .rich-text .katex *,
+.puck-editor-shell .rich-text .katex,
+.puck-editor-shell .rich-text .katex *,
+.tiptap-mathematics-render .katex,
+.tiptap-mathematics-render .katex *,
+.nuspace-math-inline .katex,
+.nuspace-math-inline .katex *,
+.nuspace-math-block .katex,
+.nuspace-math-block .katex * {
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+.inline-math-error,
+.block-math-error {
+  font-family: ui-monospace, monospace;
+  color: hsl(359.5 71.1% 47.3%);
+  background-color: color-mix(in srgb, hsl(359.5 71.1% 47.3%) 8%, transparent);
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+}
+
+/* Floating LaTeX editor popover */
+.nuspace-math-popover {
+  position: fixed;
+  z-index: 1000;
+  width: min(360px, calc(100vw - 16px));
+  padding: 12px;
+  border-radius: 10px;
+  background-color: hsl(194.7 100% 99.6%);
+  color: hsl(215.8 37.5% 12.9%);
+  border: 1px solid hsl(214 22.4% 82.8%);
+  box-shadow: 0 12px 28px -8px rgba(15, 23, 42, 0.22);
+  font-family: var(--puck-font-family, "Inter", sans-serif);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dark .nuspace-math-popover,
+.puck-editor-shell.dark .nuspace-math-popover {
+  background-color: hsl(215.8 30.1% 13.7%);
+  color: hsl(214 36.4% 92.8%);
+  border-color: hsl(215.8 20.7% 24.2%);
+  box-shadow: 0 12px 28px -8px rgba(2, 6, 23, 0.55);
+}
+
+.nuspace-math-popover-header {
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0.78;
+}
+
+.nuspace-math-popover-input {
+  width: 100%;
+  box-sizing: border-box;
+  font-family: ui-monospace, monospace;
+  font-size: 13px;
+  line-height: 1.5;
+  padding: 7px 9px;
+  border-radius: 6px;
+  border: 1px solid hsl(213.9 23.1% 78%);
+  background-color: hsl(214 80.7% 98.4%);
+  color: inherit;
+  outline: none;
+  resize: vertical;
+}
+
+.dark .nuspace-math-popover-input,
+.puck-editor-shell.dark .nuspace-math-popover-input {
+  border-color: hsl(215.8 20.8% 31.8%);
+  background-color: hsl(215.8 40.9% 7.6%);
+}
+
+.nuspace-math-popover-input:focus {
+  border-color: hsl(24.6 97.6% 45.6%);
+}
+
+.nuspace-math-popover-preview {
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background-color: hsl(214 40.1% 93.4%);
+  overflow-x: auto;
+  display: flex;
+  align-items: center;
+}
+
+.dark .nuspace-math-popover-preview,
+.puck-editor-shell.dark .nuspace-math-popover-preview {
+  background-color: hsl(215.8 20.1% 17.4%);
+}
+
+.nuspace-math-popover-preview--block {
+  justify-content: center;
+}
+
+.nuspace-math-popover-preview--empty {
+  font-size: 12px;
+  opacity: 0.58;
+}
+
+.nuspace-math-popover-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.nuspace-math-popover-btn {
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 5px 10px;
+  border-radius: 6px;
+  border: 1px solid hsl(214 22.4% 82.8%);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.dark .nuspace-math-popover-btn,
+.puck-editor-shell.dark .nuspace-math-popover-btn {
+  border-color: hsl(215.8 20.7% 24.2%);
+}
+
+.nuspace-math-popover-btn:hover {
+  background-color: hsl(214 40.1% 93.4%);
+}
+
+.dark .nuspace-math-popover-btn:hover,
+.puck-editor-shell.dark .nuspace-math-popover-btn:hover {
+  background-color: hsl(215.8 20.1% 17.4%);
+}
+
+.nuspace-math-popover-btn--primary {
+  background-color: hsl(217.3 68.2% 41.8%);
+  border-color: hsl(217.3 68.2% 41.8%);
+  color: hsl(214 80.7% 98.4%);
+}
+
+.nuspace-math-popover-btn--primary:hover {
+  background-color: hsl(217.3 68.2% 34%);
+}
+
+.nuspace-math-popover-btn--danger {
+  border-color: transparent;
+  color: hsl(359.5 71.1% 47.3%);
+}
+
+.dark .nuspace-math-popover-btn--danger,
+.puck-editor-shell.dark .nuspace-math-popover-btn--danger {
+  color: hsl(4.4 81.9% 64.9%);
+}
+
+/* --- Adaptive RichText code & inline code ------------------------------- */
+
+.nuspace-richtext code,
+.nuspace-inline-code {
+  background-color: color-mix(in srgb, currentColor 7%, transparent);
+  border: 1px solid color-mix(in srgb, currentColor 11%, transparent);
+  padding: 0.1em 0.35em;
+  border-radius: 0.3rem;
+  font-family: ui-monospace, monospace;
+  font-size: 0.88em;
+}
+
+.nuspace-richtext pre {
+  background-color: color-mix(in srgb, currentColor 6%, transparent);
+  border: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+  padding: 0.95em 1.1em;
+  border-radius: 0.55rem;
+  overflow-x: auto;
+  margin: 0 0 1em;
+}
+
+.nuspace-richtext pre code {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: 0.88em;
+  line-height: 1.6;
+}
+
+.nuspace-richtext strong,
+.nuspace-richtext b {
+  font-weight: 600;
+}
+
+/* --- CodeBlock block ---------------------------------------------------- */
+
+.nuspace-codeblock {
+  overflow: hidden;
+  font-family: ui-monospace, monospace;
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+
+.nuspace-codeblock--dark {
+  background-color: #0f172a;
+  color: #e2e8f0;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+}
+
+.nuspace-codeblock--light {
+  background-color: #f8fafc;
+  color: #0f172a;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+}
+
+.nuspace-codeblock-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 14px;
+  font-size: 12px;
+}
+
+.nuspace-codeblock--dark .nuspace-codeblock-header {
+  background-color: rgba(255, 255, 255, 0.04);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.nuspace-codeblock--light .nuspace-codeblock-header {
+  background-color: rgba(15, 23, 42, 0.035);
+  border-bottom: 1px solid rgba(15, 23, 42, 0.1);
+}
+
+.nuspace-codeblock-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.nuspace-codeblock-filename {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nuspace-codeblock-lang {
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  padding: 2px 7px;
+  border-radius: 5px;
+}
+
+.nuspace-codeblock--dark .nuspace-codeblock-lang {
+  background-color: rgba(148, 163, 184, 0.16);
+  color: #cbd5e1;
+}
+
+.nuspace-codeblock--light .nuspace-codeblock-lang {
+  background-color: rgba(15, 23, 42, 0.07);
+  color: #475569;
+}
+
+.nuspace-codeblock-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--puck-font-family, "Inter", sans-serif);
+  font-size: 12px;
+  font-weight: 500;
+  padding: 4px 9px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0.8;
+  transition:
+    opacity 140ms ease,
+    background-color 140ms ease;
+}
+
+.nuspace-codeblock-copy:hover {
+  opacity: 1;
+}
+
+.nuspace-codeblock--dark .nuspace-codeblock-copy:hover {
+  background-color: rgba(255, 255, 255, 0.08);
+  border-color: rgba(148, 163, 184, 0.25);
+}
+
+.nuspace-codeblock--light .nuspace-codeblock-copy:hover {
+  background-color: rgba(15, 23, 42, 0.06);
+  border-color: rgba(15, 23, 42, 0.15);
+}
+
+.nuspace-codeblock-body {
+  display: flex;
+  align-items: stretch;
+  overflow-x: auto;
+  padding: 14px 0;
+}
+
+.nuspace-codeblock-gutter {
+  flex-shrink: 0;
+  user-select: none;
+  -webkit-user-select: none;
+  text-align: right;
+  padding: 0 14px 0 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.nuspace-codeblock--dark .nuspace-codeblock-gutter {
+  color: rgba(148, 163, 184, 0.55);
+  border-right: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+.nuspace-codeblock--light .nuspace-codeblock-gutter {
+  color: rgba(71, 85, 105, 0.6);
+  border-right: 1px solid rgba(15, 23, 42, 0.09);
+}
+
+.nuspace-codeblock-gutter span {
+  display: block;
+}
+
+.nuspace-codeblock-pre {
+  margin: 0;
+  padding: 0 18px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: visible;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  white-space: pre;
+}
+
+.nuspace-codeblock-pre code {
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  white-space: pre;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+/* Syntax tokens — Dark theme */
+.nuspace-codeblock--dark .hljs-comment,
+.nuspace-codeblock--dark .hljs-quote {
+  color: #94a3b8;
+  font-style: italic;
+}
+
+.nuspace-codeblock--dark .hljs-keyword,
+.nuspace-codeblock--dark .hljs-selector-tag,
+.nuspace-codeblock--dark .hljs-literal {
+  color: #c084fc;
+}
+
+.nuspace-codeblock--dark .hljs-string,
+.nuspace-codeblock--dark .hljs-attr,
+.nuspace-codeblock--dark .hljs-template-variable {
+  color: #86efac;
+}
+
+.nuspace-codeblock--dark .hljs-number,
+.nuspace-codeblock--dark .hljs-symbol,
+.nuspace-codeblock--dark .hljs-bullet {
+  color: #fbbf24;
+}
+
+.nuspace-codeblock--dark .hljs-title,
+.nuspace-codeblock--dark .hljs-section,
+.nuspace-codeblock--dark .hljs-title\.function_ {
+  color: #60a5fa;
+}
+
+.nuspace-codeblock--dark .hljs-built_in,
+.nuspace-codeblock--dark .hljs-type,
+.nuspace-codeblock--dark .hljs-title\.class_ {
+  color: #2dd4bf;
+}
+
+.nuspace-codeblock--dark .hljs-variable,
+.nuspace-codeblock--dark .hljs-params,
+.nuspace-codeblock--dark .hljs-property {
+  color: #e2e8f0;
+}
+
+.nuspace-codeblock--dark .hljs-operator,
+.nuspace-codeblock--dark .hljs-punctuation {
+  color: #94a3b8;
+}
+
+.nuspace-codeblock--dark .hljs-meta {
+  color: #f472b6;
+}
+
+/* Syntax tokens — Light theme */
+.nuspace-codeblock--light .hljs-comment,
+.nuspace-codeblock--light .hljs-quote {
+  color: #64748b;
+  font-style: italic;
+}
+
+.nuspace-codeblock--light .hljs-keyword,
+.nuspace-codeblock--light .hljs-selector-tag,
+.nuspace-codeblock--light .hljs-literal {
+  color: #7c3aed;
+}
+
+.nuspace-codeblock--light .hljs-string,
+.nuspace-codeblock--light .hljs-attr,
+.nuspace-codeblock--light .hljs-template-variable {
+  color: #15803d;
+}
+
+.nuspace-codeblock--light .hljs-number,
+.nuspace-codeblock--light .hljs-symbol,
+.nuspace-codeblock--light .hljs-bullet {
+  color: #b45309;
+}
+
+.nuspace-codeblock--light .hljs-title,
+.nuspace-codeblock--light .hljs-section,
+.nuspace-codeblock--light .hljs-title\.function_ {
+  color: #1d4ed8;
+}
+
+.nuspace-codeblock--light .hljs-built_in,
+.nuspace-codeblock--light .hljs-type,
+.nuspace-codeblock--light .hljs-title\.class_ {
+  color: #0f766e;
+}
+
+.nuspace-codeblock--light .hljs-variable,
+.nuspace-codeblock--light .hljs-params,
+.nuspace-codeblock--light .hljs-property {
+  color: #0f172a;
+}
+
+.nuspace-codeblock--light .hljs-operator,
+.nuspace-codeblock--light .hljs-punctuation {
+  color: #64748b;
+}
+
+.nuspace-codeblock--light .hljs-meta {
+  color: #be185d;
+}
+
+/* --- Table block -------------------------------------------------------- */
+
+.nuspace-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.nuspace-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14.5px;
+  line-height: 1.55;
+  text-align: left;
+}
+
+.nuspace-table caption {
+  caption-side: bottom;
+  padding: 10px 14px;
+  font-size: 12.5px;
+  opacity: 0.72;
+  text-align: left;
+  border-top: 1px solid color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.nuspace-table th,
+.nuspace-table td {
+  padding: 11px 14px;
+  vertical-align: top;
+  overflow-wrap: break-word;
+}
+
+.nuspace-table--compact th,
+.nuspace-table--compact td {
+  padding: 7px 11px;
+  font-size: 13.5px;
+}
+
+.nuspace-table thead th {
+  font-weight: 600;
+  font-size: 13.5px;
+  background-color: color-mix(in srgb, currentColor 5%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+}
+
+.nuspace-table tbody tr + tr td {
+  border-top: 1px solid color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.nuspace-table--bordered th + th,
+.nuspace-table--bordered td + td {
+  border-left: 1px solid color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.nuspace-table--striped tbody tr:nth-child(even) {
+  background-color: color-mix(in srgb, currentColor 2.8%, transparent);
+}
+
+.nuspace-table a {
+  color: var(--nuspace-accent, #1d4ed8);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.nuspace-table a:hover {
+  opacity: 0.85;
+}
+
+.nuspace-table strong {
+  font-weight: 600;
+}

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react"
 
+import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -23,6 +24,8 @@ interface ConfirmDialogProps {
   destructive?: boolean
   /** Kept open and busy while this is true, so a slow delete can't be re-fired. */
   isPending?: boolean
+  contentClassName?: string
+  titleClassName?: string
   onConfirm: () => void
 }
 
@@ -45,6 +48,8 @@ export function ConfirmDialog({
   cancelLabel = "Cancel",
   destructive = true,
   isPending = false,
+  contentClassName,
+  titleClassName,
   onConfirm,
 }: ConfirmDialogProps) {
   /**
@@ -67,9 +72,9 @@ export function ConfirmDialog({
         onOpenChange(next)
       }}
     >
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className={cn("sm:max-w-md", contentClassName)}>
         <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
+          <DialogTitle className={titleClassName}>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
 

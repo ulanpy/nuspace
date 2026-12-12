@@ -47,7 +47,7 @@ function ImageContent({
 
       {status === "error" ? (
         (fallback ?? (
-          <span className="flex size-full min-h-24 flex-col items-center justify-center gap-2 bg-muted p-4 text-center text-xs text-muted-foreground">
+          <span className="flex size-full min-h-24 flex-col items-center justify-center gap-2 bg-muted p-4 text-center text-caption text-muted-foreground">
             <ImageOffIcon className="size-6" aria-hidden />
             <span>
               {alt ? `${alt}: image unavailable` : "Image unavailable"}

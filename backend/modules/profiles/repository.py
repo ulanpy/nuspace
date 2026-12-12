@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.modules.auth.models import User
 from backend.modules.pages.models.page import PageVisibility
+from backend.modules.profiles.constants import ProfileSort
 
 
 class ProfileRepository:
@@ -21,6 +22,12 @@ class ProfileRepository:
         result = await self.session.execute(select(User).where(User.handle == handle))
         return result.scalars().first()
 
+    @staticmethod
+    def _directory_order(sort: ProfileSort | None) -> list:
+        if sort == ProfileSort.newest:
+            return [User.created_at.desc(), User.sub.asc()]
+        return [User.name.asc(), User.surname.asc(), User.handle.asc(), User.sub.asc()]
+
     async def list_listed(
         self,
         *,
@@ -28,16 +35,18 @@ class ProfileRepository:
         keyword: str | None,
         page: int,
         size: int,
+        sort: ProfileSort | None = None,
     ) -> tuple[list[User], int]:
-        """The People directory: Profiles in `tiers`, matching `visible_to`."""
+        """The People directory: Profiles in `tiers`, matching `visible_to`.
+
+        Name A-Z by default; `newest` orders by `created_at` desc. `sub` is the
+        final tiebreaker so OFFSET pagination is stable.
+        """
         conditions = [User.profile_visibility.in_(tiers)]
         if keyword:
             needle = (
                 "%"
-                + keyword.strip()
-                .replace("\\", "\\\\")
-                .replace("%", "\\%")
-                .replace("_", "\\_")
+                + keyword.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
                 + "%"
             )
             conditions.append(
@@ -52,7 +61,7 @@ class ProfileRepository:
         stmt = (
             select(User)
             .where(*conditions)
-            .order_by(User.name.asc(), User.surname.asc(), User.handle.asc())
+            .order_by(*self._directory_order(sort))
             .offset((max(1, page) - 1) * size)
             .limit(size)
         )

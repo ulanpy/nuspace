@@ -26,7 +26,34 @@ async def course_grade_reports(
     unique: dict[tuple, GradeReport] = {}
     for report in await session.scalars(stmt):
         unique.setdefault(report.content_key(), report)
-    return list(unique.values())
+    return sorted(unique.values(), key=report_order_key)
+
+
+def term_order_key(term: str | None) -> tuple[bool, str, int]:
+    """Sort key putting the newest term first when used with `reverse=True`."""
+    if term and len(term) == 6 and term[:2] in TERM_SEASONS and term[2:].isdigit():
+        return (True, term[2:], TERM_SEASONS.index(term[:2]))
+    return (False, "", 0)
+
+
+def _section_key(section: str | None) -> tuple[int, int, str]:
+    value = (section or "").strip().upper()
+    return (0, int(value), value) if value.isdigit() else (1, 0, value)
+
+
+def report_order_key(report: GradeReport) -> tuple:
+    """Term newest first, then section ascending (numeric sections in numeric order)."""
+    known, year, season = term_order_key(report.term)
+    # Negate the term parts so a single ascending sort yields newest first.
+    year_rank = -int(year) if year else 0
+    return (
+        not known,
+        year_rank,
+        -season,
+        report.term or "",
+        _section_key(report.section),
+        -report.id,
+    )
 
 
 def available_grade_terms(reports: Sequence[GradeReport]) -> list[str]:

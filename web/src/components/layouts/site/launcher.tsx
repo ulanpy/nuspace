@@ -1,14 +1,8 @@
 import { Link } from "@tanstack/react-router"
-import {
-  BookOpenIcon,
-  CalendarDaysIcon,
-  LayoutGridIcon,
-  SearchIcon,
-  UserIcon,
-} from "lucide-react"
+import { LayoutGridIcon } from "lucide-react"
 import type { LinkProps } from "@tanstack/react-router"
-import type { LucideIcon } from "lucide-react"
 
+import { SiteMark } from "@/components/shared/site-mark"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -26,14 +20,11 @@ import { cn } from "@/lib/utils"
  * Where each tile goes, as a router path. The router's host rewrite turns it
  * into the host that serves it, in the visitor's environment.
  */
-const FRONT_DOORS: Record<
-  ServiceKey,
-  { to: LinkProps["to"]; icon: LucideIcon }
-> = {
-  root: { to: "/", icon: SearchIcon },
-  courses: { to: "/courses", icon: BookOpenIcon },
-  events: { to: "/events", icon: CalendarDaysIcon },
-  my: { to: "/my", icon: UserIcon },
+const FRONT_DOORS: Record<ServiceKey, LinkProps["to"]> = {
+  root: "/",
+  courses: "/courses",
+  events: "/events",
+  my: "/my",
 }
 
 /** Read once: the hostname only decides which tile is lit. */
@@ -41,8 +32,7 @@ const ITEMS = launcherItems(window.location.hostname)
 
 /**
  * The launcher: a grid of the four hosts, the one place every host is listed
- * at once. Name only; the bar already says which host you are on, and the
- * tile for it is lit.
+ * at once, each in its own colour, with the current one marked.
  */
 export function Launcher() {
   return (
@@ -52,7 +42,8 @@ export function Launcher() {
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label="All Nuspace services"
+            className="size-10 sm:size-8"
+            aria-label="Nuspace sites"
           >
             <LayoutGridIcon className="size-5" aria-hidden />
           </Button>
@@ -60,24 +51,22 @@ export function Launcher() {
       />
       <DropdownMenuContent align="end" className="w-72 p-2">
         <DropdownMenuGroup>
-          <DropdownMenuLabel>All services</DropdownMenuLabel>
+          <DropdownMenuLabel>Nuspace sites</DropdownMenuLabel>
           <div className="grid grid-cols-2 gap-1">
             {ITEMS.map(({ key, name, current }) => {
-              const { to, icon: Icon } = FRONT_DOORS[key]
               return (
                 <DropdownMenuItem
                   key={key}
-                  render={<Link to={to} />}
+                  render={<Link to={FRONT_DOORS[key]} />}
                   aria-current={current ? "true" : undefined}
                   className={cn(
-                    "flex flex-col items-start gap-1.5 px-2 py-2.5",
-                    current && "bg-accent text-accent-foreground"
+                    "flex items-center gap-2 p-2 text-body",
+                    current &&
+                      "bg-selected font-semibold text-selected-foreground"
                   )}
                 >
-                  <Icon className="size-5" aria-hidden />
-                  <span className="text-sm/tight whitespace-nowrap">
-                    {name}
-                  </span>
+                  <SiteMark site={key} size="sm" />
+                  <span className="whitespace-nowrap">{name}</span>
                 </DropdownMenuItem>
               )
             })}

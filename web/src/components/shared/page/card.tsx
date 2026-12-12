@@ -52,15 +52,15 @@ export function PageCard({
 }: PageCardProps) {
   const body = (
     <>
-      <div className="relative aspect-2/1 bg-page/10">
+      <div className="relative aspect-2/1 bg-muted">
         <ResilientImage
           src={banner ?? null}
           alt={`${name} banner`}
           containerClassName="size-full"
-          fallback={<span className="block size-full bg-page/10" aria-hidden />}
+          fallback={<span className="block size-full bg-muted" aria-hidden />}
         />
 
-        <div className="absolute -bottom-7 left-4 rounded-full bg-card p-1 shadow-sm">
+        <div className="absolute -bottom-7 left-4 rounded-full bg-card p-1">
           <ResilientImage
             src={avatar ?? null}
             alt={`${name} picture`}
@@ -68,7 +68,7 @@ export function PageCard({
             fallback={
               <span
                 aria-hidden
-                className="grid size-full place-items-center bg-page/15 text-lg font-semibold text-page"
+                className="grid size-full place-items-center bg-muted text-title text-muted-foreground"
               >
                 {name.charAt(0).toUpperCase()}
               </span>
@@ -78,20 +78,21 @@ export function PageCard({
       </div>
 
       <div className="flex flex-1 flex-col gap-2 px-4 pt-9 pb-4">
-        <h3 className="truncate font-semibold">{name}</h3>
+        <h3 className="h-6 truncate text-title">{name}</h3>
 
-        {description ? (
-          <p className="line-clamp-2 text-sm text-muted-foreground">
-            {description}
-          </p>
-        ) : null}
+        <p className="line-clamp-2 h-10 text-body text-muted-foreground">
+          {description ?? ""}
+        </p>
       </div>
     </>
   )
 
   return (
     <Card
-      className={cn("h-full p-0 transition-shadow hover:shadow-md", className)}
+      className={cn(
+        "h-full rounded-panel p-0 transition-colors hover:bg-accent/40",
+        className
+      )}
     >
       {link ? (
         <Link
@@ -112,9 +113,7 @@ export function PageCard({
       )}
 
       {actions ? (
-        <div className="flex items-center gap-2 border-t px-4 py-3">
-          {actions}
-        </div>
+        <div className="flex items-center gap-2 px-4 pb-4">{actions}</div>
       ) : null}
     </Card>
   )

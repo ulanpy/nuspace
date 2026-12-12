@@ -1,5 +1,10 @@
 import { type CSSProperties, type ReactNode } from "react"
-import type { ComponentConfig } from "@puckeditor/core"
+import {
+  RichTextMenu,
+  type ComponentConfig,
+  type RichtextField,
+} from "@puckeditor/core"
+import { Sigma, SquareSigma } from "lucide-react"
 
 import { Section } from "@/components/shared/page-editor/blocks/_shared/section"
 import {
@@ -12,6 +17,12 @@ import {
   type ComponentStyleProps,
   type TextSize,
 } from "@/components/shared/page-editor/blocks/_lib"
+import {
+  CodeBlockFenceExit,
+  MathematicsExtension,
+} from "@/components/shared/page-editor/blocks/RichText/math-extension"
+import { openMathPopover } from "@/components/shared/page-editor/blocks/RichText/math-popover"
+import { RichTextView } from "@/components/shared/page-editor/blocks/RichText/rich-text-view"
 
 export type RichTextProps = WithLayout<
   ComponentStyleProps & {
@@ -20,11 +31,100 @@ export type RichTextProps = WithLayout<
   }
 >
 
+type RichTextMenuEditor = Parameters<
+  NonNullable<RichtextField["renderMenu"]>
+>[0]["editor"]
+
+function insertOrPromptMath(
+  editor: RichTextMenuEditor,
+  displayMode: boolean
+): void {
+  if (!editor) return
+  const { from, to } = editor.state.selection
+  const selected = editor.state.doc.textBetween(from, to, " ").trim()
+  if (selected) {
+    if (displayMode) {
+      editor
+        .chain()
+        .focus()
+        .deleteRange({ from, to })
+        .insertBlockMath({ latex: selected, pos: from })
+        .run()
+    } else {
+      editor
+        .chain()
+        .focus()
+        .deleteRange({ from, to })
+        .insertInlineMath({ latex: selected, pos: from })
+        .run()
+    }
+    return
+  }
+
+  const coords = editor.view.coordsAtPos(from)
+  const doc = editor.view.dom.ownerDocument
+  openMathPopover({
+    anchor: { doc, rect: coords },
+    latex: "",
+    displayMode,
+    isNew: true,
+    onSave: (latex) => {
+      if (displayMode) {
+        editor.chain().focus().insertBlockMath({ latex, pos: from }).run()
+      } else {
+        editor.chain().focus().insertInlineMath({ latex, pos: from }).run()
+      }
+    },
+  })
+}
+
 const RichTextInner: ComponentConfig<RichTextProps> = {
   fields: {
     richtext: {
       type: "richtext",
       label: "Content",
+      options: {
+        codeBlock: {
+          enableTabIndentation: true,
+          tabSize: 2,
+        },
+      },
+      tiptap: {
+        extensions: [MathematicsExtension, CodeBlockFenceExit],
+      },
+      renderMenu: ({ children, editor, readOnly }) => (
+        <RichTextMenu>
+          {children}
+          <RichTextMenu.Group>
+            <RichTextMenu.InlineCode />
+            <RichTextMenu.CodeBlock />
+            <RichTextMenu.Blockquote />
+            <RichTextMenu.HorizontalRule />
+          </RichTextMenu.Group>
+          <RichTextMenu.Group>
+            <RichTextMenu.Control
+              icon={<Sigma />}
+              title="Inline math ($...$)"
+              disabled={readOnly || !editor}
+              active={false}
+              onClick={(event) => {
+                event.stopPropagation()
+                insertOrPromptMath(editor, false)
+              }}
+            />
+            <RichTextMenu.Control
+              icon={<SquareSigma />}
+              title="Block math ($$...$$)"
+              disabled={readOnly || !editor}
+              active={false}
+              onClick={(event) => {
+                event.stopPropagation()
+                insertOrPromptMath(editor, true)
+              }}
+            />
+          </RichTextMenu.Group>
+        </RichTextMenu>
+      ),
     },
     size: textSizeField,
     ...styleFields({ backgroundDefault: "transparent" }),
@@ -52,9 +152,9 @@ const RichTextInner: ComponentConfig<RichTextProps> = {
     }
     return (
       <Section>
-        <div className="nuspace-richtext" style={style}>
+        <RichTextView className="nuspace-richtext" style={style}>
           {richtext}
-        </div>
+        </RichTextView>
       </Section>
     )
   },

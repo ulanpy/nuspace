@@ -7,6 +7,7 @@ from sqlalchemy.exc import IntegrityError
 
 from backend.modules.auth.dependencies import get_creds_or_401, get_creds_or_guest
 from backend.modules.profiles import schemas
+from backend.modules.profiles.constants import ProfileSort
 from backend.modules.profiles.dependencies import get_profile_service
 from backend.modules.profiles.media import ProfileMediaSlot
 from backend.modules.profiles.service import ProfileService, raise_handle_taken
@@ -42,10 +43,13 @@ async def list_profiles(
     keyword: str | None = Query(default=None, description="Name, handle, or bio"),
     page: int = Query(1, ge=1),
     size: int = Query(20, ge=1, le=100),
+    sort: ProfileSort | None = None,
 ) -> schemas.ProfileList:
-    """The People directory at `my.nuspace.kz/people`."""
+    """The People directory at `my.nuspace.kz/people`. Name A-Z unless `sort=newest`."""
     response.headers["Cache-Control"] = "private, no-store"
-    return await service.list_directory(viewer, keyword=keyword, page=page, size=size)
+    return await service.list_directory(
+        viewer, keyword=keyword, page=page, size=size, sort=sort
+    )
 
 
 @router.put("/me/profile/{slot}", response_model=schemas.ProfileSettingsResponse)

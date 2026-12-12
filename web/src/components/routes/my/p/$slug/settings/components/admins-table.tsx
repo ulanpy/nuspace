@@ -208,7 +208,7 @@ export function AdminsTable({
             src={row.original.picture ?? undefined}
             alt={`${row.original.name} ${row.original.surname}`}
           />
-          <AvatarFallback className="text-xs">
+          <AvatarFallback className="text-caption">
             {initialsOf(row.original.name, row.original.surname)}
           </AvatarFallback>
         </Avatar>
@@ -335,7 +335,7 @@ export function AdminsTable({
     if (failed.length > 0) {
       toast.error(
         failed.length === targets.length
-          ? "Could not remove the selected admins. Try again."
+          ? "Couldn't remove the selected admins. Try again."
           : `Removed ${String(targets.length - failed.length)} of ${String(targets.length)} admins. The rest are still here.`
       )
     }
@@ -409,8 +409,8 @@ export function AdminsTable({
              `DataTable` requires the prop, and an ownerless page (a dangling
              `owner_user`) still renders a row rather than nothing. */
           emptyState={
-            <p className="text-sm text-muted-foreground">
-              This page has no other admins.
+            <p className="text-meta text-muted-foreground">
+              This Page has no other admins.
             </p>
           }
         />
@@ -488,7 +488,7 @@ export function AdminsTable({
         open={isConfirmingLeave}
         onOpenChange={setIsConfirmingLeave}
         title="Leave this page?"
-        description="You will lose admin access to this page until someone adds you again."
+        description="You will lose admin access to this Page until someone adds you again."
         confirmLabel="Leave page"
         isPending={leavePage.isPending}
         onConfirm={() => {

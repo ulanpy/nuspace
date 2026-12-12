@@ -33,9 +33,9 @@ export function SettingsSection({
     <section className={cn("space-y-4", className)}>
       <div className="flex items-start justify-between gap-4">
         <div className="space-y-1">
-          <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
+          <h2 className="text-title">{title}</h2>
           {description ? (
-            <p className="text-sm text-muted-foreground">{description}</p>
+            <p className="text-meta text-muted-foreground">{description}</p>
           ) : null}
         </div>
         {actions ? (

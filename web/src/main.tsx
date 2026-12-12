@@ -8,6 +8,10 @@ import { ThemeProvider } from "@/components/shared/theme/provider"
 import { Toaster } from "@/components/ui/sonner"
 import { queryClient } from "@/app/query-client"
 import { router } from "@/app/router"
+import { siteKeyOf } from "@/lib/hosts"
+
+// Each site wears its own colour (see `[data-site]` in index.css).
+document.documentElement.dataset.site = siteKeyOf(window.location.hostname)
 
 const rootElement = document.getElementById("root")
 if (!rootElement) throw new Error("Root element #root not found")

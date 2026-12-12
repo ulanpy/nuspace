@@ -1,10 +1,9 @@
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { Link } from "@tanstack/react-router"
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query"
 import {
   CameraIcon,
   CheckIcon,
-  ExternalLinkIcon,
   GlobeIcon,
   PaletteIcon,
   PencilIcon,
@@ -16,12 +15,18 @@ import {
 import { toast } from "sonner"
 
 import { apiErrorMessage } from "@/api/errors"
+import type { ProfileSearch } from "@/routes/_app/_account/my/u/$handle"
 import { qk } from "@/api/query-keys"
 import { EditAvatarDialog } from "@/components/shared/media/edit-avatar-dialog"
 import { EditBannerDialog } from "@/components/shared/media/edit-banner-dialog"
 import { ResilientImage } from "@/components/shared/media/resilient-image"
 import type { ImageDraftChoice } from "@/components/shared/media/use-cropped-image-draft"
-import { MultiFilter, SearchFilter } from "@/components/shared/list-filters"
+import {
+  MultiFilter,
+  SearchFilter,
+  SortSelect,
+} from "@/components/shared/list-filters"
+import { ExternalLink } from "@/components/shared/external-link"
 import { Page } from "@/components/shared/page"
 import { PageAction } from "@/components/shared/page/action"
 import { CardGrid, CardGridSkeleton } from "@/components/shared/page/card-grid"
@@ -30,22 +35,31 @@ import { EmptyState } from "@/components/shared/query/boundary"
 import { InfiniteList } from "@/components/shared/query/infinite-list"
 import { SettingsSection } from "@/components/shared/settings/settings-section"
 import { Button } from "@/components/ui/button"
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-} from "@/components/ui/empty"
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { useDebounced } from "@/hooks/use-debounced"
 import { useInfiniteList } from "@/hooks/use-infinite-list"
 import { useSession } from "@/hooks/use-session"
-import { fetchMyPages, fetchSavedPages, pageOwnership } from "@/lib/pages"
-import { PAGE_VISIBILITY_FILTERS } from "@/lib/pages/constants"
-import type { PageOwnership, PageVisibilityValue } from "@/lib/pages/types"
+import {
+  fetchMyPages,
+  fetchSavedPages,
+  pageListSortParams,
+  pageOwnership,
+  savedPageSortParam,
+} from "@/lib/pages"
+import {
+  DEFAULT_MY_PAGES_SORT,
+  DEFAULT_SAVED_PAGES_SORT,
+  MY_PAGES_SORT_OPTIONS,
+  PAGE_VISIBILITY_FILTERS,
+  SAVED_PAGES_SORT_OPTIONS,
+} from "@/lib/pages/constants"
+import type {
+  PageListSort,
+  PageOwnership,
+  PageVisibilityValue,
+} from "@/lib/pages/types"
 import {
   MAX_BIO,
   MAX_LINKS,
@@ -81,15 +95,26 @@ function useMediaSlotActions(slot: ProfileMediaSlot) {
         }
         close()
       } catch (error) {
-        toast.error(
-          apiErrorMessage(error, "Could not update image. Try again.")
-        )
+        toast.error(apiErrorMessage(error, "Couldn't update image. Try again."))
       }
     },
   }
 }
 
-export function ProfileScreen({ handle }: { handle: string }) {
+interface ProfileScreenProps {
+  handle: string
+  search: ProfileSearch
+  onSearchChange: (
+    updater: (previous: ProfileSearch) => ProfileSearch,
+    replace?: boolean
+  ) => void
+}
+
+export function ProfileScreen({
+  handle,
+  search,
+  onSearchChange,
+}: ProfileScreenProps) {
   const { data: profile } = useSuspenseQuery(profileQueryOptions(handle))
   const session = useSession()
   const isOwner = Boolean(session && session.user.handle === profile.handle)
@@ -115,28 +140,61 @@ export function ProfileScreen({ handle }: { handle: string }) {
   )
   const [linkError, setLinkError] = useState<string | null>(null)
 
-  const [roleTab, setRoleTab] = useState<PageOwnership | "saved">("owner")
-  const [visibilities, setVisibilities] = useState<PageVisibilityValue[]>([])
-  const [pageQuery, setPageQuery] = useState("")
+  // Tab, search, visibility and sort live in the URL (see the route's search
+  // schema). Only the text box keeps local state, debounced into `q`.
+  const roleTab: PageOwnership | "saved" = search.tab ?? "owner"
+  const q = search.q
+  const visibilities = useMemo<PageVisibilityValue[]>(
+    () => search.visibility ?? [],
+    [search.visibility]
+  )
+  const [pageQuery, setPageQuery] = useState(q ?? "")
   const debouncedPageQuery = useDebounced(pageQuery)
 
+  const [previousQuery, setPreviousQuery] = useState(q)
+  if (previousQuery !== q) {
+    setPreviousQuery(q)
+    setPageQuery(q ?? "")
+  }
+
+  useEffect(() => {
+    onSearchChange(
+      (previous) => ({ ...previous, q: debouncedPageQuery || undefined }),
+      true
+    )
+  }, [debouncedPageQuery, onSearchChange])
+
   const isSavedTab = roleTab === "saved"
+  const defaultSort: PageListSort = isSavedTab
+    ? DEFAULT_SAVED_PAGES_SORT
+    : DEFAULT_MY_PAGES_SORT
+  const sortOptions = isSavedTab
+    ? SAVED_PAGES_SORT_OPTIONS
+    : MY_PAGES_SORT_OPTIONS
+  // A URL carrying the other tab's sort (e.g. "saved" on Owned) falls back.
+  const sort: PageListSort = sortOptions.some(
+    (option) => option.value === search.sort
+  )
+    ? (search.sort ?? defaultSort)
+    : defaultSort
 
   const ownerFilters = useMemo(
     () => ({
       role: roleTab === "saved" ? undefined : roleTab,
       visibility: visibilities.length > 0 ? visibilities : undefined,
-      keyword: debouncedPageQuery || undefined,
+      keyword: q || undefined,
+      ...pageListSortParams(sort),
     }),
-    [roleTab, visibilities, debouncedPageQuery]
+    [roleTab, visibilities, q, sort]
   )
 
   const savedFilters = useMemo(
     () => ({
       visibility: visibilities.length > 0 ? visibilities : undefined,
-      keyword: debouncedPageQuery || undefined,
+      keyword: q || undefined,
+      sort: savedPageSortParam(sort),
     }),
-    [visibilities, debouncedPageQuery]
+    [visibilities, q, sort]
   )
 
   const myPagesList = useInfiniteList({
@@ -149,13 +207,6 @@ export function ProfileScreen({ handle }: { handle: string }) {
         ? fetchSavedPages(savedFilters, page)
         : fetchMyPages(ownerFilters, page),
   })
-
-  const filteredOwnedPages = useMemo(() => {
-    if (visibilities.length === 0) return myPagesList.items
-    return myPagesList.items.filter((item) =>
-      visibilities.includes(item.visibility)
-    )
-  }, [myPagesList.items, visibilities])
 
   const hasActiveFilters =
     visibilities.length > 0 || pageQuery.trim().length > 0
@@ -176,7 +227,7 @@ export function ProfileScreen({ handle }: { handle: string }) {
       toast.success("Bio saved.")
       setEditingBio(false)
     } catch (error) {
-      toast.error(apiErrorMessage(error, "Could not save bio. Try again."))
+      toast.error(apiErrorMessage(error, "Couldn't save bio. Try again."))
     }
   }
 
@@ -206,7 +257,7 @@ export function ProfileScreen({ handle }: { handle: string }) {
       setEditingLinks(false)
       toast.success("Links saved.")
     } catch (error) {
-      setLinkError(apiErrorMessage(error, "Could not save links. Try again."))
+      setLinkError(apiErrorMessage(error, "Couldn't save links. Try again."))
     }
   }
 
@@ -250,7 +301,7 @@ export function ProfileScreen({ handle }: { handle: string }) {
                 fallback={
                   <span
                     aria-hidden
-                    className="grid size-full place-items-center bg-page/15 text-2xl font-semibold text-page"
+                    className="grid size-full place-items-center bg-page/15 text-headline text-page"
                   >
                     {initials}
                   </span>
@@ -271,10 +322,10 @@ export function ProfileScreen({ handle }: { handle: string }) {
             </div>
 
             <div className="min-w-0 pb-0.5">
-              <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-                {fullName}
-              </h1>
-              <p className="text-sm text-muted-foreground">@{profile.handle}</p>
+              <h1 className="text-headline sm:text-display">{fullName}</h1>
+              <p className="text-meta text-muted-foreground">
+                @{profile.handle}
+              </p>
             </div>
           </div>
 
@@ -301,11 +352,11 @@ export function ProfileScreen({ handle }: { handle: string }) {
                 maxLength={MAX_BIO}
                 rows={3}
                 aria-label="Profile bio"
-                placeholder="Write a short bio..."
+                placeholder="Write a short bio"
                 onChange={(event) => setBioDraft(event.target.value)}
               />
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs text-muted-foreground tabular-nums">
+                <span className="text-caption text-muted-foreground tabular-nums">
                   {bioDraft.length} / {MAX_BIO}
                 </span>
                 <div className="flex items-center gap-2">
@@ -336,11 +387,9 @@ export function ProfileScreen({ handle }: { handle: string }) {
           ) : (
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
               {profile.bio ? (
-                <p className="text-sm/relaxed text-foreground/90">
-                  {profile.bio}
-                </p>
+                <p className="text-body text-foreground/90">{profile.bio}</p>
               ) : canEdit ? (
-                <p className="text-sm text-muted-foreground">No bio yet.</p>
+                <p className="text-meta text-muted-foreground">No bio yet.</p>
               ) : null}
               {canEdit ? (
                 <Button
@@ -406,7 +455,7 @@ export function ProfileScreen({ handle }: { handle: string }) {
             </div>
 
             {linkError ? (
-              <p className="text-xs text-destructive">{linkError}</p>
+              <p className="text-caption text-destructive">{linkError}</p>
             ) : null}
 
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -449,23 +498,17 @@ export function ProfileScreen({ handle }: { handle: string }) {
         ) : links.length > 0 || canEdit ? (
           <div className="flex flex-wrap items-center gap-2 pt-1">
             {links.map((item) => (
-              <a
+              <ExternalLink
                 key={`${item.label}-${item.url}`}
                 href={item.url}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-sm font-medium transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                className="h-8 gap-1.5 rounded-control border border-border bg-card px-3 text-body font-medium transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               >
                 <GlobeIcon
                   className="size-3.5 text-muted-foreground"
                   aria-hidden
                 />
                 <span>{item.label}</span>
-                <ExternalLinkIcon
-                  className="size-3 text-muted-foreground"
-                  aria-hidden
-                />
-              </a>
+              </ExternalLink>
             ))}
 
             {canEdit ? (
@@ -510,7 +553,12 @@ export function ProfileScreen({ handle }: { handle: string }) {
                     next === "admin" ||
                     next === "saved"
                   ) {
-                    setRoleTab(next)
+                    // Each tab has its own sort options, so the sort resets.
+                    onSearchChange((previous) => ({
+                      ...previous,
+                      tab: next === "owner" ? undefined : next,
+                      sort: undefined,
+                    }))
                   }
                 }}
               >
@@ -526,20 +574,35 @@ export function ProfileScreen({ handle }: { handle: string }) {
                   className="w-full max-w-xs sm:w-64 sm:flex-none"
                   value={pageQuery}
                   onChange={setPageQuery}
-                  placeholder="Search pages..."
-                  label="Search your pages"
+                  placeholder="Search Pages"
+                  label="Search your Pages"
                 />
                 <MultiFilter
                   label="Visibility"
                   selected={visibilities}
                   options={PAGE_VISIBILITY_FILTERS}
-                  onChange={setVisibilities}
+                  onChange={(next) => {
+                    onSearchChange((previous) => ({
+                      ...previous,
+                      visibility: next.length > 0 ? next : undefined,
+                    }))
+                  }}
+                />
+                <SortSelect
+                  value={sort}
+                  options={sortOptions}
+                  onChange={(next) => {
+                    onSearchChange((previous) => ({
+                      ...previous,
+                      sort: next === defaultSort ? undefined : next,
+                    }))
+                  }}
                 />
               </div>
             </div>
 
             <InfiniteList
-              items={filteredOwnedPages}
+              items={myPagesList.items}
               getKey={(page) => page.id}
               renderItem={(page) => {
                 const canEditPage = page.permissions.can_edit
@@ -549,6 +612,7 @@ export function ProfileScreen({ handle }: { handle: string }) {
                 return (
                   <ExternalPageCard
                     page={page}
+                    headingAs="h3"
                     showVisibility
                     showOwner={roleTab !== "owner"}
                     actions={
@@ -559,6 +623,7 @@ export function ProfileScreen({ handle }: { handle: string }) {
                               size="icon-sm"
                               variant="outline"
                               aria-label={`Design ${page.name}`}
+                              className="size-9 sm:size-8"
                               nativeButton={false}
                               render={
                                 <Link
@@ -575,6 +640,7 @@ export function ProfileScreen({ handle }: { handle: string }) {
                               size="icon-sm"
                               variant="outline"
                               aria-label={`Settings for ${page.name}`}
+                              className="size-9 sm:size-8"
                               nativeButton={false}
                               render={
                                 <Link
@@ -605,41 +671,43 @@ export function ProfileScreen({ handle }: { handle: string }) {
                 void myPagesList.fetchNextPage()
               }}
               empty={
-                <Empty className="border border-dashed">
-                  <EmptyHeader>
-                    <EmptyTitle>
-                      {hasActiveFilters
-                        ? "No pages match your filters"
-                        : roleTab === "saved"
-                          ? "No saved Pages"
-                          : roleTab === "admin"
-                            ? "No shared Pages"
-                            : "No visible Pages"}
-                    </EmptyTitle>
-                    <EmptyDescription>
-                      {hasActiveFilters
-                        ? "Try a different tab, visibility filter, or search."
-                        : roleTab === "saved"
-                          ? "Bookmark Pages to find them quickly here."
-                          : roleTab === "admin"
-                            ? "Pages you administer appear here."
-                            : "Create your first Page to publish on my.nuspace.kz."}
-                    </EmptyDescription>
-                  </EmptyHeader>
-                  {hasActiveFilters ? (
-                    <EmptyContent>
+                <EmptyState
+                  title={
+                    hasActiveFilters
+                      ? "No Pages match your filters"
+                      : roleTab === "saved"
+                        ? "No saved Pages"
+                        : roleTab === "admin"
+                          ? "No shared Pages"
+                          : "No visible Pages"
+                  }
+                  description={
+                    hasActiveFilters
+                      ? "Try a different tab, visibility filter, or search."
+                      : roleTab === "saved"
+                        ? "Bookmark Pages to find them quickly here."
+                        : roleTab === "admin"
+                          ? "Pages you administer appear here."
+                          : "Create your first Page to publish on my.nuspace.kz."
+                  }
+                  action={
+                    hasActiveFilters ? (
                       <Button
                         variant="outline"
                         onClick={() => {
-                          setVisibilities([])
+                          onSearchChange((previous) => ({
+                            ...previous,
+                            visibility: undefined,
+                            q: undefined,
+                          }))
                           setPageQuery("")
                         }}
                       >
                         Clear filters
                       </Button>
-                    </EmptyContent>
-                  ) : null}
-                </Empty>
+                    ) : undefined
+                  }
+                />
               }
             >
               {(rendered) => <CardGrid columns={1}>{rendered}</CardGrid>}
@@ -653,7 +721,7 @@ export function ProfileScreen({ handle }: { handle: string }) {
         ) : (
           <CardGrid columns={1}>
             {visitorPages.map((page) => (
-              <ExternalPageCard key={page.id} page={page} />
+              <ExternalPageCard key={page.id} page={page} headingAs="h3" />
             ))}
           </CardGrid>
         )}

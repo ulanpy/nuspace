@@ -10,6 +10,7 @@ import {
 
 import { apiErrorMessage } from "@/api/errors"
 import { ConfirmDialog } from "@/components/shared/confirm-dialog"
+import { FormField } from "@/components/shared/form/form-field"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -29,7 +30,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import {
   useCreatePlan,
   useDeletePlan,
@@ -124,7 +124,7 @@ export function PlanSwitcher({
                 <DropdownMenuRadioItem key={plan.id} value={String(plan.id)}>
                   <span className="flex min-w-0 flex-col">
                     <span className="truncate">{plan.name}</span>
-                    <span className="text-xs text-muted-foreground">
+                    <span className="text-meta text-muted-foreground">
                       {plan.course_count === 1
                         ? "1 course"
                         : `${String(plan.course_count)} courses`}
@@ -204,15 +204,15 @@ export function PlanSwitcher({
         </DropdownMenu>
 
         {atLimit && (
-          <span className="text-xs text-muted-foreground">
-            {String(maxAllowed)} plans is the limit — delete one to add another.
+          <span className="text-meta text-muted-foreground">
+            You can have {String(maxAllowed)} plans. Delete one to add another.
           </span>
         )}
       </div>
 
       {error && (
-        <p className="text-sm text-destructive" role="alert">
-          {apiErrorMessage(error, "Could not change your plans. Try again.")}
+        <p className="text-body text-destructive" role="alert">
+          {apiErrorMessage(error, "Couldn't update your plans. Try again.")}
         </p>
       )}
 
@@ -235,7 +235,7 @@ export function PlanSwitcher({
         title="Delete this plan?"
         description={
           active
-            ? `“${active.name}” and the sections chosen in it are removed. Your other plans are untouched.`
+            ? `“${active.name}” and its section choices will be removed. Your other plans stay as they are.`
             : ""
         }
         confirmLabel="Delete plan"
@@ -306,33 +306,37 @@ function RenameDialog({
               }
             )
           }}
-          className="space-y-1"
         >
-          <Label htmlFor="plan-name">Name</Label>
           {/* No autoFocus: the dialog moves focus to its first tabbable
               element on open, which is this field. */}
-          <Input
-            id="plan-name"
-            value={name}
-            maxLength={MAX_PLAN_NAME}
-            onChange={(event) => {
-              setName(event.target.value)
-            }}
-          />
-          <p className="text-xs text-muted-foreground">
-            {String(trimmed.length)} / {String(MAX_PLAN_NAME)}
-          </p>
-
-          {renamePlan.isError && (
-            <p className="text-sm text-destructive" role="alert">
-              {apiErrorMessage(renamePlan.error, "Could not rename the plan.")}
-            </p>
-          )}
+          <FormField
+            label="Name"
+            htmlFor="plan-name"
+            aside={`${String(trimmed.length)} / ${String(MAX_PLAN_NAME)}`}
+            error={
+              renamePlan.isError
+                ? apiErrorMessage(
+                    renamePlan.error,
+                    "Couldn't rename this plan. Try again."
+                  )
+                : undefined
+            }
+          >
+            <Input
+              id="plan-name"
+              value={name}
+              maxLength={MAX_PLAN_NAME}
+              aria-invalid={renamePlan.isError}
+              onChange={(event) => {
+                setName(event.target.value)
+              }}
+            />
+          </FormField>
         </form>
 
-        <DialogFooter>
+        <DialogFooter className="[&>button]:w-full sm:[&>button]:w-auto">
           <Button
-            variant="outline"
+            variant="ghost"
             disabled={renamePlan.isPending}
             onClick={() => {
               onOpenChange(false)
@@ -345,7 +349,10 @@ function RenameDialog({
             form="rename-plan"
             disabled={trimmed === "" || unchanged || renamePlan.isPending}
           >
-            Save
+            {renamePlan.isPending ? (
+              <Loader2 className="animate-spin" aria-hidden />
+            ) : null}
+            Save plan
           </Button>
         </DialogFooter>
       </DialogContent>

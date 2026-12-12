@@ -14,7 +14,7 @@ import { toast } from "sonner"
 import type { ReactNode } from "react"
 
 import type { ScheduleSearch } from "@/routes/_app/courses/planner"
-import { semestersQueryOptions } from "@/lib/courses"
+import { formatTerm, semestersQueryOptions } from "@/lib/courses"
 import {
   plannerPlansQueryOptions,
   plannerQueryOptions,
@@ -81,8 +81,8 @@ function selectedEvents(planner: PlannerSchedule): SectionEvent[] {
 }
 
 /**
- * The screen's two columns: a 18rem rail of finding and shortlisting courses
- * beside the schedule at `xl`, stacked above it below.
+ * The screen's two columns: an 18rem rail of finding and shortlisting courses
+ * beside the schedule from `lg` up, stacked above it below.
  */
 function PlannerLayout({
   aside,
@@ -92,8 +92,8 @@ function PlannerLayout({
   children: ReactNode
 }) {
   return (
-    <div className="flex flex-col gap-6 xl:flex-row xl:items-start">
-      <aside className="w-full min-w-0 shrink-0 space-y-4 xl:w-72">
+    <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
+      <aside className="w-full min-w-0 shrink-0 space-y-4 lg:w-72">
         {aside}
       </aside>
       <section className="min-w-0 flex-1">{children}</section>
@@ -103,7 +103,7 @@ function PlannerLayout({
 
 function PanelCard({ children }: { children: ReactNode }) {
   return (
-    <section className="min-w-0 rounded-xl border border-border/60 bg-card p-4 shadow-sm">
+    <section className="min-w-0 rounded-panel border border-border bg-card p-4">
       {children}
     </section>
   )
@@ -182,14 +182,16 @@ function PlannerView({
   const copyShortlist = async () => {
     const text = formatScheduleShortlist(planner)
     if (!text) {
-      toast.error("Select at least one section before copying")
+      toast.error("Choose a section before copying")
       return
     }
     try {
       await navigator.clipboard.writeText(text)
-      toast.success("Schedule copied as text")
+      toast.success("Schedule copied")
     } catch {
-      toast.error("Could not access the clipboard")
+      toast.error(
+        "Couldn't copy to the clipboard. Check browser permissions and try again."
+      )
     }
   }
 
@@ -207,7 +209,7 @@ function PlannerView({
                 },
                 onError: () => {
                   toast.error(
-                    "Undo was incomplete; the latest server state has been reloaded"
+                    "Couldn't restore every selection. Your plan shows the latest saved state."
                   )
                 },
               })
@@ -226,7 +228,7 @@ function PlannerView({
         <>
           <PanelCard>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold">Find a course</h2>
+              <h2 className="text-title">Find a course</h2>
               {termControl}
             </div>
             <CourseSearch
@@ -240,9 +242,9 @@ function PlannerView({
             />
           </PanelCard>
 
-          <section className="max-h-[500px] overflow-x-hidden overflow-y-auto rounded-xl border border-border/60 bg-card p-4 shadow-sm">
+          <section className="max-h-[500px] overflow-x-hidden overflow-y-auto rounded-panel border border-border bg-card p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold">Courses</h2>
+              <h2 className="text-title">Courses</h2>
               <DropdownMenu>
                 <DropdownMenuTrigger
                   render={
@@ -254,7 +256,7 @@ function PlannerView({
                 />
                 <DropdownMenuContent align="end" className="w-64">
                   <DropdownMenuGroup>
-                    <DropdownMenuLabel>Course actions</DropdownMenuLabel>
+                    <DropdownMenuLabel>Plan actions</DropdownMenuLabel>
                     <DropdownMenuItem
                       className="items-start py-2"
                       disabled={autoBuild.isPending || noCourses}
@@ -267,8 +269,8 @@ function PlannerView({
                       )}
                       <div className="min-w-0">
                         <p className="leading-none font-medium">Auto-build</p>
-                        <p className="mt-1 text-xs font-normal text-muted-foreground">
-                          Pick a conflict-free set of sections.
+                        <p className="mt-1 text-caption font-normal text-muted-foreground">
+                          Choose sections that do not overlap.
                         </p>
                       </div>
                     </DropdownMenuItem>
@@ -283,8 +285,8 @@ function PlannerView({
                       <RotateCcwIcon aria-hidden />
                       <div className="min-w-0">
                         <p className="leading-none font-medium">Reset plan</p>
-                        <p className="mt-1 text-xs font-normal text-muted-foreground">
-                          Remove every course and section in this plan.
+                        <p className="mt-1 text-caption font-normal text-muted-foreground">
+                          Remove all courses and sections from this plan.
                         </p>
                       </div>
                     </DropdownMenuItem>
@@ -295,8 +297,8 @@ function PlannerView({
 
             <div className="mt-3 space-y-2">
               {noCourses && (
-                <p className="text-sm text-muted-foreground">
-                  Search above and add a course to start planning.
+                <p className="text-meta text-muted-foreground">
+                  Search above to add your first course.
                 </p>
               )}
               {planner.courses.map((course) => (
@@ -322,10 +324,7 @@ function PlannerView({
             {planSwitcher}
 
             {events.length > 0 && (
-              <Badge
-                variant={clashes.size > 0 ? "destructive" : "secondary"}
-                className="h-6 px-1.5 text-[11px] font-semibold"
-              >
+              <Badge variant={clashes.size > 0 ? "destructive" : "secondary"}>
                 {clashes.size > 0 ? "Conflicts" : "No conflicts"}
               </Badge>
             )}
@@ -339,7 +338,7 @@ function PlannerView({
               />
               <Label
                 htmlFor="collapse-empty-edges"
-                className="cursor-pointer text-xs font-normal text-muted-foreground"
+                className="cursor-pointer text-caption font-normal text-muted-foreground"
               >
                 <CropIcon
                   className="size-3.5 shrink-0 opacity-70"
@@ -351,7 +350,7 @@ function PlannerView({
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="hidden text-xs text-muted-foreground sm:inline">
+            <span className="hidden text-caption text-muted-foreground sm:inline">
               {events.length} selected{" "}
               {events.length === 1 ? "section" : "sections"}
             </span>
@@ -372,14 +371,14 @@ function PlannerView({
         </div>
 
         {autoBuild.data && autoBuild.data.unscheduled_courses.length > 0 && (
-          <p className="rounded-lg border border-warning bg-warning/10 p-3 text-sm">
-            Could not fit {autoBuild.data.unscheduled_courses.join(", ")}{" "}
-            without a conflict — pick their sections by hand.
+          <p className="rounded-panel border border-warning bg-warning/10 p-3 text-body">
+            Couldn't fit {autoBuild.data.unscheduled_courses.join(", ")} without
+            an overlap. Choose their sections yourself.
           </p>
         )}
 
         {clashes.size > 0 && (
-          <p className="rounded-lg border border-destructive bg-destructive/10 p-3 text-sm">
+          <p className="rounded-panel border border-destructive bg-destructive/10 p-3 text-body">
             Some selected sections overlap. Conflicting blocks are highlighted
             below.
           </p>
@@ -422,10 +421,10 @@ function PlannerView({
           </>
         )}
         {events.length === 0 && (
-          <Card className="border-dashed p-8 text-center text-sm text-muted-foreground">
+          <Card className="border-dashed p-8 text-center text-meta text-muted-foreground">
             {noCourses
-              ? "Add a course to start planning your week."
-              : "Choose a section above to add it to your schedule."}
+              ? "Your week appears here once you add a course."
+              : "Choose a section above to add it to your week."}
           </Card>
         )}
       </div>
@@ -433,9 +432,9 @@ function PlannerView({
       <ConfirmDialog
         open={confirmingReset}
         onOpenChange={setConfirmingReset}
-        title="Reset this schedule?"
-        description="Every course and section selection in this plan will be removed. This cannot be undone."
-        confirmLabel="Reset schedule"
+        title="Reset this plan?"
+        description="All courses and section choices in this plan will be removed. This can't be undone."
+        confirmLabel="Reset plan"
         isPending={resetPlanner.isPending}
         onConfirm={() => {
           resetPlanner.mutate(term, {
@@ -511,8 +510,8 @@ export function ScheduleBuilderScreen({
 
   if (loadState.status === "no-terms") {
     return (
-      <p className="text-sm text-muted-foreground">
-        The registrar has not published any terms to plan against yet.
+      <p className="text-meta text-muted-foreground">
+        The registrar has not published any terms yet. Check back later.
       </p>
     )
   }
@@ -520,8 +519,8 @@ export function ScheduleBuilderScreen({
   if (loadState.status === "no-plans") {
     return (
       <EmptyState
-        title="Could not load a schedule plan"
-        description="The server did not return the default plan it creates for every student."
+        title="Couldn't load your plan"
+        description="Your default plan did not load. Try again."
         action={
           <Button
             variant="outline"
@@ -541,7 +540,7 @@ export function ScheduleBuilderScreen({
 
   const termControl =
     options.length === 1 ? (
-      <Badge variant="secondary">{activeLabel}</Badge>
+      <Badge variant="secondary">{formatTerm(activeLabel)}</Badge>
     ) : (
       <Select
         value={activeTerm}
@@ -558,12 +557,12 @@ export function ScheduleBuilderScreen({
         <SelectTrigger size="sm" aria-label="Term" className="w-auto">
           {/* Without this, the trigger shows registrar id "825" instead of
             a useful term label such as "Fall 2026". */}
-          <SelectValue>{activeLabel}</SelectValue>
+          <SelectValue>{formatTerm(activeLabel)}</SelectValue>
         </SelectTrigger>
         <SelectContent>
           {options.map((option) => (
             <SelectItem key={option.value} value={option.value}>
-              {option.label}
+              {formatTerm(option.label)}
             </SelectItem>
           ))}
         </SelectContent>
@@ -588,7 +587,7 @@ export function ScheduleBuilderScreen({
         aside={
           <PanelCard>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold">Find a course</h2>
+              <h2 className="text-title">Find a course</h2>
               {termControl}
             </div>
           </PanelCard>

@@ -12,7 +12,7 @@ import {
   nextUp,
   pendingCount,
 } from "@/lib/courses/gpa"
-import type { RegisteredCourse } from "@/lib/courses"
+import { formatTerm, type RegisteredCourse } from "@/lib/courses"
 import { CourseTemplateTools } from "./course-template-tools"
 
 /**
@@ -44,7 +44,7 @@ export function CourseSummary({
   )
 
   const rows = [
-    { label: "Term", value: course.term || "—" },
+    { label: "Term", value: formatTerm(course.term) || "—" },
     { label: "School", value: course.school || "—" },
     { label: "ECTS", value: course.credits ? String(course.credits) : "—" },
     {
@@ -63,11 +63,9 @@ export function CourseSummary({
       className="gap-3 rounded-md border border-border p-4 ring-0"
     >
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
-          Course summary
-        </h2>
+        <h2 className="text-meta font-medium text-muted-foreground">Summary</h2>
         {isExcluded && (
-          <span className="text-[11px] font-medium text-muted-foreground">
+          <span className="text-caption font-medium text-muted-foreground">
             Excluded from GPA
           </span>
         )}
@@ -79,8 +77,8 @@ export function CourseSummary({
             key={row.label}
             className="flex items-start justify-between gap-3"
           >
-            <dt className="text-[13px] text-muted-foreground">{row.label}</dt>
-            <dd className="max-w-[58%] text-right text-[13px] font-medium">
+            <dt className="text-meta text-muted-foreground">{row.label}</dt>
+            <dd className="max-w-[58%] text-right text-meta font-medium">
               {row.value}
             </dd>
           </div>
@@ -90,7 +88,7 @@ export function CourseSummary({
       <div className="flex items-center justify-between gap-3">
         <Label
           htmlFor="gpa-exclusion"
-          className="text-[13px] font-normal text-muted-foreground"
+          className="text-meta font-normal text-muted-foreground"
         >
           Include in overall GPA
         </Label>
@@ -102,14 +100,14 @@ export function CourseSummary({
         />
       </div>
       {isExcluded && (
-        <p className="text-xs text-muted-foreground">
-          Left out of the GPA above until you include it again or reload the
-          page. Nothing is saved.
+        <p className="text-caption text-muted-foreground">
+          Left out of the GPA above until you include it again or reload. This
+          is not saved.
         </p>
       )}
 
       <div className="space-y-2">
-        <div className="flex items-center justify-between text-[13px]">
+        <div className="flex items-center justify-between text-meta">
           <span className="text-muted-foreground">Earned grade</span>
           <span className="font-medium text-success tabular-nums">
             {formatWeight(earned)}

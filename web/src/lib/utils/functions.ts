@@ -1,4 +1,4 @@
-export { cn } from "cn"
+export { cn } from "./cn"
 
 /**
  * Datetime handling at the API boundary.
@@ -14,29 +14,73 @@ export { cn } from "cn"
 
 export const CAMPUS_TIME_ZONE = "Asia/Almaty"
 
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const
+const MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+] as const
+
+const campusFormat = new Intl.DateTimeFormat("en-CA", {
+  timeZone: CAMPUS_TIME_ZONE,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+})
+
 /**
- * Formats an instant in campus time. Events happen on campus, so a student
- * travelling abroad should still see the local start time of the event.
+ * The one place an instant becomes calendar fields for display: always campus
+ * time (Asia/Almaty), 24-hour, with fixed English month and weekday names so
+ * output does not vary with the browser's ICU data.
  */
-export function formatCampusDateTime(
-  iso: string,
-  options: Intl.DateTimeFormatOptions = {
-    dateStyle: "medium",
-    timeStyle: "short",
+export function campusFields(input: string | number | Date) {
+  const parts = campusFormat.formatToParts(
+    typeof input === "string" || typeof input === "number"
+      ? new Date(input)
+      : input
+  )
+  const value = (type: Intl.DateTimeFormatPartTypes) =>
+    Number(parts.find((part) => part.type === type)?.value)
+  const year = value("year")
+  const month = value("month")
+  const day = value("day")
+  return {
+    year,
+    month: MONTHS[month - 1],
+    day,
+    weekday: WEEKDAYS[new Date(Date.UTC(year, month - 1, day)).getUTCDay()],
+    time: `${String(value("hour")).padStart(2, "0")}:${String(value("minute")).padStart(2, "0")}`,
+    key: `${String(year)}-${String(month)}-${String(day)}`,
   }
-): string {
-  return new Intl.DateTimeFormat("en-GB", {
-    ...options,
-    timeZone: CAMPUS_TIME_ZONE,
-  }).format(new Date(iso))
 }
 
-export function formatCampusDate(iso: string): string {
-  return formatCampusDateTime(iso, { dateStyle: "medium" })
+/** "12 Dec 2026" in campus time. */
+export function formatCampusDate(iso: string | Date): string {
+  const { day, month, year } = campusFields(iso)
+  return `${String(day)} ${month} ${String(year)}`
 }
 
-export function formatCampusTime(iso: string): string {
-  return formatCampusDateTime(iso, { timeStyle: "short" })
+/** "18:00" in 24-hour campus time. */
+export function formatCampusTime(iso: string | Date): string {
+  return campusFields(iso).time
+}
+
+/** "12 Dec 2026, 18:00" in campus time. */
+export function formatCampusDateTime(iso: string | Date): string {
+  const { day, month, year, time } = campusFields(iso)
+  return `${String(day)} ${month} ${String(year)}, ${time}`
 }
 
 /**

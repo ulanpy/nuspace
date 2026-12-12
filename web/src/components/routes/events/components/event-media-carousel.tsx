@@ -22,14 +22,7 @@ export function EventMediaCarousel({
       aria-roledescription="carousel"
       aria-label="Event posters"
     >
-      <div className="group relative aspect-3/4 overflow-hidden rounded-[20px] bg-sidebar ring-1 ring-foreground/10">
-        <img
-          src={images[index]}
-          alt=""
-          aria-hidden
-          className="absolute inset-0 size-full scale-110 object-cover opacity-75 blur-xl brightness-75 contrast-125 saturate-125"
-        />
-        <span className="absolute inset-0 bg-background/25" aria-hidden />
+      <div className="group relative aspect-3/4 overflow-hidden bg-board-placeholder shadow-[0_1px_2px_rgb(0_0_0/0.3)] ring-1 ring-board-ink/15">
         <ResilientImage
           src={images[index]}
           alt={`${alt}, poster ${index + 1} of ${images.length}`}
@@ -40,7 +33,7 @@ export function EventMediaCarousel({
         {images.length > 1 && (
           <>
             <span
-              className="absolute top-3 right-3 rounded-full bg-background/85 px-2 py-1 text-sm font-medium shadow-sm backdrop-blur-sm"
+              className="absolute top-2 right-2 rounded-tile border border-board-rule bg-board-paper/95 px-2 py-0.5 text-caption font-medium text-board-ink tabular-nums shadow-xs"
               aria-label={`Poster ${index + 1} of ${images.length}`}
             >
               {index + 1} / {images.length}
@@ -48,24 +41,24 @@ export function EventMediaCarousel({
             <button
               type="button"
               onClick={() => move(-1)}
-              className="absolute top-1/2 left-3 grid size-10 -translate-y-1/2 place-items-center rounded-full border border-border bg-background/85 shadow-md backdrop-blur-sm sm:opacity-0 sm:group-hover:opacity-100"
+              className="absolute top-1/2 left-2 grid size-10 -translate-y-1/2 place-items-center rounded-tile border border-board-rule bg-board-paper/95 text-board-ink shadow-sm transition-colors hover:bg-board-note focus-visible:ring-2 focus-visible:ring-board-ink focus-visible:outline-none sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
               aria-label="Previous poster"
             >
-              <ChevronLeftIcon className="size-5" aria-hidden />
+              <ChevronLeftIcon className="size-4" aria-hidden />
             </button>
             <button
               type="button"
               onClick={() => move(1)}
-              className="absolute top-1/2 right-3 grid size-10 -translate-y-1/2 place-items-center rounded-full border border-border bg-background/85 shadow-md backdrop-blur-sm sm:opacity-0 sm:group-hover:opacity-100"
+              className="absolute top-1/2 right-2 grid size-10 -translate-y-1/2 place-items-center rounded-tile border border-board-rule bg-board-paper/95 text-board-ink shadow-sm transition-colors hover:bg-board-note focus-visible:ring-2 focus-visible:ring-board-ink focus-visible:outline-none sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
               aria-label="Next poster"
             >
-              <ChevronRightIcon className="size-5" aria-hidden />
+              <ChevronRightIcon className="size-4" aria-hidden />
             </button>
           </>
         )}
       </div>
       {images.length > 1 && (
-        <div className="flex gap-2 overflow-x-auto pb-1">
+        <div className="flex gap-1.5 overflow-x-auto pb-1">
           {images.map((image, thumbnailIndex) => (
             <button
               key={image}
@@ -74,8 +67,8 @@ export function EventMediaCarousel({
               aria-current={thumbnailIndex === index ? "true" : undefined}
               onClick={() => setIndex(thumbnailIndex)}
               className={cn(
-                "h-20 w-14 shrink-0 overflow-hidden rounded-md ring-2 ring-transparent",
-                thumbnailIndex === index && "ring-primary"
+                "h-16 w-12 shrink-0 overflow-hidden rounded-tile border border-board-rule bg-board-placeholder ring-2 ring-transparent outline-none focus-visible:ring-board-ink",
+                thumbnailIndex === index && "border-primary ring-primary"
               )}
             >
               <img src={image} alt="" className="size-full object-cover" />

@@ -17,6 +17,7 @@ import {
 import type { PlannerSearchResult } from "@/lib/courses/planner"
 import type { SyllabusLinks } from "@/lib/courses/planner"
 import { syllabusLink } from "@/lib/courses/planner"
+import { formatTerm } from "@/lib/courses"
 
 interface CourseSearchProps {
   term: string
@@ -74,29 +75,29 @@ export function CourseSearch({
         onKeyDown={(event) => {
           if (event.key === "Escape") setSearchOpen(false)
         }}
-        placeholder="Search by code (e.g., MATH 161)"
+        placeholder="Search by code, such as MATH 161"
         autoComplete="off"
       />
 
       {addCourse.isError && (
-        <p role="alert" className="mt-2 text-sm text-destructive">
-          Could not add the course. Try again.
+        <p role="alert" className="mt-2 text-body text-destructive">
+          Couldn't add this course. Try again.
         </p>
       )}
       {showResults && query.isError && (
-        <p className="text-sm text-destructive">
-          Course search is unavailable right now.
+        <p className="text-body text-destructive">
+          Couldn't search courses. Try again.
         </p>
       )}
 
       {showResults && query.isSuccess && results.length === 0 && (
-        <p className="text-sm text-muted-foreground">
-          No courses match that code in {termLabel}.
+        <p className="text-meta text-muted-foreground">
+          No courses match that code in {formatTerm(termLabel)}.
         </p>
       )}
 
       {showResults && results.length > 0 && (
-        <ul className="absolute inset-x-0 top-full z-20 mt-2 max-h-96 min-w-0 divide-y divide-border/60 overflow-x-hidden overflow-y-auto rounded-xl border border-border/60 bg-card shadow-lg">
+        <ul className="absolute inset-x-0 top-full z-20 mt-2 max-h-96 min-w-0 divide-y divide-border overflow-x-hidden overflow-y-auto rounded-panel border border-border bg-card shadow-lg">
           {results.map((result) => {
             const isAdded = addedCodes.has(result.course_code)
             const meta = [
@@ -109,14 +110,12 @@ export function CourseSearch({
               <li key={result.course_code} className="p-3">
                 <div className="flex items-start gap-2">
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold">
-                      {result.course_code}
-                    </p>
-                    <p className="text-xs wrap-break-word text-muted-foreground">
+                    <p className="text-title">{result.course_code}</p>
+                    <p className="text-caption wrap-break-word text-muted-foreground">
                       {normalizeTitle(result.title)}
                     </p>
                     {meta.length > 0 && (
-                      <p className="text-xs text-muted-foreground">
+                      <p className="text-caption text-muted-foreground">
                         {meta.join(" · ")}
                       </p>
                     )}

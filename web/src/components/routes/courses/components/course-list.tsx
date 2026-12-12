@@ -38,13 +38,13 @@ export function CourseList({
       className="gap-3 rounded-lg border border-border p-3 ring-0"
     >
       <div className="flex items-center gap-2 px-0.5">
-        <h2 className="text-sm font-semibold">Courses</h2>
+        <h2 className="text-body font-semibold">Courses</h2>
         <Badge variant="secondary" className="tabular-nums">
           {courses.length}
         </Badge>
         {excludedCount > 0 && (
-          <span className="ml-auto text-xs text-muted-foreground">
-            {excludedCount} excluded from GPA
+          <span className="ml-auto text-caption text-muted-foreground">
+            {excludedCount} left out of GPA
           </span>
         )}
       </div>
@@ -74,7 +74,7 @@ export function CourseList({
             >
               <span
                 className={cn(
-                  "flex size-8 shrink-0 items-center justify-center rounded-lg text-[10px] font-bold",
+                  "flex size-8 shrink-0 items-center justify-center rounded-lg text-caption font-bold",
                   accent.chip
                 )}
               >
@@ -83,7 +83,7 @@ export function CourseList({
 
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-1.5">
-                  <span className="truncate text-[13px] leading-none font-semibold">
+                  <span className="truncate text-meta font-semibold">
                     {registered.course.course_code}
                   </span>
                   {pending > 0 && (
@@ -100,12 +100,12 @@ export function CourseList({
                     </>
                   )}
                   {isExcluded && (
-                    <span className="shrink-0 text-[10px] font-medium text-muted-foreground">
+                    <span className="shrink-0 text-caption font-medium text-muted-foreground">
                       Excluded
                     </span>
                   )}
                 </span>
-                <span className="mt-1 block truncate text-xs leading-none text-muted-foreground">
+                <span className="mt-1 block truncate text-caption leading-none text-muted-foreground">
                   {registered.course.title ??
                     registered.course.school ??
                     "Course"}

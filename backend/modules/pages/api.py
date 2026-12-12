@@ -7,7 +7,7 @@ from backend.common.dependencies import get_infra
 from backend.common.schemas import Infra
 from backend.modules.auth.dependencies import get_creds_or_401, get_creds_or_guest
 from backend.modules.pages import schemas
-from backend.modules.pages.constants import PageAdminSort, PageRole, PageSort
+from backend.modules.pages.constants import PageAdminSort, PageRole, PageSort, SavedPageSort
 from backend.modules.pages.dependencies import get_page_service
 from backend.modules.pages.models.page import PageVisibility
 from backend.modules.pages.service import PageService
@@ -64,8 +64,15 @@ async def get_pages(
     page_service: PageService = Depends(get_page_service),
     keyword: str | None = Query(default=None, description="Search keyword for page name"),
     has_content: bool = Query(default=False, description="Only Pages with non-empty blocks"),
+    sort: PageSort | None = None,
+    order: Literal["asc", "desc"] = "desc",
 ) -> schemas.ListPage:
-    """The public directory: pages anyone may browse."""
+    """The public directory: pages anyone may browse.
+
+    Default order is most voted (then most recently updated). `sort`/`order`
+    replace it, and are ignored when `keyword` is set: the keyword path ranks by
+    relevance ("Best match").
+    """
     return await page_service.list_browsable_pages(
         infra=infra,
         user=user,
@@ -73,6 +80,8 @@ async def get_pages(
         size=size,
         keyword=keyword,
         has_content=has_content,
+        sort=sort,
+        order=order,
     )
 
 
@@ -92,7 +101,7 @@ async def get_my_pages(
     has_content: bool = Query(default=False, description="Only Pages with non-empty blocks"),
 ) -> schemas.ListPage:
     """The pages the caller runs: the ones they own and the ones they administer,
-    at whatever visibility, owned first.
+    at whatever visibility. Default order is recently updated.
 
     `private` belongs here and only here: this is the list you manage your
     pages in, and a private page you made is the reason to have it.
@@ -156,8 +165,12 @@ async def get_saved_pages(
     page_service: PageService = Depends(get_page_service),
     keyword: str | None = Query(default=None, description="Search keyword for saved pages"),
     visibility: list[PageVisibility] | None = Query(default=None),
+    sort: SavedPageSort | None = None,
 ) -> schemas.ListPage:
-    """Pages the caller bookmarked that are still visible to them (ADR 0011)."""
+    """Pages the caller bookmarked that are still visible to them (ADR 0011).
+
+    Default order is recently saved; `sort=name` is A-Z.
+    """
     return await page_service.list_saved_pages(
         infra=infra,
         user=user,
@@ -165,6 +178,7 @@ async def get_saved_pages(
         size=size,
         keyword=keyword,
         visibility=visibility,
+        sort=sort,
     )
 
 

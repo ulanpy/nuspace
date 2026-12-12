@@ -25,6 +25,23 @@ export interface BoardFilterOption<T extends string> {
   label: string
 }
 
+/** What an empty board says for the filter that emptied it. */
+function emptyLine(time: string, recruitmentOnly: boolean) {
+  if (recruitmentOnly) return "No club recruitments right now."
+  switch (time) {
+    case "today":
+      return "Nothing on today."
+    case "week":
+      return "Nothing pinned for this week."
+    case "month":
+      return "Nothing pinned for this month."
+    case "past":
+      return "No past events yet."
+    default:
+      return "No upcoming events yet. Create one to get started."
+  }
+}
+
 /** A highlighter pen over the chosen word. */
 function Highlighted({
   active,
@@ -41,17 +58,17 @@ function Highlighted({
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        "relative isolate rounded-[3px] px-2.5 py-1 text-sm font-medium transition-colors outline-none",
-        "focus-visible:ring-2 focus-visible:ring-stone-900/60",
+        "relative isolate inline-flex min-h-10 items-center rounded-[3px] px-2.5 py-1.5 text-body font-medium transition-colors outline-none",
+        "focus-visible:ring-2 focus-visible:ring-board-ink focus-visible:ring-offset-2 focus-visible:ring-offset-board-note",
         active
-          ? "text-stone-950"
-          : "text-stone-600 hover:bg-black/6 hover:text-stone-950"
+          ? "text-board-ink-strong"
+          : "text-board-ink-subtle hover:bg-black/6 hover:text-board-ink-strong"
       )}
     >
       <span
         aria-hidden
         className={cn(
-          "absolute inset-0 -z-10 origin-left -rotate-1 rounded-[3px] bg-amber-300/80 mix-blend-multiply transition-transform duration-300 ease-[cubic-bezier(0.3,1.3,0.5,1)] motion-reduce:transition-none",
+          "absolute inset-0 -z-10 origin-left -rotate-1 rounded-[3px] bg-board-highlight mix-blend-multiply transition-transform duration-300 ease-[cubic-bezier(0.3,1.3,0.5,1)] motion-reduce:transition-none",
           active ? "scale-x-100" : "scale-x-0"
         )}
       />
@@ -63,8 +80,8 @@ function Highlighted({
 /** A note pinned to the board, for headings and messages. */
 function Note({ id, children }: { id: number; children: ReactNode }) {
   return (
-    <Pinned hang={{ ...hangPoster(id), mount: "pin" }} tone="#fffbe6">
-      <div className="flex flex-col gap-2 p-4 text-center font-serif">
+    <Pinned hang={{ ...hangPoster(id), mount: "pin" }} tone="var(--board-note)">
+      <div className="board-sheet flex flex-col gap-2 p-4 text-center font-serif">
         {children}
       </div>
     </Pinned>
@@ -94,15 +111,13 @@ function HeadingNote<T extends string>({
     <div className="mx-auto mb-10 max-w-xl sm:mb-14">
       <Pinned
         hang={{ ...hangPoster(0), rotation: -1, mount: "pin", pinX: 50 }}
-        tone="#fffbe6"
+        tone="var(--board-note)"
         paperStyle={NOTE_LINED}
       >
         <div className="py-5 pr-5 pl-10 sm:py-6 sm:pl-12">
-          <h1 className="font-serif text-3xl/tight font-bold text-balance sm:text-4xl">
-            {title}
-          </h1>
+          <h1 className="font-serif text-display text-balance">{title}</h1>
           {subtitle ? (
-            <p className="mt-1 text-sm text-stone-600">{subtitle}</p>
+            <p className="mt-1 text-meta text-board-ink-subtle">{subtitle}</p>
           ) : null}
 
           <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -132,7 +147,7 @@ function HeadingNote<T extends string>({
             <button
               type="button"
               onClick={onCreate}
-              className="ml-auto inline-flex items-center gap-1.5 rounded-[3px] border border-dashed border-stone-500/60 px-2.5 py-1 text-sm font-medium text-stone-700 transition-colors hover:bg-black/5 hover:text-stone-950 focus-visible:ring-2 focus-visible:ring-stone-900/60 focus-visible:outline-none"
+              className="ml-auto inline-flex min-h-10 items-center gap-1.5 rounded-[3px] border border-dashed border-board-rule-strong/60 px-3 py-1.5 text-body font-medium text-board-ink-muted transition-colors hover:bg-black/5 hover:text-board-ink-strong focus-visible:ring-2 focus-visible:ring-board-ink focus-visible:ring-offset-2 focus-visible:ring-offset-board-note focus-visible:outline-none"
             >
               <PlusIcon className="size-3.5" aria-hidden />
               Create event
@@ -155,6 +170,7 @@ function HeadingNote<T extends string>({
  */
 export function EventPinboard<T extends string>({
   events,
+  now,
   title,
   subtitle,
   time,
@@ -172,6 +188,7 @@ export function EventPinboard<T extends string>({
   onLoadMore,
 }: {
   events: readonly Event[]
+  now: number
   title: string
   subtitle?: string
   time: T
@@ -230,11 +247,7 @@ export function EventPinboard<T extends string>({
       className="relative isolate rounded-2xl p-2.5 shadow-2xl ring-1 shadow-black/40 ring-black/50 sm:p-4"
     >
       <div className="relative overflow-hidden rounded-lg">
-        <div
-          aria-hidden
-          className="absolute inset-0 dark:brightness-[0.65]"
-          style={BOARD_CORK}
-        />
+        <div aria-hidden className="absolute inset-0" style={BOARD_CORK} />
         <div
           aria-hidden
           className="pointer-events-none absolute inset-0 shadow-[inset_0_3px_12px_rgb(0_0_0/0.6),inset_0_0_0_1px_rgb(0_0_0/0.3)]"
@@ -265,11 +278,9 @@ export function EventPinboard<T extends string>({
           ) : isEmpty ? (
             <div className="mx-auto w-56 pt-6">
               <Note id={-2}>
-                <h2 className="text-xl/tight font-bold">Nothing pinned yet</h2>
-                <p className="font-sans text-sm text-stone-600">
-                  {time === "upcoming" && !recruitmentOnly
-                    ? "New events will show up here."
-                    : "Try a wider range."}
+                <h2 className="text-headline">Nothing pinned yet</h2>
+                <p className="font-sans text-meta text-board-ink-subtle">
+                  {emptyLine(time, recruitmentOnly)}
                 </p>
               </Note>
             </div>
@@ -287,7 +298,7 @@ export function EventPinboard<T extends string>({
                     const event = events.at(index)
                     return event ? (
                       <li key={event.id}>
-                        <Poster event={event} delay={delay} />
+                        <Poster event={event} delay={delay} now={now} />
                       </li>
                     ) : (
                       <li key={`ghost-${index - events.length}`} aria-hidden>
@@ -307,9 +318,7 @@ export function EventPinboard<T extends string>({
           {isFinished ? (
             <div className="mx-auto mt-12 w-52">
               <Note id={-3}>
-                <p className="text-base/snug font-bold text-balance">
-                  That&rsquo;s everything on the board
-                </p>
+                <p className="text-title text-balance">No more events</p>
               </Note>
             </div>
           ) : null}

@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { CourseLinks } from "@/components/routes/courses/planner/components/course-links"
 
+import { formatTerm } from "@/lib/courses"
 import { useRemovePlannerCourse } from "@/lib/courses/planner"
 import { normalizeTitle } from "@/lib/courses/planner/schedule"
 import type { PlannerCourse } from "@/lib/courses/planner"
@@ -30,13 +31,17 @@ export function ShortlistCard({
   const selectedCount = course.sections.filter(
     (section) => section.is_selected
   ).length
-  const meta = [course.school, course.term_label, course.level].filter(Boolean)
+  const meta = [
+    course.school,
+    course.term_label ? formatTerm(course.term_label) : null,
+    course.level,
+  ].filter(Boolean)
 
   return (
     <div
       className={cn(
-        "rounded-lg border p-3 transition focus-within:ring-2 focus-within:ring-primary",
-        isActive ? "border-primary bg-primary/5" : "border-border/60 bg-card"
+        "rounded-panel border p-3 transition focus-within:ring-2 focus-within:ring-primary",
+        isActive ? "border-primary bg-primary/5" : "border-border bg-card"
       )}
     >
       <div className="flex items-start justify-between gap-3">
@@ -48,16 +53,16 @@ export function ShortlistCard({
         >
           <span className="block font-semibold">{course.course_code}</span>
           {course.title && (
-            <span className="block text-xs text-muted-foreground">
+            <span className="block text-caption text-muted-foreground">
               {normalizeTitle(course.title)}
             </span>
           )}
           {meta.length > 0 && (
-            <span className="block text-xs text-muted-foreground">
+            <span className="block text-caption text-muted-foreground">
               {meta.join(" · ")}
             </span>
           )}
-          <span className="block text-xs text-muted-foreground">
+          <span className="block text-caption text-muted-foreground">
             {selectedCount || "No"} selected{" "}
             {selectedCount === 1 ? "section" : "sections"}
           </span>

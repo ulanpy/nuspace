@@ -42,7 +42,7 @@ def course_catalog_metadata(sections: list[SyllabusSection]) -> tuple[float | No
 
 
 async def list_course_info(
-    *, uow: UnitOfWork, page: int, size: int, keyword: str | None
+    *, uow: UnitOfWork, page: int, size: int, keyword: str | None, sort: str = "code"
 ) -> schemas.ListCourseInfoResponse:
     description = CourseInfo.syllabus["descriptions"]["en"].as_string().label("description")
     sections = CourseInfo.syllabus["sections"].label("sections")
@@ -63,7 +63,8 @@ async def list_course_info(
         )
         count = count.where(matches)
 
-    courses = courses.order_by(CourseInfo.code).offset((page - 1) * size).limit(size)
+    tiebreak = (CourseInfo.title, CourseInfo.code) if sort == "title" else (CourseInfo.code,)
+    courses = courses.order_by(*tiebreak, CourseInfo.id).offset((page - 1) * size).limit(size)
     async with uow:
         session = uow.require_session()
         total = await session.scalar(count) or 0

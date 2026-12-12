@@ -1,11 +1,13 @@
 import { useEffect, useRef } from "react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
+import { Loader2Icon } from "lucide-react"
 import { z } from "zod"
 
+import { FormActions } from "@/components/shared/form/form-actions"
+import { FormField } from "@/components/shared/form/form-field"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 
 import type { CourseItemDraft } from "@/lib/courses"
 
@@ -36,7 +38,7 @@ function numericField(label: string, max: number) {
 // The API caps scores at 99999.99; weights are a percentage of the course.
 const assignmentSchema = z
   .object({
-    item_name: z.string().trim().min(1, "Name is required"),
+    item_name: z.string().trim().min(1, "Enter a name"),
     total_weight_pct: numericField("Weight", 100),
     obtained_score: numericField("Score", 99999.99),
     max_score: numericField("Max score", 99999.99),
@@ -71,7 +73,7 @@ interface AssignmentFormProps {
   onSubmit: (values: AssignmentOutput) => void
   onCancel: () => void
   isPending: boolean
-  /** Rendered beside Save — the delete action, when editing. */
+  /** A destructive action, kept apart from Save — the delete action, when editing. */
   children?: React.ReactNode
 }
 
@@ -111,77 +113,78 @@ export function AssignmentForm({
         event.stopPropagation()
         void form.handleSubmit(onSubmit)(event)
       }}
-      className="space-y-3 rounded-lg border bg-muted/30 p-3"
+      className="space-y-4"
     >
-      <div className="space-y-1">
-        <Label htmlFor="item_name">Name</Label>
+      <FormField
+        label="Name"
+        htmlFor="item_name"
+        error={errors.item_name?.message}
+      >
         <Input
           id="item_name"
           placeholder="Midterm"
+          aria-invalid={Boolean(errors.item_name)}
           {...nameField}
           ref={(element) => {
             nameField.ref(element)
             nameRef.current = element
           }}
         />
-        {errors.item_name && (
-          <p className="text-xs text-destructive">{errors.item_name.message}</p>
-        )}
-      </div>
+      </FormField>
 
-      <div className="grid grid-cols-3 gap-2">
-        <div className="space-y-1">
-          <Label htmlFor="total_weight_pct">Weight %</Label>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <FormField
+          label="Weight %"
+          htmlFor="total_weight_pct"
+          error={errors.total_weight_pct?.message}
+        >
           <Input
             id="total_weight_pct"
             inputMode="decimal"
             placeholder="25"
+            aria-invalid={Boolean(errors.total_weight_pct)}
             {...form.register("total_weight_pct")}
           />
-        </div>
-        <div className="space-y-1">
-          <Label htmlFor="obtained_score">Score</Label>
+        </FormField>
+        <FormField
+          label="Score"
+          htmlFor="obtained_score"
+          error={errors.obtained_score?.message}
+        >
           <Input
             id="obtained_score"
             inputMode="decimal"
             placeholder="—"
+            aria-invalid={Boolean(errors.obtained_score)}
             {...form.register("obtained_score")}
           />
-        </div>
-        <div className="space-y-1">
-          <Label htmlFor="max_score">Out of</Label>
+        </FormField>
+        <FormField
+          label="Out of"
+          htmlFor="max_score"
+          error={errors.max_score?.message}
+        >
           <Input
             id="max_score"
             inputMode="decimal"
             placeholder="100"
+            aria-invalid={Boolean(errors.max_score)}
             {...form.register("max_score")}
           />
-        </div>
+        </FormField>
       </div>
 
-      {(errors.total_weight_pct ??
-        errors.obtained_score ??
-        errors.max_score) && (
-        <p className="text-xs text-destructive">
-          {errors.total_weight_pct?.message ??
-            errors.obtained_score?.message ??
-            errors.max_score?.message}
-        </p>
-      )}
-
-      <p className="text-xs text-muted-foreground">
-        Leave the score blank until the work is graded — a blank is not a zero.
-      </p>
-
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" size="sm" disabled={isPending}>
-          Save
-        </Button>
-        <Button type="button" size="sm" variant="ghost" onClick={onCancel}>
+      <FormActions start={children}>
+        <Button type="button" variant="ghost" onClick={onCancel}>
           Cancel
         </Button>
-        {children}
-      </div>
+        <Button type="submit" disabled={isPending}>
+          {isPending ? (
+            <Loader2Icon className="animate-spin" aria-hidden />
+          ) : null}
+          {item ? "Save assignment" : "Add assignment"}
+        </Button>
+      </FormActions>
     </form>
   )
 }

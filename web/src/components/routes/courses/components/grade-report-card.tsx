@@ -12,13 +12,16 @@ import { cn } from "@/lib/utils"
 
 import { difficultyLabel, gradeBands } from "@/lib/courses/grades"
 import { formatGpa, formatPoints } from "@/lib/courses/gpa"
-import type { GradeReport } from "@/lib/courses"
+import { formatTerm, type GradeReport } from "@/lib/courses"
 
-const DIFFICULTY_TONE: Record<string, string> = {
-  Easy: "text-success",
-  Moderate: "text-primary",
-  Hard: "text-warning",
-  "Very Hard": "text-destructive",
+const DIFFICULTY_VARIANT: Record<
+  string,
+  "success" | "secondary" | "warning" | "destructive"
+> = {
+  Easy: "success",
+  Moderate: "secondary",
+  Hard: "warning",
+  "Very Hard": "destructive",
 }
 
 const LETTER_BANDS = [
@@ -66,7 +69,7 @@ function GradeColumn({
 }) {
   const [open, setOpen] = useState(false)
   const value = pct === null ? "—" : `${formatPoints(pct)}%`
-  const chartValue = pct === null ? "—" : `${Number(pct.toFixed(1))}%`
+  const chartValue = pct === null ? "—" : `${String(Math.round(pct))}%`
   const barHeight = `${Math.min(100, Math.max(0, pct ?? 0))}%`
   const details =
     count !== null
@@ -100,7 +103,7 @@ function GradeColumn({
                 />
               )}
               <span
-                className="absolute left-1/2 mb-1 -translate-x-1/2 text-[9px] leading-none whitespace-nowrap text-muted-foreground"
+                className="absolute left-1/2 mb-1 -translate-x-1/2 text-caption leading-none whitespace-nowrap text-muted-foreground"
                 style={{ bottom: barHeight }}
               >
                 {chartValue}
@@ -112,7 +115,7 @@ function GradeColumn({
         <PopoverContent
           side="top"
           initialFocus={false}
-          className="w-max max-w-52 gap-0.5 text-xs"
+          className="w-max max-w-52 gap-0.5 text-caption"
         >
           <strong>Grade {label}</strong>
           <span className="text-muted-foreground">{details}</span>
@@ -154,10 +157,10 @@ function GradeDistribution({ report }: { report: GradeReport }) {
   return (
     <section
       aria-label="Grade distribution"
-      className="w-full max-w-44 text-center @sm:justify-self-end"
+      className="w-full max-w-48 text-center @sm:justify-self-end"
     >
       {hasCounts || canEstimate ? (
-        <ul className="grid grid-cols-5 gap-1 text-center text-[10px] tabular-nums">
+        <ul className="grid grid-cols-5 gap-1 text-center text-caption tabular-nums">
           {bands.map(({ key, label, tone, count, reported }) => (
             <GradeColumn
               key={key}
@@ -174,12 +177,12 @@ function GradeDistribution({ report }: { report: GradeReport }) {
           ))}
         </ul>
       ) : (
-        <p className="text-xs text-muted-foreground">
-          Letter-grade distribution unavailable.
+        <p className="text-caption text-muted-foreground">
+          No letter-grade distribution reported.
         </p>
       )}
       {otherGrades.length > 0 && (
-        <p className="text-xs text-muted-foreground tabular-nums">
+        <p className="text-caption text-muted-foreground tabular-nums">
           {otherGrades
             .map(({ label, pct }) => `${label} ${formatPoints(pct)}%`)
             .join(" · ")}
@@ -204,32 +207,29 @@ export function GradeReportCard({
       <CardHeader>
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h4 className="font-semibold">
+            <h2 className="text-body font-semibold">
               {report.section
                 ? `Section ${report.section}`
                 : "Section statistics"}
-            </h4>
+            </h2>
             {report.term && (
-              <Badge variant="secondary" className="shrink-0 text-[11px]">
-                {report.term}
+              <Badge variant="secondary" className="shrink-0">
+                {formatTerm(report.term)}
               </Badge>
             )}
             <Badge
-              variant="outline"
-              className={cn(
-                "shrink-0 text-[11px]",
-                DIFFICULTY_TONE[level] ?? "text-muted-foreground"
-              )}
+              variant={DIFFICULTY_VARIANT[level] ?? "outline"}
+              className="shrink-0"
             >
               {level}
             </Badge>
           </div>
           {!!jointCourseCodes?.length && (
-            <p className="mt-1 text-xs text-muted-foreground">
+            <p className="mt-1 text-caption text-muted-foreground">
               Joint section · {jointCourseCodes.join(" / ")}
             </p>
           )}
-          <p className="mt-1.5 text-sm text-muted-foreground">
+          <p className="mt-1.5 text-meta text-muted-foreground">
             <UsersIcon
               className="mr-1 inline size-3.5 align-text-bottom"
               aria-hidden
@@ -241,29 +241,29 @@ export function GradeReportCard({
               </span>
             )}
             {report.grades_count !== null &&
-              `based on ${String(report.grades_count)} students`}
+              `based on ${String(report.grades_count)} ${report.grades_count === 1 ? "student" : "students"}`}
           </p>
         </div>
       </CardHeader>
 
-      <CardContent className="@container">
-        <div className="grid gap-2 border-t border-border/60 pt-1.5 @sm:grid-cols-[minmax(0,1fr)_11rem] @sm:items-center">
+      <CardContent className="@container mt-auto">
+        <div className="grid gap-2 border-t border-border pt-1.5 @sm:grid-cols-[minmax(0,1fr)_12rem] @sm:items-center">
           <div className="min-w-0 space-y-1">
             <div className="flex items-baseline gap-1.5">
-              <span className="text-3xl leading-none font-bold tracking-tight tabular-nums">
+              <span className="text-display tabular-nums">
                 {formatGpa(report.avg_gpa)}
               </span>
-              <span className="text-xs text-muted-foreground">GPA</span>
+              <span className="text-caption text-muted-foreground">GPA</span>
             </div>
-            <div className="flex flex-wrap gap-x-3 text-xs text-muted-foreground tabular-nums">
+            <div className="flex flex-wrap gap-x-3 text-caption text-muted-foreground tabular-nums">
               <span>Median {formatGpa(report.median_gpa)}</span>
               {report.std_dev !== null && (
                 <span>±{formatGpa(report.std_dev)} std dev</span>
               )}
             </div>
-            <p className="text-xs text-muted-foreground tabular-nums">
+            <p className="text-caption text-muted-foreground tabular-nums">
               {withdrew === null
-                ? "Withdrawal data not reported"
+                ? "Withdrawals not reported"
                 : `${formatPoints(withdrew)}% withdrew`}
             </p>
           </div>

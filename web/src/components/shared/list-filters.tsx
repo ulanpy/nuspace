@@ -13,6 +13,13 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 
 export interface FilterOption<T extends string> {
@@ -119,7 +126,7 @@ export function MultiFilter<T extends string>({
           <Button variant="outline" size="sm">
             {label}
             {selected.length > 0 && (
-              <span className="rounded-full bg-primary px-1.5 text-xs text-primary-foreground">
+              <span className="rounded-full bg-primary px-1.5 text-caption text-primary-foreground">
                 {selected.length}
               </span>
             )}
@@ -139,7 +146,7 @@ export function MultiFilter<T extends string>({
               // click-anywhere hit area.
               <label
                 key={option.value}
-                className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-muted"
+                className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-body hover:bg-muted"
               >
                 <Checkbox
                   checked={checked}
@@ -171,5 +178,60 @@ export function MultiFilter<T extends string>({
         )}
       </PopoverContent>
     </Popover>
+  )
+}
+
+export interface SortOption<T extends string> {
+  value: T
+  label: string
+}
+
+/**
+ * How a list is ordered, and the control to change it.
+ *
+ * The trigger shows the current option's label ("Most voted") and is named
+ * "Sort by" for assistive tech, so the visible text alone is enough sighted.
+ * Disabled while the order is not the user's to pick, e.g. a keyword search
+ * ranks by relevance: pass a single "Best match" option and `disabled`.
+ */
+export function SortSelect<T extends string>({
+  value,
+  options,
+  onChange,
+  label = "Sort by",
+  disabled,
+  className,
+}: {
+  value: T
+  options: readonly SortOption<T>[]
+  onChange: (value: T) => void
+  label?: string
+  disabled?: boolean
+  className?: string
+}) {
+  const current = options.find((option) => option.value === value)
+  return (
+    <Select
+      value={value}
+      disabled={disabled}
+      onValueChange={(next) => {
+        const match = options.find((option) => option.value === next)
+        if (match) onChange(match.value)
+      }}
+    >
+      <SelectTrigger
+        aria-label={`${label}: ${current?.label ?? ""}`}
+        className={cn("w-44", className)}
+      >
+        <SelectValue>{current?.label}</SelectValue>
+      </SelectTrigger>
+      <SelectContent align="end">
+        {options.map((option) => (
+          <SelectItem key={option.value} value={option.value}>
+            {option.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   )
 }

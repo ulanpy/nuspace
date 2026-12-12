@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router"
 
 import type { PeopleSearch } from "@/routes/_app/_account/my/people"
 import { qk } from "@/api/query-keys"
-import { SearchFilter } from "@/components/shared/list-filters"
+import { SearchFilter, SortSelect } from "@/components/shared/list-filters"
 import { ResilientImage } from "@/components/shared/media/resilient-image"
 import { Page } from "@/components/shared/page"
 import { CardGrid, CardGridSkeleton } from "@/components/shared/page/card-grid"
@@ -13,7 +13,12 @@ import { Card } from "@/components/ui/card"
 import { useDebounced } from "@/hooks/use-debounced"
 import { useInfiniteList } from "@/hooks/use-infinite-list"
 import { useSession } from "@/hooks/use-session"
-import { fetchProfiles, type ProfileListItem } from "@/lib/profiles"
+import {
+  DEFAULT_PEOPLE_SORT,
+  PEOPLE_SORT_OPTIONS,
+  fetchProfiles,
+  type ProfileListItem,
+} from "@/lib/profiles"
 import { ProfilePublicationPrompt } from "./profile-publication-prompt"
 
 interface PeopleProps {
@@ -31,20 +36,20 @@ function PersonCard({ person }: { person: ProfileListItem }) {
     person.handle.charAt(0).toUpperCase()
 
   return (
-    <Card className="h-28 gap-0 p-0 transition-shadow duration-(--duration-fast) hover:shadow-md">
+    <Card className="h-28 gap-0 rounded-panel p-0 transition-colors hover:bg-accent/40">
       <Link
         to="/my/u/$handle"
         params={{ handle: person.handle }}
-        className="flex h-full items-center gap-3.5 rounded-xl px-4 py-3.5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        className="flex h-full items-center gap-4 rounded-panel px-4 py-3.5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
         <ResilientImage
           src={person.picture}
           alt={fullName}
-          containerClassName="size-12 shrink-0 rounded-full"
+          containerClassName="size-18 shrink-0 rounded-full"
           fallback={
             <span
               aria-hidden
-              className="grid size-full place-items-center bg-page/15 text-sm font-semibold text-page"
+              className="grid size-full place-items-center bg-page/15 text-headline font-semibold text-page"
             >
               {initials}
             </span>
@@ -53,16 +58,14 @@ function PersonCard({ person }: { person: ProfileListItem }) {
 
         <div className="min-w-0 flex-1">
           <div className="space-y-0.5">
-            <h3 className="truncate text-sm/5 font-semibold">{fullName}</h3>
-            <p className="truncate text-xs/4 text-muted-foreground">
+            <h2 className="h-5 truncate text-body font-semibold">{fullName}</h2>
+            <p className="h-4 truncate text-caption text-muted-foreground">
               @{person.handle}
             </p>
           </div>
-          {person.bio ? (
-            <p className="mt-1.5 line-clamp-2 text-sm/5 text-muted-foreground">
-              {person.bio}
-            </p>
-          ) : null}
+          <p className="mt-1.5 line-clamp-2 h-10 text-body text-muted-foreground">
+            {person.bio ?? ""}
+          </p>
         </div>
       </Link>
     </Card>
@@ -75,9 +78,13 @@ function PersonCard({ person }: { person: ProfileListItem }) {
 export function PeopleDirectoryScreen({ search, onSearchChange }: PeopleProps) {
   const userSub = useSession()?.user.sub
   const { q } = search
+  const sort = search.sort ?? DEFAULT_PEOPLE_SORT
   const [searchInput, setSearchInput] = useState(q ?? "")
   const debouncedSearch = useDebounced(searchInput)
-  const filters = useMemo(() => ({ keyword: q }), [q])
+  const filters = useMemo(
+    () => ({ keyword: q, sort: sort === "newest" ? sort : undefined }),
+    [q, sort]
+  )
 
   const [previousQuery, setPreviousQuery] = useState(q)
   if (previousQuery !== q) {
@@ -105,8 +112,18 @@ export function PeopleDirectoryScreen({ search, onSearchChange }: PeopleProps) {
           className="w-full max-w-xs sm:w-72 sm:flex-none"
           value={searchInput}
           onChange={setSearchInput}
-          placeholder="Search people..."
+          placeholder="Search people"
           label="Search people"
+        />
+        <SortSelect
+          value={sort}
+          options={PEOPLE_SORT_OPTIONS}
+          onChange={(next) => {
+            onSearchChange((previous) => ({
+              ...previous,
+              sort: next === DEFAULT_PEOPLE_SORT ? undefined : next,
+            }))
+          }}
         />
       </div>
 

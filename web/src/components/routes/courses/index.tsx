@@ -15,6 +15,8 @@ import { RegistrarSync } from "@/components/routes/courses/components/registrar-
 import { RegisteredScheduleDialog } from "@/components/routes/courses/components/registered-schedule-dialog"
 import { CoursePrompt, CourseSignIn } from "./components/course-prompt"
 import { useSession } from "@/hooks/use-session"
+import { ExternalLink } from "@/components/shared/external-link"
+import { SUPPORT_TELEGRAM } from "@/components/shared/support"
 import { QueryBoundary } from "@/components/shared/query/boundary"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -64,8 +66,8 @@ export function MyCoursesScreen({
       // sync form is the page rather than something to go looking for.
       empty={
         <CoursePrompt
-          title="Your course list is empty"
-          description="Sync your schedule to add registered courses."
+          title="No courses yet"
+          description="Sync with the registrar to add your registered courses."
         >
           <div className="mt-2 w-full max-w-md text-left">
             <RegistrarSync />
@@ -97,7 +99,7 @@ export function MyCoursesScreen({
                       <Button
                         variant="outline"
                         size="sm"
-                        aria-label="Sync with the registrar"
+                        aria-label="Sync courses from the registrar"
                         onClick={() => {
                           setIsSyncOpen(true)
                         }}
@@ -108,7 +110,7 @@ export function MyCoursesScreen({
                       <Button
                         variant="outline"
                         size="sm"
-                        aria-label="Open weekly timetable and calendar export"
+                        aria-label="Open weekly timetable"
                         onClick={() => {
                           setIsScheduleOpen(true)
                         }}
@@ -159,16 +161,14 @@ export function MyCoursesScreen({
                       className="size-4 text-muted-foreground"
                       aria-hidden
                     />
-                    <h2 className="text-[13px] font-medium">Need help?</h2>
+                    <h2 className="text-meta font-medium">Need help?</h2>
                   </div>
-                  <a
-                    href="https://t.me/kamikadze24"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-[13px] text-muted-foreground hover:underline"
+                  <ExternalLink
+                    href={SUPPORT_TELEGRAM.href}
+                    className="gap-1 text-meta text-muted-foreground hover:underline"
                   >
-                    Contact Support
-                  </a>
+                    Contact support
+                  </ExternalLink>
                 </Card>
               </aside>
             </div>
@@ -180,10 +180,10 @@ export function MyCoursesScreen({
             <Dialog open={isSyncOpen} onOpenChange={setIsSyncOpen}>
               <DialogContent>
                 <DialogHeader>
-                  <DialogTitle>Sync with the registrar</DialogTitle>
+                  <DialogTitle>Sync courses</DialogTitle>
                   <DialogDescription>
                     Import your courses and weekly schedule for the selected
-                    semester.
+                    term.
                   </DialogDescription>
                 </DialogHeader>
                 <RegistrarSync />

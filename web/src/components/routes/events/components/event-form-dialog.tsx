@@ -9,6 +9,7 @@ import {
 import { useCreateEvent, useUpdateEvent } from "@/lib/events"
 import { EventForm } from "@/components/routes/events/components/event-form"
 import type { Event } from "@/lib/events"
+import { PAPER_GRAIN } from "./board-style"
 
 interface EventFormDialogProps {
   /** Omitted when creating. */
@@ -18,6 +19,9 @@ interface EventFormDialogProps {
   /** Called with the saved event once the request succeeds. */
   onSaved?: (event: Event) => void
 }
+
+const POSTER_FAILED =
+  "Event saved, but the poster didn’t upload. Edit the event to add it."
 
 /**
  * The create/edit dialog, with its mutations.
@@ -53,56 +57,64 @@ export function EventFormDialog({
         if (!next && !isPending) close()
       }}
     >
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>{event ? "Edit event" : "Create an event"}</DialogTitle>
+      <DialogContent className="board-sheet max-h-[90vh] overflow-y-auto rounded-[2px] border-board-rule bg-board-paper text-board-ink shadow-[0_1px_1px_rgb(0_0_0/0.35),0_18px_28px_-10px_rgb(0_0_0/0.55)] sm:max-w-2xl">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 opacity-[0.12] mix-blend-multiply"
+          style={{ backgroundImage: PAPER_GRAIN }}
+        />
+        <DialogHeader className="relative border-b border-dashed border-board-rule pb-3">
+          <DialogTitle className="font-serif text-headline">
+            {event ? "Edit event" : "Create event"}
+          </DialogTitle>
         </DialogHeader>
 
         {open && (
-          <EventForm
-            key={event?.id ?? "new"}
-            event={event}
-            isPending={isPending}
-            submitError={
-              error
-                ? apiErrorMessage(error, "Could not save the event. Try again.")
-                : null
-            }
-            onCancel={close}
-            onSubmit={({ create, update, files }) => {
-              if (event) {
-                updateEvent.mutate(
-                  { id: event.id, body: update, files },
-                  {
-                    onSuccess: (result) => {
-                      onSaved?.(result.entity)
-                      close()
-                      if (result.mediaStatus === "failed") {
-                        toast.warning(
-                          "Event saved, but its image could not be uploaded. You can add it by editing the event."
-                        )
-                      }
-                    },
-                  }
-                )
-              } else {
-                createEvent.mutate(
-                  { body: create, files },
-                  {
-                    onSuccess: (result) => {
-                      onSaved?.(result.entity)
-                      close()
-                      if (result.mediaStatus === "failed") {
-                        toast.warning(
-                          "Event saved, but its image could not be uploaded. You can add it by editing the event."
-                        )
-                      }
-                    },
-                  }
-                )
+          <div className="relative">
+            <EventForm
+              key={event?.id ?? "new"}
+              event={event}
+              isPending={isPending}
+              submitError={
+                error
+                  ? apiErrorMessage(
+                      error,
+                      "Couldn’t save the event. Try again."
+                    )
+                  : null
               }
-            }}
-          />
+              onCancel={close}
+              onSubmit={({ create, update, files }) => {
+                if (event) {
+                  updateEvent.mutate(
+                    { id: event.id, body: update, files },
+                    {
+                      onSuccess: (result) => {
+                        onSaved?.(result.entity)
+                        close()
+                        if (result.mediaStatus === "failed") {
+                          toast.warning(POSTER_FAILED)
+                        }
+                      },
+                    }
+                  )
+                } else {
+                  createEvent.mutate(
+                    { body: create, files },
+                    {
+                      onSuccess: (result) => {
+                        onSaved?.(result.entity)
+                        close()
+                        if (result.mediaStatus === "failed") {
+                          toast.warning(POSTER_FAILED)
+                        }
+                      },
+                    }
+                  )
+                }
+              }}
+            />
+          </div>
         )}
       </DialogContent>
     </Dialog>

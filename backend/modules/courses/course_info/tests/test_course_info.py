@@ -115,6 +115,7 @@ async def test_standalone_import_embeds_course_info(
 
         async def run_import():
             await grade_reports.dump_grades_csv(path.name)
+
     else:
         path = tmp_path / "syllabuses.json"
         record = CurriculumRecord(
@@ -222,6 +223,13 @@ async def test_curriculum_and_grade_imports_share_one_search_result(
     assert second_page.json()["has_next"] is False
     assert second_page.json()["items"][0]["code"] == "PHYS 179"
     assert second_page.json()["items"][0]["description"] is None
+
+    by_title = await guest.client.get("/api/course-info/catalog", params={"sort": "title"})
+    assert by_title.status_code == 200, by_title.text
+    titles = [item["title"] for item in by_title.json()["items"]]
+    assert titles == sorted(titles)
+    invalid = await guest.client.get("/api/course-info/catalog", params={"sort": "popular"})
+    assert invalid.status_code == 422
 
     detail = await guest.client.get("/api/course-info", params={"code": "TEST 161"})
     assert detail.status_code == 200, detail.text

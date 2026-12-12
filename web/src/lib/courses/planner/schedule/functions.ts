@@ -340,7 +340,55 @@ export interface SectionGroup {
   sections: PlannerSection[]
 }
 
-/** Sections split by kind, in the order the registrar listed them. */
+const SECTION_TYPE_RANK = new Map(
+  Object.keys(SECTION_TYPE_LABELS).map((key, index) => [key, index])
+)
+
+function parseSectionNumber(
+  sectionCode: string | null | undefined
+): number | null {
+  if (!sectionCode) return null
+  const match = /\d+/.exec(sectionCode)
+  return match ? Number(match[0]) : null
+}
+
+function compareSections(a: PlannerSection, b: PlannerSection): number {
+  const aNum = parseSectionNumber(a.section_code)
+  const bNum = parseSectionNumber(b.section_code)
+  if (aNum !== null && bNum !== null && aNum !== bNum) {
+    return aNum - bNum
+  }
+  if (aNum !== null && bNum === null) return -1
+  if (aNum === null && bNum !== null) return 1
+
+  const aCode = a.section_code ?? ""
+  const bCode = b.section_code ?? ""
+  if (aCode !== bCode) {
+    return aCode < bCode ? -1 : 1
+  }
+
+  return a.id - b.id
+}
+
+function compareSectionGroups(a: SectionGroup, b: SectionGroup): number {
+  const aRank = SECTION_TYPE_RANK.get(a.typeKey)
+  const bRank = SECTION_TYPE_RANK.get(b.typeKey)
+  if (aRank !== undefined && bRank !== undefined) {
+    return aRank - bRank
+  }
+  if (aRank !== undefined) return -1
+  if (bRank !== undefined) return 1
+  if (a.typeKey !== b.typeKey) {
+    return a.typeKey < b.typeKey ? -1 : 1
+  }
+  return 0
+}
+
+/**
+ * Sections split by kind, with groups in canonical type order (lectures first)
+ * and each group's sections in deterministic natural section-code order so
+ * selecting a section never reshuffles the list.
+ */
 export function groupSectionsByType(
   sections: readonly PlannerSection[]
 ): SectionGroup[] {
@@ -357,7 +405,11 @@ export function groupSectionsByType(
     groups.set(typeKey, group)
   }
 
-  return [...groups.values()]
+  const ordered = [...groups.values()].sort(compareSectionGroups)
+  for (const group of ordered) {
+    group.sections.sort(compareSections)
+  }
+  return ordered
 }
 
 /**

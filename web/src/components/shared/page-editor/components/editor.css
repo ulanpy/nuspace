@@ -119,7 +119,7 @@
 
   /* Type */
   --puck-font-family:
-    "Onest Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --puck-radius-m: 0.75rem;
   --puck-radius-l: 0.75rem;
 }
@@ -241,4 +241,85 @@
   --puck-button-secondary-color-text: hsl(214 36.4% 92.8%);
   --puck-button-secondary-color-text-disabled: hsl(213.9 8.6% 50%);
   --puck-button-secondary-color-border: hsl(215.8 20.7% 24.2%);
+}
+
+/*
+  Restore heading scale, bold weight, links, rules, and code styling inside
+  Puck's sidebar RichText editor (Tailwind preflight zeroes heading font-size
+  and font-weight).
+*/
+.puck-editor-shell .rich-text h1,
+.puck-editor-shell .rich-text h2,
+.puck-editor-shell .rich-text h3,
+.puck-editor-shell .rich-text h4,
+.puck-editor-shell .rich-text h5,
+.puck-editor-shell .rich-text h6 {
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  margin: 0.7em 0 0.35em;
+}
+
+.puck-editor-shell .rich-text h1 {
+  font-size: 1.65em;
+}
+
+.puck-editor-shell .rich-text h2 {
+  font-size: 1.4em;
+}
+
+.puck-editor-shell .rich-text h3 {
+  font-size: 1.2em;
+}
+
+.puck-editor-shell .rich-text h4 {
+  font-size: 1.08em;
+}
+
+.puck-editor-shell .rich-text h5 {
+  font-size: 1em;
+}
+
+.puck-editor-shell .rich-text h6 {
+  font-size: 0.95em;
+}
+
+.puck-editor-shell .rich-text strong,
+.puck-editor-shell .rich-text b {
+  font-weight: 600;
+}
+
+.puck-editor-shell .rich-text a {
+  color: var(--puck-color-interactive);
+  text-decoration: underline;
+}
+
+.puck-editor-shell .rich-text hr {
+  border: none;
+  border-top: 1px solid var(--puck-color-border);
+  margin: 0.9em 0;
+}
+
+.puck-editor-shell .rich-text code {
+  font-family: ui-monospace, monospace;
+  font-size: 0.9em;
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+  background-color: var(--puck-color-surface-muted);
+}
+
+.puck-editor-shell .rich-text pre {
+  background-color: var(--puck-color-surface-muted);
+  border: 1px solid var(--puck-color-border-muted);
+  border-radius: 6px;
+  padding: 0.65em 0.85em;
+  overflow-x: auto;
+  margin: 0.5em 0;
+}
+
+.puck-editor-shell .rich-text pre code {
+  background: none;
+  padding: 0;
+  border-radius: 0;
+  font-size: 0.88em;
 }

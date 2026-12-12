@@ -20,8 +20,8 @@ export function CoursePrompt({
         <CalculatorIcon className="size-6" aria-hidden />
       </div>
       <div>
-        <h2 className="text-lg font-semibold">{title}</h2>
-        <p className="text-sm text-muted-foreground">{description}</p>
+        <h2 className="text-title">{title}</h2>
+        <p className="text-meta text-muted-foreground">{description}</p>
       </div>
       {children}
     </Card>
@@ -31,15 +31,15 @@ export function CoursePrompt({
 const signInCopy = {
   courses: {
     title: "Sign in to track your courses",
-    description: "Your course progress is saved to your account.",
+    description: "Your assignments and grades are saved to your account.",
   },
   planner: {
-    title: "Sign in to use Schedule Builder",
-    description: "Create and save schedule plans to your account.",
+    title: "Sign in to build a schedule",
+    description: "Your plans are saved to your account.",
   },
   audit: {
-    title: "Sign in to use Degree Audit",
-    description: "Check your transcript against your degree requirements.",
+    title: "Sign in to run a degree audit",
+    description: "See how your transcript matches your degree requirements.",
   },
 }
 

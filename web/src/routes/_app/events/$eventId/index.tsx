@@ -1,7 +1,12 @@
-import { createFileRoute } from "@tanstack/react-router"
+import { createFileRoute, useRouter } from "@tanstack/react-router"
+import type { ErrorComponentProps } from "@tanstack/react-router"
 
+import { ApiError } from "@/api/client"
 import { EventDetailScreen } from "@/components/routes/events/$eventId"
-import { EventUnavailableDialog } from "@/components/routes/events/components/event-dialog"
+import {
+  EventErrorDialog,
+  EventUnavailableDialog,
+} from "@/components/routes/events/components/event-dialog"
 import { useCloseEventDialog } from "@/components/routes/events/components/use-close-event-dialog"
 import { eventDetailQueryOptions } from "@/lib/events"
 
@@ -14,8 +19,8 @@ export const Route = createFileRoute("/_app/events/$eventId/")({
     ),
   component: EventDetailRoute,
   // The board stays up behind either of these.
-  errorComponent: EventUnavailableRoute,
-  notFoundComponent: EventUnavailableRoute,
+  errorComponent: EventErrorRoute,
+  notFoundComponent: EventNotFoundRoute,
 })
 
 function EventDetailRoute() {
@@ -24,8 +29,28 @@ function EventDetailRoute() {
   return <EventDetailScreen eventId={eventId} />
 }
 
-function EventUnavailableRoute() {
+function EventNotFoundRoute() {
   const close = useCloseEventDialog()
 
   return <EventUnavailableDialog onClose={close} />
+}
+
+function EventErrorRoute({ error, reset }: ErrorComponentProps) {
+  const close = useCloseEventDialog()
+  const router = useRouter()
+
+  if (error instanceof ApiError && error.status === 404) {
+    return <EventUnavailableDialog onClose={close} />
+  }
+
+  return (
+    <EventErrorDialog
+      error={error}
+      onClose={close}
+      onRetry={() => {
+        reset()
+        void router.invalidate()
+      }}
+    />
+  )
 }

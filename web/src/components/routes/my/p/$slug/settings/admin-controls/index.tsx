@@ -35,7 +35,7 @@ export function AdminControls({
 
       <SettingsSection
         title="Admins"
-        description="People who can edit this page, design it and manage its events."
+        description="People who can edit this Page, design it and manage its events."
       >
         <AdminsTable
           slug={page.slug}

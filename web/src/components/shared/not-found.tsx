@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/shared/page/header"
 import { NOT_FOUND_LEAD, destinations } from "@/lib/hosts"
 
 interface NotFoundProps {
@@ -24,19 +25,18 @@ export function NotFound({
 }: NotFoundProps) {
   return (
     <div className="grid min-h-screen place-items-center p-6">
-      <div className="w-full max-w-md space-y-4">
-        <p className="text-sm font-medium text-muted-foreground">404</p>
-        <h1 className="text-3xl font-bold tracking-tight">{title}</h1>
-        <p className="text-muted-foreground">
-          {description} {NOT_FOUND_LEAD}
-        </p>
-        <ul className="divide-y divide-border border-y border-border">
+      <div className="w-full max-w-md space-y-6">
+        <PageHeader
+          title={title}
+          description={`${description} ${NOT_FOUND_LEAD}`}
+        />
+        <ul className="divide-y divide-border border-y border-border text-body">
           {destinations(window.location.hostname).map((destination) => (
             <li key={destination.key} className="py-3">
               {destination.prompt}{" "}
               <a
                 href={destination.href}
-                className="font-semibold underline underline-offset-4"
+                className="font-semibold text-primary underline underline-offset-4"
               >
                 {destination.host}
               </a>

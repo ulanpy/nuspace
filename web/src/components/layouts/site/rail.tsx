@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { Fragment, useState } from "react"
 import { Link } from "@tanstack/react-router"
 import { MenuIcon } from "lucide-react"
 
@@ -15,16 +15,21 @@ import { cn } from "@/lib/utils"
 import type { RailSection } from "./types"
 
 const ROW_BASE_CLASS =
-  "flex min-h-10 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-[background-color,color] duration-(--duration-fast) focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+  "flex min-h-10 items-center gap-3 rounded-control px-3 py-2 text-body font-medium transition-[background-color,color] duration-(--duration-fast) focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
 
 const ROW_DEFAULT_CLASS = cn(
   ROW_BASE_CLASS,
-  "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground data-[status=active]:bg-sidebar-accent data-[status=active]:text-sidebar-accent-foreground"
+  "text-muted-foreground hover:bg-accent hover:text-foreground data-[status=active]:bg-selected data-[status=active]:font-semibold data-[status=active]:text-selected-foreground data-[status=active]:hover:bg-selected data-[status=active]:hover:text-selected-foreground"
 )
 
 const ROW_FORCED_ACTIVE_CLASS = cn(
   ROW_BASE_CLASS,
-  "bg-sidebar-accent text-sidebar-accent-foreground"
+  "bg-selected font-semibold text-selected-foreground"
+)
+
+const ROW_DISABLED_CLASS = cn(
+  ROW_BASE_CLASS,
+  "cursor-not-allowed text-muted-foreground opacity-55"
 )
 
 const FOOTER_LINKS = [
@@ -35,15 +40,20 @@ const FOOTER_LINKS = [
 
 function RailFooterNav() {
   return (
-    <nav aria-label="Footer" className="mt-auto flex flex-col gap-0.5 pt-4">
-      {FOOTER_LINKS.map((item) => (
-        <Link
-          key={item.label}
-          to={item.to}
-          className="rounded-lg px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-sidebar-accent/60 hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-        >
-          {item.label}
-        </Link>
+    <nav
+      aria-label="Footer"
+      className="mt-auto flex flex-wrap items-center gap-x-2 gap-y-1 px-3 pt-4 text-meta text-muted-foreground"
+    >
+      {FOOTER_LINKS.map((item, index) => (
+        <span key={item.label} className="flex items-center gap-2">
+          {index > 0 ? <span aria-hidden>·</span> : null}
+          <Link
+            to={item.to}
+            className="rounded-tile hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            {item.label}
+          </Link>
+        </span>
       ))}
     </nav>
   )
@@ -60,19 +70,37 @@ function RailRow({
   activeSection?: string | null
   onNavigate?: () => void
 }) {
-  const { label, icon: Icon, trailing: Trailing, badge: Badge } = section
+  const {
+    label,
+    icon: Icon,
+    trailing: Trailing,
+    badge: Badge,
+    badgeText,
+  } = section
   const isForcedActive =
     activeSection !== undefined &&
     section.id !== undefined &&
     section.id === activeSection
 
+  const linkTargetProps = section.newTab
+    ? ({ target: "_blank", rel: "noopener noreferrer" } as const)
+    : {}
+
   const content = (
     <>
       <Icon className="size-5 shrink-0" aria-hidden />
       <span className="truncate">{label}</span>
+      {section.newTab ? (
+        <span className="sr-only"> (opens in new tab)</span>
+      ) : null}
       {Badge ? (
         <span className="ml-auto">
           <Badge />
+        </span>
+      ) : null}
+      {badgeText ? (
+        <span className="ml-auto text-caption text-muted-foreground">
+          {badgeText}
         </span>
       ) : null}
       {Trailing ? (
@@ -84,10 +112,19 @@ function RailRow({
     </>
   )
 
+  if (section.disabled) {
+    return (
+      <div aria-disabled="true" className={ROW_DISABLED_CLASS}>
+        {content}
+      </div>
+    )
+  }
+
   if (section.href !== undefined) {
     return (
       <a
         href={section.href}
+        {...linkTargetProps}
         onClick={onNavigate}
         aria-current={isForcedActive ? "page" : undefined}
         className={isForcedActive ? ROW_FORCED_ACTIVE_CLASS : ROW_DEFAULT_CLASS}
@@ -102,7 +139,8 @@ function RailRow({
     return (
       <Link
         {...resolved}
-        activeOptions={{ exact: section.exact ?? false }}
+        {...linkTargetProps}
+        activeOptions={{ exact: section.exact ?? false, includeSearch: false }}
         onClick={onNavigate}
         aria-current={isForcedActive ? "page" : undefined}
         className={isForcedActive ? ROW_FORCED_ACTIVE_CLASS : ROW_DEFAULT_CLASS}
@@ -115,7 +153,8 @@ function RailRow({
   return (
     <Link
       to={section.to}
-      activeOptions={{ exact: section.exact ?? false }}
+      {...linkTargetProps}
+      activeOptions={{ exact: section.exact ?? false, includeSearch: false }}
       onClick={onNavigate}
       aria-current={isForcedActive ? "page" : undefined}
       className={isForcedActive ? ROW_FORCED_ACTIVE_CLASS : ROW_DEFAULT_CLASS}
@@ -139,13 +178,17 @@ function RailNav({
   return (
     <nav className="flex flex-col gap-1" aria-label="Sections">
       {sections.map((section) => (
-        <RailRow
-          key={section.id ?? section.label}
-          section={section}
-          user={user}
-          activeSection={activeSection}
-          onNavigate={onNavigate}
-        />
+        <Fragment key={section.id ?? section.label}>
+          {section.dividerBefore ? (
+            <hr className="my-2 border-0 border-t border-border" />
+          ) : null}
+          <RailRow
+            section={section}
+            user={user}
+            activeSection={activeSection}
+            onNavigate={onNavigate}
+          />
+        </Fragment>
       ))}
     </nav>
   )
@@ -169,7 +212,7 @@ export function Rail({
 }) {
   if (centered) {
     return (
-      <aside className="hidden w-48 shrink-0 bg-sidebar md:block">
+      <aside className="hidden w-48 shrink-0 bg-transparent md:block">
         <div className="sticky top-14 flex h-[calc(100svh-3.5rem)] flex-col overflow-y-auto py-6">
           <RailNav
             sections={sections}
@@ -183,9 +226,15 @@ export function Rail({
   }
 
   return (
-    <aside className="sticky top-14 hidden max-h-[calc(100svh-3.5rem)] w-64 shrink-0 self-start overflow-y-auto bg-sidebar p-2 md:block">
-      <RailNav sections={sections} user={user} activeSection={activeSection} />
-      {footerInRail ? <RailFooterNav /> : null}
+    <aside className="hidden w-56 shrink-0 border-r border-border bg-sidebar md:block">
+      <div className="sticky top-14 flex h-[calc(100svh-3.5rem)] flex-col overflow-y-auto p-3">
+        <RailNav
+          sections={sections}
+          user={user}
+          activeSection={activeSection}
+        />
+        {footerInRail ? <RailFooterNav /> : null}
+      </div>
     </aside>
   )
 }
@@ -200,12 +249,14 @@ export function RailSheet({
   activeSection,
   brand = "Nuspace",
   footerInRail = false,
+  alwaysShow = false,
 }: {
   sections: readonly RailSection[]
   user: CurrentUser | null
   activeSection?: string | null
   brand?: string
   footerInRail?: boolean
+  alwaysShow?: boolean
 }) {
   const [open, setOpen] = useState(false)
 
@@ -216,7 +267,7 @@ export function RailSheet({
           <Button
             variant="ghost"
             size="icon-sm"
-            className="md:hidden"
+            className={cn("size-10 sm:size-8", !alwaysShow && "md:hidden")}
             aria-label="Open sections"
           >
             <MenuIcon className="size-5" aria-hidden />
@@ -230,7 +281,7 @@ export function RailSheet({
         <SheetTitle className="sr-only">Sections</SheetTitle>
         <div className="flex h-14 shrink-0 items-center gap-2 px-4">
           <img src={logoUrl} alt="" aria-hidden className="size-6" />
-          <span className="text-lg font-semibold tracking-tight">{brand}</span>
+          <span className="text-title">{brand}</span>
         </div>
         <div className="flex flex-1 flex-col overflow-y-auto p-2">
           <RailNav

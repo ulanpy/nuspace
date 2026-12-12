@@ -18,6 +18,7 @@ from backend.modules.pages.constants import (
     PageAdminSort,
     PageRole,
     PageSort,
+    SavedPageSort,
 )
 from backend.modules.pages.interfaces import MediaAttachmentResolver
 from backend.modules.pages.models.page import Page, PageAdmin, PageVisibility
@@ -194,6 +195,8 @@ class PageService:
         size: int,
         keyword: str | None,
         has_content: bool = False,
+        sort: PageSort | None = None,
+        order: Literal["asc", "desc"] = "desc",
     ) -> schemas.ListPage:
         """The public directory behind `/pages`."""
         return await self._list_pages(
@@ -203,6 +206,8 @@ class PageService:
             size=size,
             keyword=keyword,
             scope="browsable",
+            sort=sort,
+            order=order,
             has_content=has_content,
         )
 
@@ -254,9 +259,8 @@ class PageService:
         build permissions identically, and differ only in the WHERE.
 
         `role` / `visibility` / `sort` reach the repository and are only
-        meaningful on `mine`; the directory is a visibility question about
-        pages the caller does not run, so it has no relationship to filter by
-        and no owner-first ordering to disturb.
+        meaningful on `mine` (`sort` also applies to the directory); the directory
+        has no relationship to filter by.
 
         No `PagePolicy` check here: this is a list, so there is no single page
         to check, and asking anyway dereferenced a `None` page. The WHERE is
@@ -349,6 +353,7 @@ class PageService:
         size: int,
         keyword: str | None = None,
         visibility: list[PageVisibility] | None = None,
+        sort: SavedPageSort | None = None,
     ) -> schemas.ListPage:
         """Pages bookmarked by the caller that remain visible to them (ADR 0011)."""
         viewer_sub = user[0]["sub"]
@@ -362,6 +367,7 @@ class PageService:
                 tiers=tiers_open_to(user),
                 keyword=keyword,
                 visibility=visibility,
+                sort=sort,
             )
             pages = [
                 p
@@ -380,9 +386,7 @@ class PageService:
                 if page_ids
                 else []
             )
-            votes_by_page = (
-                await repo.get_viewer_votes(page_ids, viewer_sub) if page_ids else {}
-            )
+            votes_by_page = await repo.get_viewer_votes(page_ids, viewer_sub) if page_ids else {}
 
         return await self._build_list_response(
             pages=pages,

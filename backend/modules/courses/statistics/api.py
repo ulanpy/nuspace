@@ -1,4 +1,4 @@
-from typing import Annotated, List
+from typing import Annotated, List, Literal
 
 from backend.common.dependencies import get_uow
 from backend.core.database.uow import UnitOfWork
@@ -24,10 +24,11 @@ async def get_course_info_catalog(
     keyword: Annotated[str | None, Query(max_length=256)] = None,
     page: Annotated[int, Query(ge=1)] = 1,
     size: Annotated[int, Query(ge=1, le=100)] = 20,
+    sort: Annotated[Literal["code", "title"], Query()] = "code",
     uow: UnitOfWork = Depends(get_uow),
 ) -> schemas.ListCourseInfoResponse:
     """Browse canonical course identities by title, code, or verified alias."""
-    return await list_course_info(uow=uow, page=page, size=size, keyword=keyword)
+    return await list_course_info(uow=uow, page=page, size=size, keyword=keyword, sort=sort)
 
 
 @router.get("/course-info", response_model=schemas.CourseInfoResponse)

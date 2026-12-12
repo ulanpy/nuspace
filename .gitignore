@@ -69,6 +69,7 @@ frontend/android
 .kiro/
 .agents/
 .claude/
+.codex/
 
 # Next.js
 ./frontend/next-env.d.ts

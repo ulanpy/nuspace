@@ -39,7 +39,9 @@ export function AssignmentEditor({
   const callbacks = {
     onSuccess: close,
     onError: (error: unknown) => {
-      toast.error(apiErrorMessage(error, "Could not save this assignment."))
+      toast.error(
+        apiErrorMessage(error, "Couldn't save this assignment. Try again.")
+      )
     },
   }
 
@@ -74,8 +76,8 @@ export function AssignmentEditor({
               {editing === "new" ? "Add assignment" : "Edit assignment"}
             </DialogTitle>
             <DialogDescription>
-              {registered.course.course_code} · scores can stay blank until work
-              is graded.
+              {registered.course.course_code} · Leave the score blank until it
+              is graded. A blank is not a zero.
             </DialogDescription>
           </DialogHeader>
           {editing !== null && (
@@ -98,7 +100,7 @@ export function AssignmentEditor({
         description={
           <>
             {deletingItem?.item_name} will be removed from{" "}
-            {registered.course.course_code} and from your GPA.
+            {registered.course.course_code} and your GPA.
           </>
         }
         confirmLabel="Delete assignment"
@@ -111,7 +113,10 @@ export function AssignmentEditor({
             },
             onError: (error) => {
               toast.error(
-                apiErrorMessage(error, "Could not delete this assignment.")
+                apiErrorMessage(
+                  error,
+                  "Couldn't delete this assignment. Try again."
+                )
               )
             },
           })

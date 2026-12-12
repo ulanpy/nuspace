@@ -4,13 +4,13 @@ import {
   useQueryClient,
   type QueryClient,
 } from "@tanstack/react-query"
-import { api, unwrap } from "@/api/client"
+import { ApiError, api, unwrap } from "@/api/client"
 import { qk } from "@/api/query-keys"
 import { hasMediaFormat, pollForMedia } from "@/lib/media"
 import { useMediaUpload } from "@/hooks/use-media-upload"
 import { assertValidImageBatch, type MediaFormat } from "@/lib/media"
 import { saveWithMedia } from "@/lib/media"
-import { CAMPUS_TIME_ZONE } from "@/lib/utils"
+import { campusFields, formatCampusDate, formatCampusTime } from "@/lib/utils"
 import type {
   Event,
   EventCreate,
@@ -20,7 +20,7 @@ import type {
   RegistrationPolicy,
 } from "@/lib/events/types"
 
-export type TimeFilter = "upcoming" | "today" | "week" | "month"
+export type TimeFilter = "upcoming" | "today" | "week" | "month" | "past"
 
 export interface EventFilters {
   from_datetime?: string
@@ -28,12 +28,17 @@ export interface EventFilters {
   event_type?: EventType
   registration_policy?: RegistrationPolicy
   event_status?: EventStatus
+  /** Already ended, newest first. */
+  past?: boolean
   keyword?: string
 }
 
 /** A campus-time range matching the public events filters. */
 export function getEventTimeRange(time: TimeFilter): EventFilters {
+  // "upcoming" is anything not yet over, so events in progress stay on the
+  // board: the backend matches `end_datetime > from_datetime`.
   if (time === "upcoming") return { from_datetime: new Date().toISOString() }
+  if (time === "past") return { past: true }
 
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Almaty",
@@ -104,6 +109,8 @@ export function eventDetailQueryOptions(eventId: number) {
   return queryOptions({
     queryKey: qk.events.detail(eventId),
     queryFn: () => fetchEvent(eventId),
+    retry: (failureCount, error) =>
+      !(error instanceof ApiError && error.status === 404) && failureCount < 2,
   })
 }
 
@@ -277,41 +284,65 @@ export interface EventTiming {
   detail: string
 }
 
+/** "12 Dec 2026" */
+export function formatEventDate(iso: string | Date): string {
+  return formatCampusDate(iso)
+}
+
+/** "Fri 12 Dec" */
+export function formatEventDay(iso: string): string {
+  const { weekday, day, month } = campusFields(iso)
+  return `${weekday} ${String(day)} ${month}`
+}
+
+/** "18:00" */
+export function formatEventTime(iso: string): string {
+  return formatCampusTime(iso)
+}
+
+/** The parts of a poster's big date block: `{ day: "12", month: "Dec" }`. */
+export function eventDateParts(iso: string): { day: string; month: string } {
+  const { day, month } = campusFields(iso)
+  return { day: String(day), month }
+}
+
 /**
- * The metadata answers when someone should arrive. A multi-day end date is
- * essential context, while its end time stays in the live status badge.
+ * A `YYYY-MM-DD` form value as "12 Dec 2026". Read at noon UTC so the campus
+ * calendar day is the same day whatever the browser's time zone is.
  */
-export function formatEventDateRange(start: string, end: string): string {
-  const parts = (iso: string) => {
-    const values = new Intl.DateTimeFormat("en-GB", {
-      timeZone: CAMPUS_TIME_ZONE,
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    }).formatToParts(new Date(iso))
-    const value = (type: Intl.DateTimeFormatPartTypes) =>
-      values.find((part) => part.type === type)?.value ?? ""
+export function formatEventDateValue(value: string): string {
+  const [year, month, day] = value.split("-").map(Number)
+  return formatEventDate(new Date(Date.UTC(year, month - 1, day, 12)))
+}
 
-    return {
-      day: value("day"),
-      month: value("month"),
-      year: value("year"),
-    }
+/**
+ * When an event happens. One day: "Fri 12 Dec, 18:00–20:00" (with year when
+ * not the current year). Several days: "12 Dec, 18:00 – 14 Dec", keeping the
+ * start time and adding years when outside the current year. The end time of a
+ * multi-day event stays in the live status badge.
+ */
+export function formatEventDateRange(
+  start: string,
+  end: string,
+  now: number | Date = Date.now()
+): string {
+  const from = campusFields(start)
+  const to = campusFields(end)
+  const currentYear = campusFields(now).year
+
+  if (from.key === to.key) {
+    const year = from.year === currentYear ? "" : ` ${String(from.year)}`
+    return `${from.weekday} ${String(from.day)} ${from.month}${year}, ${from.time}–${to.time}`
   }
 
-  const startDate = parts(start)
-  const endDate = parts(end)
+  const fromDate = `${String(from.day)} ${from.month}`
+  const toDate = `${String(to.day)} ${to.month}`
 
-  if (startDate.year === endDate.year && startDate.month === endDate.month) {
-    if (startDate.day === endDate.day)
-      return `${startDate.day} ${startDate.month} ${startDate.year}`
-    return `${startDate.day}–${endDate.day} ${endDate.month} ${endDate.year}`
-  }
+  if (from.year !== to.year)
+    return `${fromDate} ${String(from.year)}, ${from.time} – ${toDate} ${String(to.year)}`
 
-  if (startDate.year === endDate.year)
-    return `${startDate.day} ${startDate.month} – ${endDate.day} ${endDate.month} ${endDate.year}`
-
-  return `${startDate.day} ${startDate.month} ${startDate.year} – ${endDate.day} ${endDate.month} ${endDate.year}`
+  const year = to.year === currentYear ? "" : ` ${String(to.year)}`
+  return `${fromDate}, ${from.time} – ${toDate}${year}`
 }
 
 function formatDuration(milliseconds: number): string {

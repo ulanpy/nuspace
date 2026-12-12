@@ -4,11 +4,16 @@ import type { LucideIcon } from "lucide-react"
 
 import type { CurrentUser } from "@/lib/user"
 
+export type RailIcon = ComponentType<{
+  className?: string
+  "aria-hidden"?: boolean
+}>
+
 interface RailSectionBase {
   /** Stable identifier matched against `ShellOptions.activeSection`. */
   id?: string
   label: string
-  icon: LucideIcon
+  icon: RailIcon
   /** Lit only on `to` itself, not below it: a host's front door. */
   exact?: boolean
   /** Sits hard right, for a row that leaves the host. */
@@ -18,6 +23,12 @@ interface RailSectionBase {
    * can fetch its own count; it renders nothing when it has none.
    */
   badge?: ComponentType
+  /** Static text label sitting hard right (e.g. `"Soon"`). */
+  badgeText?: string
+  /** Renders a hairline separator above this row. */
+  dividerBefore?: boolean
+  /** Open the destination in a new browser tab (`target="_blank"`). */
+  newTab?: boolean
   /** Hidden from a signed-out visitor: the row is about the signed-in person. */
   requiresSession?: boolean
 }
@@ -37,14 +48,17 @@ export type RailSection = RailSectionBase &
         to: LinkProps["to"]
         linkProps?: never
         href?: never
+        disabled?: boolean
       }
     | {
         /** Dynamic route target resolved from the signed-in user (e.g. `/my/u/$handle`). */
         linkProps: (user: CurrentUser | null) => LinkProps
         to?: never
         href?: never
+        disabled?: boolean
       }
-    | { href: string; to?: never; linkProps?: never }
+    | { href: string; to?: never; linkProps?: never; disabled?: boolean }
+    | { disabled: true; to?: never; linkProps?: never; href?: never }
   )
 
 /**
@@ -70,11 +84,19 @@ export interface ShellOptions {
   compactTop?: boolean
   /** Move About/Privacy/Terms links into the bottom of the rail instead of SiteFooter. */
   footerInRail?: boolean
+  /** Keep sections in the header menu sheet at all widths so wide screens get full width. */
+  collapseRail?: boolean
   /**
    * A field in the header, for the search screens. It is a component so it
    * can read its own route's search params.
    */
   search?: ComponentType
+  /**
+   * When there is no active search query (`?q=`), strip the header brand,
+   * surface fill, and hairline borders from both header and footer so the
+   * front door sits directly on the page ground.
+   */
+  quietFrontDoor?: boolean
   /**
    * No header, rail, footer or gutter: a screen that brings its own compact
    * bar and wants the whole viewport, like a Page and its editor.

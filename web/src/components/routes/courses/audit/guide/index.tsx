@@ -1,13 +1,8 @@
-import { Link } from "@tanstack/react-router"
-import {
-  ArrowLeftIcon,
-  BookOpenCheckIcon,
-  TriangleAlertIcon,
-} from "lucide-react"
+import { TriangleAlertIcon } from "lucide-react"
 
 import { DEGREE_AUDIT_INFO } from "./data"
+import { ExternalLink } from "@/components/shared/external-link"
 import { Page as PageLayout } from "@/components/shared/page"
-import { Button } from "@/components/ui/button"
 
 /**
  * A child of the Degree Audit section rather than a fifth tab: it is an article
@@ -20,47 +15,29 @@ export function DegreeAuditGuideScreen() {
 
   return (
     <PageLayout
-      title={
-        <span className="flex items-start gap-3">
-          <BookOpenCheckIcon className="mt-1 size-8 shrink-0" aria-hidden />
-          {DEGREE_AUDIT_INFO.title}
-        </span>
-      }
+      mark={false}
+      title={DEGREE_AUDIT_INFO.title}
       description={
         <span className="flex flex-col">
           <span>
             By{" "}
-            <a
+            <ExternalLink
               href={author.telegram}
-              target="_blank"
-              rel="noopener noreferrer"
               className="underline underline-offset-3 hover:text-foreground"
             >
               {author.name}
-            </a>
+            </ExternalLink>
             , {author.role}
           </span>
-          <span className="text-xs">
+          <span className="text-caption">
             Last updated: {DEGREE_AUDIT_INFO.lastUpdated}
           </span>
         </span>
       }
+      back={{ label: "Degree audit", to: "/courses/audit" }}
       width="prose"
     >
-      <Button
-        nativeButton={false}
-        variant="ghost"
-        size="sm"
-        className="-ml-2.5 self-start"
-        render={
-          <Link to="/courses/audit">
-            <ArrowLeftIcon aria-hidden />
-            Back to Degree Audit
-          </Link>
-        }
-      />
-
-      <section className="space-y-3 rounded-lg border border-border bg-muted/50 p-4 text-sm/relaxed">
+      <section className="space-y-3 rounded-panel border border-border bg-muted/50 p-4 text-body">
         <p className="flex items-center gap-2 font-medium">
           <TriangleAlertIcon className="size-4 shrink-0" aria-hidden />
           This is a guide, not a confirmation
@@ -72,14 +49,12 @@ export function DegreeAuditGuideScreen() {
         ))}
         <p className="text-muted-foreground">
           Best wishes,{" "}
-          <a
+          <ExternalLink
             href={signature.href}
-            target="_blank"
-            rel="noopener noreferrer"
             className="font-medium underline underline-offset-3 hover:text-foreground"
           >
             {signature.text}
-          </a>
+          </ExternalLink>
         </p>
       </section>
 
@@ -92,7 +67,7 @@ export function DegreeAuditGuideScreen() {
       <div className="space-y-8">
         {sections.map((section) => (
           <section key={section.title} className="space-y-3">
-            <h2 className="text-2xl font-bold">{section.title}</h2>
+            <h2 className="text-headline">{section.title}</h2>
 
             {"description" in section && (
               <p className="leading-relaxed text-muted-foreground">

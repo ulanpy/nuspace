@@ -5,24 +5,36 @@ import {
   LibraryIcon,
 } from "lucide-react"
 
-export const COURSES_SECTIONS = [
-  { to: "/courses", label: "My Courses", icon: BookOpenIcon, exact: true },
+import type { RailSection } from "@/components/layouts/site"
+
+/**
+ * The `courses` host's rail: `My courses`, `Course catalog`, `Schedule builder`,
+ * `Degree audit`.
+ */
+export const COURSES_SECTIONS: readonly RailSection[] = [
   {
+    id: "my-courses",
+    to: "/courses",
+    label: "My courses",
+    icon: BookOpenIcon,
+    exact: true,
+  },
+  {
+    id: "catalog",
     to: "/courses/stats",
-    label: "Course Catalog",
+    label: "Course catalog",
     icon: LibraryIcon,
-    exact: false,
   },
   {
+    id: "planner",
     to: "/courses/planner",
-    label: "Schedule Builder",
+    label: "Schedule builder",
     icon: CalendarDaysIcon,
-    exact: false,
   },
   {
+    id: "audit",
     to: "/courses/audit",
-    label: "Degree Audit",
+    label: "Degree audit",
     icon: GraduationCapIcon,
-    exact: false,
   },
-] as const
+]

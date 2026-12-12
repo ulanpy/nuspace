@@ -4,7 +4,7 @@ import { z } from "zod"
 
 import { CourseSignIn } from "@/components/routes/courses/components/course-prompt"
 import { useSession } from "@/hooks/use-session"
-import { CoursesPage } from "@/components/layouts/courses"
+import { Page } from "@/components/shared/page"
 
 import { ScheduleBuilderScreen } from "@/components/routes/courses/planner"
 
@@ -33,6 +33,11 @@ export type ScheduleSearch = z.infer<typeof scheduleSearchSchema>
 
 export const Route = createFileRoute("/_app/courses/planner/")({
   validateSearch: scheduleSearchSchema,
+  staticData: {
+    shell: {
+      collapseRail: true,
+    },
+  },
   component: ScheduleBuilderRoute,
 })
 
@@ -51,7 +56,7 @@ function ScheduleBuilderRoute() {
   )
 
   return (
-    <CoursesPage>
+    <Page title="Schedule builder" width="full">
       {session ? (
         <ScheduleBuilderScreen
           search={search}
@@ -60,6 +65,6 @@ function ScheduleBuilderRoute() {
       ) : (
         <CourseSignIn section="planner" />
       )}
-    </CoursesPage>
+    </Page>
   )
 }

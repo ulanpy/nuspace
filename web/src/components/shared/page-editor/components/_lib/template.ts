@@ -23,6 +23,7 @@ export const CONTENT_FIELDS: Record<string, readonly string[]> = {
     "image",
     "alt",
   ],
+  CodeBlock: ["code", "filename"],
   Divider: [],
   Flex: [],
   Grid: [],
@@ -33,6 +34,7 @@ export const CONTENT_FIELDS: Record<string, readonly string[]> = {
   RichText: ["richtext"],
   Space: [],
   Stats: ["items"],
+  Table: ["caption", "tableData"],
   Text: ["text"],
   Video: ["url"],
 }

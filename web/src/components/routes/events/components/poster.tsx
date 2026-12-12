@@ -4,9 +4,16 @@ import { Link } from "@tanstack/react-router"
 import { CalendarIcon, MapPinIcon } from "lucide-react"
 
 import type { Event, EventType, PosterHang } from "@/lib/events"
-import { hangPoster } from "@/lib/events"
+import {
+  eventDateParts,
+  formatEventDateRange,
+  formatEventDay,
+  formatEventTime,
+  getEventTiming,
+  hangPoster,
+} from "@/lib/events"
 import { selectMedia } from "@/lib/media/functions"
-import { CAMPUS_TIME_ZONE, cn, formatCampusTime } from "@/lib/utils"
+import { cn } from "@/lib/utils"
 import { ResilientImage } from "@/components/shared/media/resilient-image"
 import { PAPER_GRAIN } from "./board-style"
 import { useInViewOnce, usePrefersReducedMotion } from "./board-motion"
@@ -14,6 +21,8 @@ import { useInViewOnce, usePrefersReducedMotion } from "./board-motion"
 /** The ragged edge of a piece of tape. */
 const TORN =
   "[clip-path:polygon(0_0,4%_12%,0_25%,4%_38%,0_50%,4%_62%,0_75%,4%_88%,0_100%,100%_100%,96%_88%,100%_75%,96%_62%,100%_50%,96%_38%,100%_25%,96%_12%,100%_0)]"
+
+const CLOSES_SOON_MS = 48 * 3_600_000
 
 /* -------------------------------------------------------------------------- */
 /*  What holds the paper to the board                                          */
@@ -56,7 +65,7 @@ function Mounting({
   }
 
   const tape = cn(
-    "absolute z-10 bg-amber-100/75 shadow-sm backdrop-blur-[1px] transition-opacity duration-500 motion-reduce:transition-none",
+    "absolute z-10 bg-board-tape shadow-sm backdrop-blur-[1px] transition-opacity duration-500 motion-reduce:transition-none",
     TORN,
     inView ? "opacity-100" : "opacity-0"
   )
@@ -141,7 +150,7 @@ export function Pinned({
         <div
           style={{ backgroundColor: tone, ...paperStyle }}
           className={cn(
-            "relative flex flex-col overflow-hidden rounded-[2px] text-stone-900 transition-shadow duration-500 motion-reduce:transition-none",
+            "relative flex flex-col overflow-hidden rounded-[2px] text-board-ink transition-shadow duration-500 motion-reduce:transition-none",
             inView
               ? "shadow-[0_1px_1px_rgb(0_0_0/0.3),0_6px_10px_-3px_rgb(0_0_0/0.5)] group-hover:shadow-[0_2px_2px_rgb(0_0_0/0.25),0_18px_24px_-6px_rgb(0_0_0/0.55)]"
               : "shadow-[0_26px_26px_-8px_rgb(0_0_0/0.3)]"
@@ -166,7 +175,11 @@ export function Pinned({
 /** A sheet that has not been printed yet: stands in while a page loads. */
 export function GhostSheet({ hang }: { hang: PosterHang }) {
   return (
-    <Pinned hang={hang} tone="#fff3b8" paperStyle={{ aspectRatio: "1 / 2" }}>
+    <Pinned
+      hang={hang}
+      tone="var(--board-ghost)"
+      paperStyle={{ aspectRatio: "1 / 2" }}
+    >
       <div
         aria-hidden
         className="flex flex-1 animate-pulse flex-col gap-3 p-4 motion-reduce:animate-none"
@@ -190,29 +203,45 @@ function relevantDate(event: Event) {
     : event.start_datetime
 }
 
-function dateLabel(event: Event) {
-  const day = new Intl.DateTimeFormat("en-GB", {
-    timeZone: CAMPUS_TIME_ZONE,
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-  }).format(new Date(relevantDate(event)))
-
-  const time = formatCampusTime(relevantDate(event))
-  return event.type === "recruitment"
-    ? `Apply by ${day}, ${time}`
-    : `${day}, ${time}`
+function dateLabel(event: Event, now: number) {
+  if (event.type === "recruitment") {
+    return `Apply by ${formatEventDay(event.end_datetime)}, ${formatEventTime(event.end_datetime)}`
+  }
+  return formatEventDateRange(event.start_datetime, event.end_datetime, now)
 }
 
-function dayAndMonth(iso: string) {
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: CAMPUS_TIME_ZONE,
-    day: "numeric",
-    month: "short",
-  }).formatToParts(new Date(iso))
-  const value = (type: Intl.DateTimeFormatPartTypes) =>
-    parts.find((part) => part.type === type)?.value ?? ""
-  return { day: value("day"), month: value("month") }
+function posterStatus(
+  event: Event,
+  now: number
+): { label: string; className: string } | null {
+  const timing = getEventTiming(
+    event.start_datetime,
+    event.end_datetime,
+    now,
+    event.type
+  )
+  if (timing.kind === "ongoing") {
+    return {
+      label: event.type === "recruitment" ? "Open now" : "Live",
+      className: "bg-board-live text-board-bar-foreground",
+    }
+  }
+  if (timing.kind === "finished") {
+    return {
+      label: event.type === "recruitment" ? "Closed" : "Ended",
+      className: "bg-board-ink-subtle text-board-bar-foreground",
+    }
+  }
+  if (
+    event.type === "recruitment" &&
+    Date.parse(event.end_datetime) - now <= CLOSES_SOON_MS
+  ) {
+    return {
+      label: "Closes soon",
+      className: "bg-board-soon text-board-bar-foreground",
+    }
+  }
+  return null
 }
 
 /** The first letters of the first two words of a name. */
@@ -256,7 +285,7 @@ const DECORATIONS = [
  */
 export function DrawnPoster({ event }: { event: Event }) {
   const { paper, ink } = INKS[event.type]
-  const { day, month } = dayAndMonth(relevantDate(event))
+  const { day, month } = eventDateParts(relevantDate(event))
   const decorate = DECORATIONS[event.id % DECORATIONS.length]
 
   return (
@@ -267,41 +296,53 @@ export function DrawnPoster({ event }: { event: Event }) {
     >
       <div className="flex items-start justify-between gap-2">
         <p className="shrink-0 leading-none">
-          <span className="block text-4xl font-bold tabular-nums @[11rem]:text-5xl">
-            {day}
-          </span>
-          <span className="block text-[0.65rem] font-semibold tracking-[0.25em] uppercase">
+          <span className="block text-display tabular-nums">{day}</span>
+          <span className="block text-caption font-semibold tracking-[0.25em] uppercase">
             {month}
           </span>
         </p>
         <span
           style={{ borderColor: `${ink}66` }}
-          className="min-w-0 truncate rounded-full border px-2 py-0.5 text-[0.6rem] font-semibold tracking-wider uppercase"
+          className="min-w-0 truncate rounded-full border px-2 py-0.5 text-caption font-semibold tracking-wider uppercase"
         >
           {event.type === "recruitment" ? "apply by" : event.type}
         </span>
       </div>
 
-      <span className="pointer-events-none absolute inset-x-0 bottom-12 text-center text-8xl leading-none font-bold tracking-tight opacity-15 select-none">
-        {initials(event.name)}
-      </span>
+      <svg
+        aria-hidden
+        viewBox="0 0 120 80"
+        className="pointer-events-none absolute inset-x-0 bottom-10 mx-auto w-4/5 opacity-15 select-none"
+      >
+        <text
+          x="60"
+          y="64"
+          textAnchor="middle"
+          fill="currentColor"
+          className="font-serif font-bold"
+          fontSize="64"
+        >
+          {initials(event.name)}
+        </text>
+      </svg>
 
       <div className="space-y-1">
         <div style={{ backgroundColor: `${ink}55` }} className="h-px" />
-        <p className="truncate text-xs font-medium">{event.place}</p>
+        <p className="truncate text-caption font-medium">{event.place}</p>
       </div>
     </div>
   )
 }
 
 /** The flyer and its caption: what a visitor clicks to open the event. */
-function PosterFace({ event }: { event: Event }) {
+function PosterFace({ event, now }: { event: Event; now: number }) {
   const flyer = selectMedia(event.media, "carousel")
+  const status = posterStatus(event, now)
 
   return (
     <div className="flex flex-1 flex-col">
       <div className="p-2 pb-0">
-        <div className="relative aspect-3/4 overflow-hidden bg-stone-200">
+        <div className="relative aspect-3/4 overflow-hidden bg-board-placeholder">
           {flyer ? (
             <ResilientImage
               src={flyer.url}
@@ -314,6 +355,16 @@ function PosterFace({ event }: { event: Event }) {
               <DrawnPoster event={event} />
             </div>
           )}
+          {status ? (
+            <span
+              className={cn(
+                "absolute top-2 left-2 rounded-tile px-1.5 py-0.5 text-caption font-semibold shadow-xs",
+                status.className
+              )}
+            >
+              {status.label}
+            </span>
+          ) : null}
           <div
             aria-hidden
             className="pointer-events-none absolute inset-0 shadow-[inset_0_0_0_1px_rgb(0_0_0/0.1)]"
@@ -321,14 +372,14 @@ function PosterFace({ event }: { event: Event }) {
         </div>
       </div>
       <div className="flex flex-col gap-1 px-3 pt-2.5 pb-3.5">
-        <p className="flex items-center gap-1.5 text-xs font-medium text-stone-700">
+        <p className="flex items-center gap-1.5 text-caption font-medium text-board-ink-muted">
           <CalendarIcon className="size-3.5 shrink-0" aria-hidden />
-          <span className="truncate">{dateLabel(event)}</span>
+          <span className="truncate">{dateLabel(event, now)}</span>
         </p>
-        <h3 className="line-clamp-3 font-serif text-lg/snug font-bold text-balance">
+        <h2 className="line-clamp-3 font-serif text-title text-balance">
           {event.name}
-        </h3>
-        <p className="flex items-center gap-1.5 text-xs text-stone-600">
+        </h2>
+        <p className="flex items-center gap-1.5 text-caption text-board-ink-subtle">
           <MapPinIcon className="size-3.5 shrink-0" aria-hidden />
           <span className="truncate">{event.place}</span>
         </p>
@@ -338,9 +389,17 @@ function PosterFace({ event }: { event: Event }) {
 }
 
 /** One event on the board, hung by its id. */
-export function Poster({ event, delay }: { event: Event; delay: number }) {
+export function Poster({
+  event,
+  delay,
+  now,
+}: {
+  event: Event
+  delay: number
+  now: number
+}) {
   return (
-    <Pinned hang={hangPoster(event.id)} delay={delay} tone="#fffdf8">
+    <Pinned hang={hangPoster(event.id)} delay={delay} tone="var(--board-paper)">
       <Link
         from="/events"
         to="/events/$eventId"
@@ -349,9 +408,9 @@ export function Poster({ event, delay }: { event: Event; delay: number }) {
         // keep its filters in the address and leave the scroll where it is.
         search={(previous) => previous}
         resetScroll={false}
-        className="flex min-h-0 flex-1 flex-col text-left outline-none focus-visible:ring-2 focus-visible:ring-stone-900/60 focus-visible:ring-inset"
+        className="flex min-h-0 flex-1 flex-col text-left outline-none focus-visible:ring-2 focus-visible:ring-board-ink focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-board-paper focus-visible:ring-inset"
       >
-        <PosterFace event={event} />
+        <PosterFace event={event} now={now} />
       </Link>
     </Pinned>
   )

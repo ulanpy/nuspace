@@ -14,7 +14,7 @@ from typing import Literal
 from unittest.mock import MagicMock
 
 import pytest
-from backend.modules.pages.constants import PageRole, PageSort
+from backend.modules.pages.constants import PageRole, PageSort, SavedPageSort
 from backend.modules.pages.models.page import Page, PageVisibility
 from backend.modules.pages.repository import _PAGE_SORT_COLUMNS, PageRepository
 from backend.modules.pages.service import PageService
@@ -325,21 +325,31 @@ def _order_by(
     )
 
 
-def test_no_sort_preserves_the_existing_order_chain_exactly() -> None:
-    """The chain the list has always had: the pages you own first, then
-    image-first, then by name.
+def test_mine_defaults_to_recently_updated_with_a_stable_tiebreaker() -> None:
+    """Documented default for My Pages: `updated_at desc, id`. Asserted
+    literally so a changed default shows up as a failing diff."""
+    assert _order_by() == "pages.updated_at DESC, pages.id ASC"
 
-    Asserted literally rather than against a copy, because the failure being
-    guarded against is precisely a copy: defaulting `sort` to `created_at` would
-    reorder the table people already use, and the diff would be a one-word
-    default nobody notices in review.
-    """
-    assert _order_by() == (
-        "pages.owner = 'owner' DESC, "
-        "(EXISTS (SELECT media.id FROM media "
-        "WHERE media.entity_id = pages.id AND media.entity_type = 'pages')) DESC, "
-        "pages.name ASC"
-    )
+
+def test_saved_order_defaults_to_recently_saved_and_offers_name() -> None:
+    def sql(sort: SavedPageSort | None) -> str:
+        return " ".join(
+            str(
+                select(Page)
+                .order_by(*PageRepository._saved_order_clauses(sort))
+                .compile(dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True})
+            )
+            .split("ORDER BY", 1)[1]
+            .split()
+        )
+
+    assert sql(None) == "page_saves.created_at DESC, pages.id DESC"
+    assert sql(SavedPageSort.name) == "pages.name ASC, pages.id ASC"
+
+
+@pytest.mark.parametrize("sort", [PageSort.updated_at, PageSort.vote_score, PageSort.created_at])
+def test_directory_accepts_an_explicit_sort(sort: PageSort) -> None:
+    assert _order_by(scope="browsable", sort=sort).startswith(f"pages.{sort.value} DESC")
 
 
 def test_the_owner_first_prefix_belongs_to_the_default_chain_only() -> None:

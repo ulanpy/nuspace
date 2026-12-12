@@ -16,7 +16,7 @@ export function PageEditorScreen({ slug }: { slug: string }) {
   const [pageContent] = useState(page.page_content ?? {})
 
   const handlePublish = (data: Record<string, unknown>) => {
-    const loading = toast.loading("Publishing page\u2026")
+    const loading = toast.loading("Publishing Page\u2026")
     publishPage.mutate(
       {
         slug,
@@ -29,7 +29,7 @@ export function PageEditorScreen({ slug }: { slug: string }) {
           void navigate({ to: "/my/p/$slug", params: { slug } })
         },
         onError: (error) => {
-          toast.error(apiErrorMessage(error, "Could not publish. Try again."), {
+          toast.error(apiErrorMessage(error, "Couldn't publish. Try again."), {
             id: loading,
           })
         },

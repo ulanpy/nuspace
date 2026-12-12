@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router"
 import { useQuery } from "@tanstack/react-query"
-import { LogOutIcon, UserIcon } from "lucide-react"
+import { LogOutIcon, SettingsIcon, UserIcon } from "lucide-react"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import {
@@ -8,7 +8,7 @@ import {
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
-  DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { useLogout } from "@/hooks/use-logout"
@@ -22,7 +22,7 @@ function SignIn() {
   return (
     <a
       href={href}
-      className="rounded-md px-2 py-1 text-sm font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      className="rounded-control px-2 py-1 text-body font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
     >
       Sign in
     </a>
@@ -31,6 +31,9 @@ function SignIn() {
 
 function AccountMenu({ user }: { user: CurrentUser }) {
   const logout = useLogout()
+  const initial = (user.given_name || user.name || user.handle)
+    .charAt(0)
+    .toUpperCase()
 
   return (
     <DropdownMenu>
@@ -39,43 +42,86 @@ function AccountMenu({ user }: { user: CurrentUser }) {
           <button
             type="button"
             aria-label={`Account: ${user.name}`}
-            className="rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            className="inline-flex size-10 items-center justify-center rounded-full transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:size-8"
           >
-            <Avatar className="size-8">
+            <Avatar className="size-8 rounded-full">
               {user.picture ? <AvatarImage src={user.picture} alt="" /> : null}
-              <AvatarFallback className="bg-primary text-sm text-primary-foreground">
-                {user.given_name.charAt(0).toUpperCase()}
+              <AvatarFallback className="bg-primary text-body font-medium text-primary-foreground">
+                {initial}
               </AvatarFallback>
             </Avatar>
           </button>
         }
       />
-      <DropdownMenuContent align="end" className="w-56">
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>
-            <span className="block truncate text-foreground">{user.name}</span>
-            <span className="block truncate font-normal">@{user.handle}</span>
-          </DropdownMenuLabel>
+      <DropdownMenuContent align="end" className="w-64 p-2">
+        <div className="flex items-center gap-3 p-2">
+          <Avatar className="size-9 shrink-0 rounded-full">
+            {user.picture ? <AvatarImage src={user.picture} alt="" /> : null}
+            <AvatarFallback className="bg-primary text-body font-medium text-primary-foreground">
+              {initial}
+            </AvatarFallback>
+          </Avatar>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-body font-semibold text-foreground">
+              {user.name}
+            </p>
+            <p className="truncate text-caption text-muted-foreground">
+              @{user.handle}
+            </p>
+          </div>
+        </div>
+
+        <DropdownMenuSeparator className="-mx-2 my-1.5" />
+
+        <DropdownMenuGroup className="space-y-0.5">
           <DropdownMenuItem
+            nativeButton={false}
             render={
               <Link to="/my/u/$handle" params={{ handle: user.handle }} />
             }
-            className="justify-start gap-2"
+            className="gap-2.5 rounded-control p-2 text-body"
           >
-            <UserIcon aria-hidden />
-            My Nuspace
+            <span
+              aria-hidden
+              className="inline-grid size-7 shrink-0 place-items-center rounded-tile bg-muted text-muted-foreground"
+            >
+              <UserIcon className="size-4" />
+            </span>
+            <span>My Profile</span>
           </DropdownMenuItem>
           <DropdownMenuItem
-            className="justify-start gap-2"
-            disabled={logout.isPending}
-            onClick={() => {
-              logout.mutate()
-            }}
+            nativeButton={false}
+            render={<Link to="/my/settings" />}
+            className="gap-2.5 rounded-control p-2 text-body"
           >
-            <LogOutIcon aria-hidden />
-            {logout.isPending ? "Signing out…" : "Sign out"}
+            <span
+              aria-hidden
+              className="inline-grid size-7 shrink-0 place-items-center rounded-tile bg-muted text-muted-foreground"
+            >
+              <SettingsIcon className="size-4" />
+            </span>
+            <span>Settings</span>
           </DropdownMenuItem>
         </DropdownMenuGroup>
+
+        <DropdownMenuSeparator className="-mx-2 my-1.5" />
+
+        <DropdownMenuItem
+          variant="destructive"
+          className="gap-2.5 rounded-control p-2 text-body"
+          disabled={logout.isPending}
+          onClick={() => {
+            logout.mutate()
+          }}
+        >
+          <span
+            aria-hidden
+            className="inline-grid size-7 shrink-0 place-items-center rounded-tile bg-destructive/10 text-destructive"
+          >
+            <LogOutIcon className="size-4" />
+          </span>
+          <span>{logout.isPending ? "Signing out…" : "Sign out"}</span>
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   )
@@ -89,6 +135,6 @@ function AccountMenu({ user }: { user: CurrentUser }) {
 export function AccountControl() {
   const { data: session, isPending } = useQuery(sessionQueryOptions)
 
-  if (isPending) return <div className="size-8" aria-hidden />
+  if (isPending) return <div className="size-10 sm:size-8" aria-hidden />
   return session ? <AccountMenu user={session.user} /> : <SignIn />
 }

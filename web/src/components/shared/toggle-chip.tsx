@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils"
 /** The pill look shared by every `ToggleChip`. */
 function chipClass(active: boolean) {
   return cn(
-    "rounded-full border px-3 py-1 text-sm transition-colors",
+    "rounded-full border px-3 py-1 text-body transition-colors",
     "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
     active
       ? "border-primary bg-primary/10 font-medium"

@@ -3,6 +3,7 @@ import { useMemo, useState } from "react"
 import type { EventsListSearch } from "@/routes/_app/events/route"
 import type { Event } from "@/lib/events"
 import { useInfiniteList } from "@/hooks/use-infinite-list"
+import { useMinuteNow } from "@/hooks/use-minute-now"
 import { qk } from "@/api/query-keys"
 import { fetchEventsPage, getEventTimeRange } from "@/lib/events"
 import { EventFormDialog } from "@/components/routes/events/components/event-form-dialog"
@@ -39,6 +40,7 @@ export function EventsScreen({
   )
 
   const [isCreating, setIsCreating] = useState(false)
+  const now = useMinuteNow()
 
   const list = useInfiniteList({
     queryKey: qk.events.list(filters),
@@ -55,13 +57,10 @@ export function EventsScreen({
 
       <EventPinboard
         events={list.items}
+        now={now}
         title="Events"
         subtitle={
-          list.isPending
-            ? undefined
-            : list.total === 1
-              ? "1 on the board"
-              : `${list.total} on the board`
+          list.isPending ? undefined : `${String(list.total)} on the board`
         }
         time={time}
         timeOptions={TIME_OPTIONS}
@@ -106,4 +105,5 @@ const TIME_OPTIONS = [
   { value: "today", label: "Today" },
   { value: "week", label: "This week" },
   { value: "month", label: "This month" },
+  { value: "past", label: "Past" },
 ] satisfies BoardFilterOption<NonNullable<EventsListSearch["time"]>>[]

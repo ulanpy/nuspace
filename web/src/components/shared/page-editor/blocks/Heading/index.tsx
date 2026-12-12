@@ -5,6 +5,7 @@ import { Section } from "@/components/shared/page-editor/blocks/_shared/section"
 import {
   optionsField,
   resolveRadius,
+  slugifyHeading,
   styleFields,
   TEXT_SIZE_DEFAULT,
   textSizeField,
@@ -98,6 +99,7 @@ const HeadingInternal: ComponentConfig<HeadingProps> = {
       "6": "h6",
     }
     const Tag = tags[level || "1"]
+    const headingId = typeof text === "string" ? slugifyHeading(text) : ""
     const style: CSSProperties = {
       margin: 0,
       fontSize: (size ?? TEXT_SIZE_DEFAULT) * levelScale[level || "1"],
@@ -106,6 +108,7 @@ const HeadingInternal: ComponentConfig<HeadingProps> = {
       lineHeight: 1.15,
       textAlign: align,
       width: "100%",
+      scrollMarginTop: "24px",
       color: textColor || undefined,
       backgroundColor: backgroundColor || undefined,
       borderRadius: resolveRadius(radius),
@@ -113,7 +116,9 @@ const HeadingInternal: ComponentConfig<HeadingProps> = {
     }
     return (
       <Section>
-        <Tag style={style}>{text}</Tag>
+        <Tag id={headingId || undefined} style={style}>
+          {text}
+        </Tag>
       </Section>
     )
   },

@@ -1,6 +1,7 @@
 import ReactMarkdown, { type Components } from "react-markdown"
 import remarkGfm from "remark-gfm"
 
+import { ExternalLink } from "@/components/shared/external-link"
 import { cn } from "@/lib/utils"
 
 /**
@@ -24,6 +25,21 @@ import { cn } from "@/lib/utils"
  * heading here would mean an empty one in the source text.
  */
 
+const LINK_CLASS =
+  "font-medium wrap-break-word text-primary underline underline-offset-3"
+
+/** True when `href` points off Nuspace (absolute http(s) to a foreign host). */
+function isExternalHref(href: string | undefined): href is string {
+  if (!href || !/^https?:\/\//i.test(href)) return false
+  try {
+    const host = new URL(href).hostname.toLowerCase()
+    if (host === "localhost" || host === "127.0.0.1") return false
+    return host !== "nuspace.kz" && !host.endsWith(".nuspace.kz")
+  } catch {
+    return false
+  }
+}
+
 const components: Components = {
   p: ({ className, ...props }) => (
     <p
@@ -32,19 +48,20 @@ const components: Components = {
     />
   ),
 
-  a: ({ className, ...props }) => (
-    <a
-      {...props}
-      // Descriptions link off-campus more often than not, and `noreferrer`
-      // keeps Nuspace out of the destination's referrer log.
-      target="_blank"
-      rel="noopener noreferrer"
-      className={cn(
-        "font-medium wrap-break-word text-primary underline underline-offset-3",
-        className
-      )}
-    />
-  ),
+  a: ({ className, href, node: _node, children, ...props }) =>
+    isExternalHref(href) ? (
+      <ExternalLink
+        {...props}
+        href={href}
+        className={cn(LINK_CLASS, className)}
+      >
+        {children}
+      </ExternalLink>
+    ) : (
+      <a {...props} href={href} className={cn(LINK_CLASS, className)}>
+        {children}
+      </a>
+    ),
 
   ul: ({ className, ...props }) => (
     <ul {...props} className={cn("list-disc space-y-1 pl-5", className)} />
@@ -60,13 +77,13 @@ const components: Components = {
    * author must not compete with either in the document outline.
    */
   h1: ({ className, ...props }) => (
-    <h3 {...props} className={cn("text-lg font-semibold", className)} />
+    <h3 {...props} className={cn("text-headline", className)} />
   ),
   h2: ({ className, ...props }) => (
-    <h3 {...props} className={cn("text-base font-semibold", className)} />
+    <h3 {...props} className={cn("text-title", className)} />
   ),
   h3: ({ className, ...props }) => (
-    <h4 {...props} className={cn("text-base font-medium", className)} />
+    <h4 {...props} className={cn("text-title", className)} />
   ),
 
   blockquote: ({ className, ...props }) => (
@@ -80,7 +97,7 @@ const components: Components = {
     <code
       {...props}
       className={cn(
-        "rounded bg-muted px-1 py-0.5 font-mono text-[0.9em]",
+        "rounded bg-muted px-1 py-0.5 font-mono text-meta",
         className
       )}
     />
@@ -93,7 +110,7 @@ const components: Components = {
   // GFM tables, which nobody authors deliberately but which arrive pasted.
   table: ({ className, ...props }) => (
     <div className="overflow-x-auto">
-      <table {...props} className={cn("w-full text-sm", className)} />
+      <table {...props} className={cn("w-full text-body", className)} />
     </div>
   ),
   th: ({ className, ...props }) => (

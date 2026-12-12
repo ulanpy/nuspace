@@ -1,5 +1,6 @@
 /** Privacy policy and terms of service share the legal document renderer. */
 
+import { SUPPORT_TELEGRAM } from "@/components/shared/support"
 import { PROFILE_PUBLICATION_V1 } from "./profile-publication-v1"
 
 export interface LegalSection {
@@ -26,18 +27,18 @@ export interface LegalDocument {
 const CONTACT = {
   email: "ulan.sharipov@nu.edu.kz",
   phone: "+77072818516",
-  telegram: "https://t.me/kamikadze24",
-  telegramHandle: "@kamikadze24",
+  telegram: SUPPORT_TELEGRAM.href,
+  telegramHandle: SUPPORT_TELEGRAM.handle,
 }
 
 export const PRIVACY_POLICY: LegalDocument = {
-  title: "Privacy Policy for nuspace.kz",
+  title: "Privacy policy",
   lastUpdated: "2026-12-12",
   introduction:
     "This document explains what personal data we collect, how we store it, and how we use it in the nuspace.kz service and the @nuspaceBot on Telegram. This service is a non-commercial, student-led project designed specifically for Nazarbayev University students.",
   sections: [
     {
-      title: "General Provisions",
+      title: "General provisions",
       points: [
         "By logging into the Service via Google OAuth2 or linking your Telegram account, you provide express consent to the processing of your data.",
         "The service operates in strict compliance with the Law of the Republic of Kazakhstan 'On Personal Data and their Protection'.",
@@ -45,7 +46,7 @@ export const PRIVACY_POLICY: LegalDocument = {
       ],
     },
     {
-      title: "What Data We Collect",
+      title: "What data we collect",
       points: [
         "Google OAuth2: We receive your full name, NU email address (@nu.edu.kz), and profile photo URL to verify your student status.",
         "Telegram: We store your unique Telegram User ID and username to provide bot functionality.",
@@ -54,17 +55,17 @@ export const PRIVACY_POLICY: LegalDocument = {
       ],
     },
     {
-      title: "Purpose of Data Processing",
+      title: "Purpose of data processing",
       description:
         "We use your data to verify NU affiliation, provide your account, link your web and bot accounts, and send updates about your appeals. If you choose to publish your profile, we also use the profile information to let the audience you select find you in Nuspace.",
     },
     {
-      title: "Storage and Security",
+      title: "Storage and security",
       description:
         "We implement industry-standard security measures. Data is stored in encrypted databases. Administrative access is strictly limited to authorized personnel via encrypted SSH channels with key-only authentication. We do not sell, trade, or rent your data to third parties.",
     },
     {
-      title: "Data Sharing and Disclosure",
+      title: "Data sharing and disclosure",
       description:
         "We do not sell, trade, or rent your personal data. Your email is not displayed on your profile or included as a field in the People directory. We share profile information according to the choice described below. Technical services also process data as follows:",
       points: [
@@ -74,7 +75,7 @@ export const PRIVACY_POLICY: LegalDocument = {
     },
     PROFILE_PUBLICATION_V1.section,
     {
-      title: "Data Retention & Deletion",
+      title: "Data retention and deletion",
       points: [
         "Retention: Your data is stored only as long as your account is active.",
         "Right to be Forgotten: To request a permanent and total removal of all your data from our servers, contact the administrator via Telegram.",
@@ -82,7 +83,7 @@ export const PRIVACY_POLICY: LegalDocument = {
       ],
     },
     {
-      title: "Changes to This Policy",
+      title: "Changes to this policy",
       description:
         "We may update this Privacy Policy to reflect changes in our practices or for legal reasons. Significant updates will be notified via the @nuspaceBot or through a prominent notice on the nuspace.kz homepage.",
     },
@@ -95,7 +96,7 @@ export const PRIVACY_POLICY: LegalDocument = {
 }
 
 export const TERMS_OF_SERVICE: LegalDocument = {
-  title: "Terms of Service for nuspace.kz",
+  title: "Terms of service",
   lastUpdated: "2025-12-19",
   introduction:
     "Welcome to nuspace.kz. By accessing our website or using the @nuspaceBot, you agree to be bound by these Terms of Service. This is a non-commercial, student-led project created for the Nazarbayev University community.",
@@ -106,12 +107,12 @@ export const TERMS_OF_SERVICE: LegalDocument = {
         "This service is intended exclusively for current students, faculty, and staff of Nazarbayev University. By logging in via Google OAuth2, you must use your official @nu.edu.kz email address.",
     },
     {
-      title: "Description of Service",
+      title: "Description of service",
       description:
         "nuspace provides a platform for academic organization and Telegram-based reminders. We reserve the right to modify, suspend, or discontinue any part of the service at any time without prior notice.",
     },
     {
-      title: "Acceptable Use",
+      title: "Acceptable use",
       description: "Users agree not to:",
       points: [
         "Attempt to bypass authentication or probe the service for vulnerabilities.",
@@ -121,22 +122,22 @@ export const TERMS_OF_SERVICE: LegalDocument = {
       ],
     },
     {
-      title: "No Warranties (Disclaimer)",
+      title: "No warranties (disclaimer)",
       description:
         "The service is provided on an 'AS IS' and 'AS AVAILABLE' basis. While we strive for 100% uptime, we do not guarantee that reminders will always be delivered on time or that the service will be error-free. Use of the service is at your own risk.",
     },
     {
-      title: "Limitation of Liability",
+      title: "Limitation of liability",
       description:
         "To the maximum extent permitted by the law of Kazakhstan, nuspace and its developers shall not be liable for any direct, indirect, or incidental damages resulting from your use of the service, including but not limited to missed academic deadlines or data loss.",
     },
     {
-      title: "Account Termination",
+      title: "Account termination",
       description:
         "We reserve the right to terminate or suspend access to our service immediately, without prior notice, for conduct that we believe violates these Terms or is harmful to other users of the service.",
     },
     {
-      title: "Governing Law",
+      title: "Governing law",
       description:
         "These terms are governed by and construed in accordance with the laws of the Republic of Kazakhstan.",
     },
