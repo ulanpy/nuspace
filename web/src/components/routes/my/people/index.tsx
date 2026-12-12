@@ -118,7 +118,7 @@ export function PeopleDirectoryScreen({ search, onSearchChange }: PeopleProps) {
     <Page
       title="People"
       description={
-        <div className="space-y-2 text-meta">
+        <div className="space-y-2">
           <p>
             {userSub ? (
               "Explore profiles shared by members of the NU community."
@@ -135,8 +135,8 @@ export function PeopleDirectoryScreen({ search, onSearchChange }: PeopleProps) {
           {userSub &&
             profile?.visibility === "private" &&
             !profile.publication_decision_pending && (
-              <p className="flex items-center gap-1.5">
-                <LockIcon aria-hidden className="size-3.5 shrink-0" />
+              <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                <LockIcon aria-hidden className="size-4 shrink-0" />
                 <span>
                   Your profile is private.{" "}
                   <Link className="text-primary underline" to="/my/settings">

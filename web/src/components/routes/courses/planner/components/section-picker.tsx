@@ -14,9 +14,6 @@ import { cn } from "@/lib/utils"
 import { useLoadSections, useSelectSections } from "@/lib/courses/planner"
 import {
   DAYS,
-  DEMAND_LABEL,
-  demandLevel,
-  demandRatio,
   findClashes,
   formatRoom,
   groupSectionsByType,
@@ -43,10 +40,6 @@ function SectionButton({
 }: SectionButtonProps) {
   const capacity = section.capacity ?? 0
   const enrolled = section.enrollment_snapshot
-  const demand =
-    capacity > 0 && (enrolled != null || section.selected_count > 0)
-      ? DEMAND_LABEL[demandLevel(demandRatio(section))]
-      : null
   const days = new Set(sectionDays(section))
 
   return (
@@ -98,7 +91,6 @@ function SectionButton({
       </span>
       {capacity > 0 && (
         <span className="mt-1 flex flex-wrap gap-x-1.5 text-caption text-muted-foreground tabular-nums">
-          {demand && <span>{demand} ·</span>}
           <span>
             {enrolled != null
               ? `${enrolled} of ${capacity} enrolled`
