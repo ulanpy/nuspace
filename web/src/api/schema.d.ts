@@ -1280,6 +1280,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/planner/schedule-sync-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Registrar schedule freshness */
+        get: operations["get_schedule_sync_status_planner_schedule_sync_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/planner/schedules": {
         parameters: {
             query?: never;
@@ -4010,6 +4027,17 @@ export interface components {
             /** Data */
             data: components["schemas"]["UserScheduleItem"][][];
             preferences: components["schemas"]["SchedulePreferences"];
+        };
+        /** ScheduleSyncStatus */
+        ScheduleSyncStatus: {
+            /** Last Synced At */
+            last_synced_at: string | null;
+            /** Syncing */
+            syncing: boolean;
+            /** Automatic */
+            automatic: boolean;
+            /** Local Snapshot */
+            local_snapshot: boolean;
         };
         /** ScheduleTimeSchema */
         ScheduleTimeSchema: {
@@ -6797,6 +6825,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SemesterOption"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_schedule_sync_status_planner_schedule_sync_status_get: {
+        parameters: {
+            query?: {
+                term?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+                refresh_token?: string | null;
+                app_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleSyncStatus"];
                 };
             };
             /** @description Validation Error */

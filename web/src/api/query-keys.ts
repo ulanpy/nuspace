@@ -103,6 +103,8 @@ export const qk = {
     requirements: (year: string, name: string, type: string) =>
       ["courses", "degree-requirements", year, name, type] as const,
     semesters: () => ["courses", "semesters"] as const,
+    scheduleSyncStatus: (term?: string) =>
+      ["courses", "schedule-sync-status", term] as const,
     syncTerms: () => ["courses", "sync-terms"] as const,
     info: (code: string) => ["courses", "info", code] as const,
     infoCatalog: (filters: { keyword?: string; sort?: string }) =>

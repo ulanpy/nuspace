@@ -1,5 +1,19 @@
 import type { PlannerCourse, PlannerSection } from "@/lib/courses/planner"
 
+// Keep in sync with schedule-sync-job-daily in Cloud Scheduler (UTC).
+const SCHEDULE_CHECK_MINUTE = { production: 15, staging: 30 }
+
+export function minutesUntilScheduleCheck(
+  now: number,
+  environment: keyof typeof SCHEDULE_CHECK_MINUTE
+): number {
+  const minuteMs = 60_000
+  const hourMs = 60 * minuteMs
+  const offset = SCHEDULE_CHECK_MINUTE[environment] * minuteMs
+  const elapsed = (now - offset) % hourMs
+  return Math.ceil((hourMs - elapsed) / minuteMs)
+}
+
 /**
  * Schedule-builder domain logic, extracted from the old 1,837-line tab.
  *

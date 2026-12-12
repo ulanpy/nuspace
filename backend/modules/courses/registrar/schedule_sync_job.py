@@ -22,6 +22,7 @@ from backend.modules.courses.registrar.schedule_gcs import (
     download_schedule_meta,
     merge_schedule_term,
     read_schedule_catalog,
+    track_schedule_sync,
     upload_schedule_catalog,
     upload_schedule_meta,
 )
@@ -43,13 +44,19 @@ async def run() -> int:
     project_id = os.environ.get("GCP_PROJECT_ID") or None
     catalog_object = os.environ.get("SCHEDULE_SYNC_GCS_OBJECT", SCHEDULE_GCS_OBJECT)
     meta_object = os.environ.get("SCHEDULE_SYNC_GCS_META_OBJECT", SCHEDULE_GCS_META_OBJECT)
+    client = storage.Client(project=project_id)
+    with track_schedule_sync(client, bucket_name):
+        return await _sync_schedule(client, bucket_name, catalog_object, meta_object)
 
+
+async def _sync_schedule(
+    client: storage.Client, bucket_name: str, catalog_object: str, meta_object: str
+) -> int:
     latest = await discover_latest_term()
     term_label = latest["label"]
     term_id = str(latest["termid"])
     logger.info("Discovered term %s (termid=%s)", term_label, term_id)
 
-    client = storage.Client(project=project_id)
     existing_meta = download_schedule_meta(client, bucket_name, object_name=meta_object)
     current_term_id = (existing_meta or {}).get("term_id")
     current_term_id = str(current_term_id) if current_term_id is not None else None
@@ -98,7 +105,9 @@ async def run() -> int:
     existing, generation = read_schedule_catalog(client, bucket_name, object_name=catalog_object)
     if not generation and current_term_id:
         raise ValueError("Schedule catalog is missing despite existing term metadata")
-    merged = merge_schedule_term(existing, documents, term_id)
+    synced_at = datetime.now(timezone.utc).isoformat()
+    synced_documents = [{**document, "registrar_synced_at": synced_at} for document in documents]
+    merged = merge_schedule_term(existing, synced_documents, term_id)
     if any(is_term_downgrade(term_id, str(row["term_id"])) for row in existing):
         logger.info("Skipping upload: a newer semester is already present in the catalog")
         return 0
@@ -118,7 +127,7 @@ async def run() -> int:
             "term_id": term_id,
             "term_label": term_label,
             "doc_count": len(retained_documents),
-            "synced_at": checked_at,
+            "synced_at": synced_at,
             "catalog_object": catalog_object,
             "updated": True,
             "checked_at": checked_at,

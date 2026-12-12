@@ -4,16 +4,20 @@ from __future__ import annotations
 
 import json
 import logging
+from collections.abc import Iterator
+from contextlib import contextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Sequence
 
-from google.api_core.exceptions import NotFound
+from google.api_core.exceptions import GoogleAPIError, NotFound, PreconditionFailed
 from google.cloud import storage
 
 logger = logging.getLogger(__name__)
 
 SCHEDULE_GCS_OBJECT = "registrar/course_schedule_catalog.json"
 SCHEDULE_GCS_META_OBJECT = "registrar/meta.json"
+SCHEDULE_GCS_ACTIVITY_OBJECT = "registrar/sync-activity.json"
 
 FIXTURES_DIR = Path(__file__).resolve().parents[3] / "fixtures" / "registrar"
 SCHEDULE_FIXTURE_CATALOG = FIXTURES_DIR / "course_schedule_catalog.json"
@@ -92,6 +96,32 @@ def upload_schedule_meta(
     """Write meta.json only (does not touch the catalog artifact)."""
     blob = storage_client.bucket(bucket_name).blob(object_name)
     blob.upload_from_string(json.dumps(meta, ensure_ascii=False), content_type="application/json")
+
+
+@contextmanager
+def track_schedule_sync(storage_client: storage.Client, bucket_name: str) -> Iterator[None]:
+    """Track the active Registrar job without changing the catalog or its metadata."""
+    blob = storage_client.bucket(bucket_name).blob(SCHEDULE_GCS_ACTIVITY_OBJECT)
+    generation = None
+    try:
+        blob.upload_from_string(
+            json.dumps({"started_at": datetime.now(timezone.utc).isoformat()}),
+            content_type="application/json",
+        )
+        generation = blob.generation
+    except GoogleAPIError:
+        logger.warning("Could not publish schedule sync activity", exc_info=True)
+    try:
+        yield
+    finally:
+        if generation is not None:
+            try:
+                # Another run may have replaced this marker.
+                blob.delete(if_generation_match=int(generation))
+            except (NotFound, PreconditionFailed):
+                pass
+            except GoogleAPIError:
+                logger.warning("Could not clear schedule sync activity", exc_info=True)
 
 
 def download_schedule_catalog(

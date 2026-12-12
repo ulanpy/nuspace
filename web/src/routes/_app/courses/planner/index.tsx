@@ -3,6 +3,7 @@ import { useCallback } from "react"
 import { z } from "zod"
 
 import { CourseSignIn } from "@/components/routes/courses/components/course-prompt"
+import { ScheduleFreshness } from "@/components/routes/courses/planner/components/schedule-freshness"
 import { useSession } from "@/hooks/use-session"
 import { Page } from "@/components/shared/page"
 
@@ -56,7 +57,13 @@ function ScheduleBuilderRoute() {
   )
 
   return (
-    <Page title="Schedule builder" width="full">
+    <Page
+      title="Schedule builder"
+      description={
+        session ? <ScheduleFreshness requestedTerm={search.term} /> : undefined
+      }
+      width="full"
+    >
       {session ? (
         <ScheduleBuilderScreen
           search={search}

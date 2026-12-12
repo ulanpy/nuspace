@@ -21,7 +21,8 @@ from backend.modules.courses.planner.schemas import (
     PlannerSectionSelectionRequest,
 )
 from backend.modules.courses.planner.service import PlannerCatalogSearchService, PlannerService
-from backend.modules.courses.registrar.schemas import SemesterOption
+from backend.modules.courses.registrar.schedule_status import read_schedule_sync_status
+from backend.modules.courses.registrar.schemas import ScheduleSyncStatus, SemesterOption
 from fastapi import APIRouter, Depends, Query, Request
 
 router = APIRouter(prefix="/planner", tags=["Schedule Planner"])
@@ -39,6 +40,26 @@ async def list_semesters(
     # This endpoint is a cached registrar metadata read; constructing a
     # PlannerService/UoW for it only adds request lifecycle overhead.
     return [request.app.state.active_registrar_semester]
+
+
+@router.get("/schedule-sync-status", summary="Get Registrar schedule freshness")
+async def get_schedule_sync_status(
+    request: Request,
+    _user: Annotated[tuple[dict, dict], Depends(get_creds_or_401)],
+    term: Annotated[str | None, Query(pattern=r"^[0-9]+$", max_length=12)] = None,
+) -> ScheduleSyncStatus:
+    state = request.app.state
+    active_term = state.active_registrar_semester
+    active_term_id = active_term.value if active_term is not None else None
+    return await read_schedule_sync_status(
+        term=term or active_term_id,
+        active_term=active_term_id,
+        local_snapshot=state.config.IS_DEBUG,
+        meilisearch=state.meilisearch_client,
+        storage_client=state.storage_client,
+        bucket_name=state.config.BUCKET_NAME,
+        redis=state.redis,
+    )
 
 
 @router.get(

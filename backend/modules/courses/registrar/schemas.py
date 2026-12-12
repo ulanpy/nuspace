@@ -1,6 +1,6 @@
 from typing import List, Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import AwareDatetime, BaseModel, Field
 
 
 class TimeSchema(BaseModel):
@@ -39,6 +39,13 @@ class ScheduleResponse(BaseModel):
 class SemesterOption(BaseModel):
     label: str
     value: str
+
+
+class ScheduleSyncStatus(BaseModel):
+    last_synced_at: AwareDatetime | None
+    syncing: bool
+    automatic: bool
+    local_snapshot: bool
 
 
 class CourseSummary(BaseModel):

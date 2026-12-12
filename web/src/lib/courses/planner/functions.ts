@@ -23,6 +23,20 @@ interface ScheduleScope {
   scheduleId: number | null
 }
 
+export function scheduleSyncStatusQueryOptions(term?: string) {
+  return queryOptions({
+    queryKey: qk.courses.scheduleSyncStatus(term),
+    queryFn: () =>
+      unwrap(
+        api.GET("/planner/schedule-sync-status", {
+          params: { query: { term } },
+        })
+      ),
+    refetchInterval: 30_000,
+    staleTime: 20_000,
+  })
+}
+
 /** The student's planner: the courses they're considering, with sections. */
 export function plannerQueryOptions(scheduleId: number | null) {
   return queryOptions({

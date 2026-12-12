@@ -1,3 +1,4 @@
+from contextlib import nullcontext
 from unittest.mock import AsyncMock, Mock
 
 import pytest
@@ -21,6 +22,7 @@ def job(monkeypatch):
 
     monkeypatch.setenv("BUCKET_NAME", "test-bucket")
     monkeypatch.setattr(schedule_sync_job.storage, "Client", Mock())
+    monkeypatch.setattr(schedule_sync_job, "track_schedule_sync", Mock(return_value=nullcontext()))
     monkeypatch.setattr(
         schedule_sync_job, "download_schedule_meta", Mock(return_value={"term_id": "826"})
     )
@@ -43,7 +45,11 @@ async def test_job_replaces_only_discovered_term_on_each_run(job):
     fall, spring, _, upload, _ = job
     assert await schedule_sync_job.run() == 1
     assert await schedule_sync_job.run() == 1
-    assert [call.args[2] for call in upload.call_args_list] == [[fall, spring], [fall, spring]]
+    for call in upload.call_args_list:
+        assert call.args[2] == [
+            fall,
+            {**spring, "registrar_synced_at": call.kwargs["meta"]["synced_at"]},
+        ]
     assert [call.kwargs["if_generation_match"] for call in upload.call_args_list] == [123, 124]
 
 
@@ -58,7 +64,10 @@ async def test_job_keeps_two_latest_terms_when_a_new_term_arrives(job):
     parse.return_value = [summer]
 
     assert await schedule_sync_job.run() == 1
-    assert upload.call_args.args[2] == [{"id": "spring-old", "term_id": "826"}, summer]
+    assert upload.call_args.args[2] == [
+        {"id": "spring-old", "term_id": "826"},
+        {**summer, "registrar_synced_at": upload.call_args.kwargs["meta"]["synced_at"]},
+    ]
     assert upload.call_args.kwargs["meta"]["doc_count"] == 2
 
 
