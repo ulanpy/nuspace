@@ -131,6 +131,7 @@ function useSettleProfile() {
     )
     void queryClient.invalidateQueries({ queryKey: qk.profiles.details() })
     void queryClient.invalidateQueries({ queryKey: qk.profiles.all() })
+    void queryClient.invalidateQueries({ queryKey: qk.search.all() })
     void queryClient.invalidateQueries({ queryKey: qk.session() })
   }
 }

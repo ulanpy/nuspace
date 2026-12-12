@@ -16,9 +16,7 @@ Settled = Callable[[], Awaitable[None]]
 
 
 async def _search_people(viewer: Viewer, q: str) -> list[dict]:
-    response = await viewer.client.get(
-        "/api/search/results", params={"q": q, "kind": "profile"}
-    )
+    response = await viewer.client.get("/api/search/results", params={"q": q, "kind": "profile"})
     assert response.status_code == 200, response.text
     return response.json()["results"]
 
@@ -26,7 +24,11 @@ async def _search_people(viewer: Viewer, q: str) -> list[dict]:
 async def _write_profile(
     viewer: Viewer, handle: str, visibility: str, bio: str | None = None
 ) -> None:
-    payload: dict[str, object] = {"handle": handle, "visibility": visibility}
+    payload: dict[str, object] = {
+        "handle": handle,
+        "visibility": visibility,
+        "publication_version": "profile-v1",
+    }
     if bio is not None:
         payload["bio"] = bio
     response = await viewer.client.patch("/api/me/profile", json=payload)
@@ -132,3 +134,31 @@ async def test_curated_page_templates_never_appear_in_search(
     resp = await member.client.get("/api/search/results", params={"q": "zephyrus"})
     assert resp.status_code == 200
     assert resp.json()["results"] == []
+
+
+@pytest.mark.asyncio
+async def test_an_old_profile_document_without_consent_does_not_count_as_a_match(
+    app, owner: Viewer, member: Viewer, search_settled: Settled
+) -> None:
+    response = await app.state.meilisearch_client.post(
+        "/indexes/users/documents",
+        json=[
+            {
+                "id": owner.sub,
+                "sub": owner.sub,
+                "handle": "old-profile",
+                "name": "LegacyQuokka",
+                "surname": "Test",
+                "profile_visibility": "internal",
+            }
+        ],
+    )
+    response.raise_for_status()
+    await search_settled()
+
+    search = await member.client.get(
+        "/api/search/results", params={"q": "LegacyQuokka", "kind": "profile"}
+    )
+    assert search.status_code == 200
+    assert search.json()["estimated_total"] == 0
+    assert search.json()["results"] == []

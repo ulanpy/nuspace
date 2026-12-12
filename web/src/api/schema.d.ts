@@ -3782,6 +3782,10 @@ export interface components {
             /** Handle */
             handle: string;
             visibility: components["schemas"]["PageVisibility"];
+            /** Publication Version */
+            publication_version: string;
+            /** Publication Decision Pending */
+            publication_decision_pending: boolean;
             /** Bio */
             bio?: string | null;
             /** Links */
@@ -3810,6 +3814,11 @@ export interface components {
             handle?: string | null;
             /** @description Who may read the profile */
             visibility?: components["schemas"]["PageVisibility"] | null;
+            /**
+             * Publication Version
+             * @description Version of the profile publication notice the owner confirmed
+             */
+            publication_version?: string | null;
             /** Bio */
             bio?: string | null;
             /** Links */

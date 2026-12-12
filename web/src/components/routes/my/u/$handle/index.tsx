@@ -5,7 +5,6 @@ import {
   CameraIcon,
   CheckIcon,
   GlobeIcon,
-  LockIcon,
   PaletteIcon,
   PencilIcon,
   PlusIcon,
@@ -61,7 +60,6 @@ import type {
   PageOwnership,
   PageVisibilityValue,
 } from "@/lib/pages/types"
-import { beginLogin } from "@/lib/user"
 import {
   MAX_BIO,
   MAX_LINKS,
@@ -119,11 +117,8 @@ export function ProfileScreen({
 }: ProfileScreenProps) {
   const { data: profile } = useSuspenseQuery(profileQueryOptions(handle))
   const session = useSession()
-  const isPrivate = profile.is_private
-  const isOwner = Boolean(
-    !isPrivate && session && session.user.handle === profile.handle
-  )
-  const canEdit = !isPrivate && profile.can_edit
+  const isOwner = Boolean(session && session.user.handle === profile.handle)
+  const canEdit = profile.can_edit
 
   const mySettings = useQuery({
     ...myProfileQueryOptions(),
@@ -217,29 +212,6 @@ export function ProfileScreen({
     visibilities.length > 0 || pageQuery.trim().length > 0
 
   const fullName = `${profile.name} ${profile.surname}`.trim()
-
-  if (isPrivate) {
-    return (
-      <Page title={fullName}>
-        <EmptyState
-          icon={LockIcon}
-          title="This Profile is private"
-          description={
-            session
-              ? "This person keeps their Profile private."
-              : "This Profile is private or for members only."
-          }
-          action={
-            !session ? (
-              <Button variant="outline" onClick={() => beginLogin()}>
-                Sign in
-              </Button>
-            ) : undefined
-          }
-        />
-      </Page>
-    )
-  }
 
   const initials =
     `${profile.name.charAt(0)}${profile.surname.charAt(0)}`.toUpperCase() ||

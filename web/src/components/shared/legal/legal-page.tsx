@@ -40,10 +40,8 @@ function ContactLink({
 }
 
 /**
- * Both legal documents render identically, so they share a renderer rather than
- * two near-copies of the same 130-line page. Section numbers come from position
- * — the old data carried a hand-written `id` that had to stay in sync with the
- * order.
+ * Section numbers follow the document order. Sections linked from other parts
+ * of the app can also have a stable anchor.
  */
 export function LegalPage({ document }: { document: LegalDocument }) {
   return (
@@ -56,7 +54,11 @@ export function LegalPage({ document }: { document: LegalDocument }) {
 
       <div className="space-y-8">
         {document.sections.map((section, index) => (
-          <section key={section.title} className="space-y-3">
+          <section
+            key={section.title}
+            id={section.id}
+            className="scroll-mt-24 space-y-3"
+          >
             <h2 className="text-headline">
               {index + 1}. {section.title}
             </h2>

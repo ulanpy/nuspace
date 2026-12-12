@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.exc import IntegrityError
 
 from backend.modules.auth.dependencies import get_creds_or_401, get_creds_or_guest
@@ -37,6 +37,7 @@ async def update_my_profile(
 
 @router.get("/profiles", response_model=schemas.ProfileList)
 async def list_profiles(
+    response: Response,
     viewer: Annotated[tuple[dict, dict], Depends(get_creds_or_guest)],
     service: Service,
     keyword: str | None = Query(default=None, description="Name, handle, or bio"),
@@ -45,7 +46,10 @@ async def list_profiles(
     sort: ProfileSort | None = None,
 ) -> schemas.ProfileList:
     """The People directory at `my.nuspace.kz/people`. Name A-Z unless `sort=newest`."""
-    return await service.list_directory(viewer, keyword=keyword, page=page, size=size, sort=sort)
+    response.headers["Cache-Control"] = "private, no-store"
+    return await service.list_directory(
+        viewer, keyword=keyword, page=page, size=size, sort=sort
+    )
 
 
 @router.put("/me/profile/{slot}", response_model=schemas.ProfileSettingsResponse)
@@ -67,8 +71,10 @@ async def delete_my_profile_media(
 @router.get("/profiles/{handle}", response_model=schemas.ProfileResponse)
 async def read_profile(
     handle: str,
+    response: Response,
     viewer: Annotated[tuple[dict, dict], Depends(get_creds_or_guest)],
     service: Service,
 ) -> schemas.ProfileResponse:
     """A structured Profile at `my.nuspace.kz/u/<handle>`."""
+    response.headers["Cache-Control"] = "private, no-store"
     return await service.read(handle, viewer)

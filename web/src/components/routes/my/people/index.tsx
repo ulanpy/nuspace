@@ -12,12 +12,14 @@ import { InfiniteList } from "@/components/shared/query/infinite-list"
 import { Card } from "@/components/ui/card"
 import { useDebounced } from "@/hooks/use-debounced"
 import { useInfiniteList } from "@/hooks/use-infinite-list"
+import { useSession } from "@/hooks/use-session"
 import {
   DEFAULT_PEOPLE_SORT,
   PEOPLE_SORT_OPTIONS,
   fetchProfiles,
   type ProfileListItem,
 } from "@/lib/profiles"
+import { ProfilePublicationPrompt } from "./profile-publication-prompt"
 
 interface PeopleProps {
   search: PeopleSearch
@@ -76,6 +78,7 @@ function PersonCard({ person }: { person: ProfileListItem }) {
  * The People directory (`my.nuspace.kz/people`).
  */
 export function PeopleDirectoryScreen({ search, onSearchChange }: PeopleProps) {
+  const userSub = useSession()?.user.sub
   const { q } = search
   const sort = search.sort ?? DEFAULT_PEOPLE_SORT
   const [searchInput, setSearchInput] = useState(q ?? "")
@@ -155,6 +158,9 @@ export function PeopleDirectoryScreen({ search, onSearchChange }: PeopleProps) {
       >
         {(rendered) => <CardGrid columns={2}>{rendered}</CardGrid>}
       </InfiniteList>
+      {userSub && !list.isPending && !list.isError ? (
+        <ProfilePublicationPrompt key={userSub} userSub={userSub} />
+      ) : null}
     </Page>
   )
 }

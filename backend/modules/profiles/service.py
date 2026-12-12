@@ -1,6 +1,7 @@
 from fastapi import HTTPException, status
 from httpx import AsyncClient
 
+from backend.common.datetime_utils import utc_now
 from backend.core.database.uow import UnitOfWork
 from backend.modules.auth.models import User
 from backend.modules.media.interfaces import ObjectStorage
@@ -38,6 +39,8 @@ class ProfileService:
         return schemas.ProfileSettingsResponse(
             handle=user.handle,
             visibility=user.profile_visibility,
+            publication_version=schemas.PROFILE_PUBLICATION_VERSION,
+            publication_decision_pending=user.profile_publication_decided_at is None,
             bio=user.bio,
             links=self._links(user),
             picture=picture,
@@ -81,6 +84,8 @@ class ProfileService:
                 user.handle = update.handle
             if update.visibility is not None:
                 user.profile_visibility = update.visibility
+                user.profile_publication_version = schemas.PROFILE_PUBLICATION_VERSION
+                user.profile_publication_decided_at = utc_now()
             if "bio" in update.model_fields_set:
                 user.bio = update.bio
             if "links" in update.model_fields_set and update.links is not None:
@@ -171,27 +176,16 @@ class ProfileService:
             )
 
     async def read(self, handle: str, viewer: tuple[dict, dict]) -> schemas.ProfileResponse:
-        """A structured Profile by handle, 404 when missing, or private stub when hidden."""
+        """A structured Profile by handle, 404 when missing or hidden."""
         async with self.uow:
             user = await self.uow.get_repo(ProfileRepository).get_by_handle(handle)
-            if user is None:
-                raise HTTPException(
-                    status_code=status.HTTP_404_NOT_FOUND, detail=PROFILE_NOT_FOUND_DETAIL
-                )
-            if not visible_to(
+            if user is None or not visible_to(
                 viewer, RecordVisibility(tier=user.profile_visibility, managers={user.sub})
             ):
-                return schemas.ProfileResponse(
-                    handle=user.handle,
-                    name=user.name,
-                    surname=user.surname,
-                    bio=None,
-                    links=[],
-                    picture=None,
-                    banner=None,
-                    pages=[],
-                    can_edit=False,
-                    is_private=True,
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail=PROFILE_NOT_FOUND_DETAIL,
+                    headers={"Cache-Control": "private, no-store"},
                 )
             picture, banner = await self._urls(user)
             links = self._links(user)

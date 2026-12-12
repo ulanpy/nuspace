@@ -22,7 +22,7 @@ def _profile_document(document: dict[str, Any]) -> dict[str, Any]:
 PROFILES_INDEX = MeilisearchIndexConfig(
     model=User,
     searchable_columns=[User.name, User.surname, User.handle, User.bio],
-    filterable_attributes=[User.profile_visibility, User.sub],
+    filterable_attributes=[User.profile_visibility, User.profile_publication_version, User.sub],
     primary_key=User.sub,
     document_transformer=_profile_document,
 )

@@ -11,6 +11,7 @@ import { FormField } from "@/components/shared/form/form-field"
 import { Page } from "@/components/shared/page"
 import { QueryError } from "@/components/shared/query/boundary"
 import { VisibilityPicker } from "@/components/shared/pages/visibility-picker"
+import { ProfilePublicationDialog } from "@/components/shared/profile-publication-dialog"
 import { SettingsSection } from "@/components/shared/settings/settings-section"
 import { TelegramLink } from "@/components/shared/telegram/telegram-link"
 import { Button } from "@/components/ui/button"
@@ -47,12 +48,10 @@ function ProfileSettingsBody({ settings }: { settings: ProfileSettings }) {
   const [handleServerError, setHandleServerError] = useState<string | null>(
     null
   )
-  const [visibility, setVisibility] = useState<PageVisibilityValue>(
-    settings.visibility
-  )
-  const [savedVisibility, setSavedVisibility] = useState<PageVisibilityValue>(
-    settings.visibility
-  )
+  const visibility = settings.visibility
+  const [pendingAudience, setPendingAudience] = useState<
+    "internal" | "public" | null
+  >(null)
 
   const cleanHandle = handle.trim().toLowerCase()
   const parsedHandle = handleSchema().safeParse(cleanHandle)
@@ -63,126 +62,150 @@ function ProfileSettingsBody({ settings }: { settings: ProfileSettings }) {
       : (parsedHandle.error.issues[0]?.message ?? "That handle can't be used.")
 
   const handleChanged = cleanHandle !== savedHandle
-  const isDirty = handleChanged || visibility !== savedVisibility
 
-  const save = async () => {
-    if (!parsedHandle.success || !isDirty) return
+  const saveHandle = async () => {
+    if (!parsedHandle.success || !handleChanged) return
     setHandleServerError(null)
     try {
       const next = await updateProfile.mutateAsync({
-        ...(handleChanged ? { handle: parsedHandle.data } : {}),
-        ...(visibility !== savedVisibility ? { visibility } : {}),
+        handle: parsedHandle.data,
       })
       setSavedHandle(next.handle)
       setHandle(next.handle)
-      setSavedVisibility(visibility)
       toast.success("Changes saved.")
-      if (handleChanged) {
-        void navigate({
-          to: "/my/u/$handle",
-          params: { handle: next.handle },
-        })
-      }
+      void navigate({
+        to: "/my/u/$handle",
+        params: { handle: next.handle },
+      })
     } catch (error) {
       const message = apiErrorMessage(
         error,
         "Couldn't save changes. Try again."
       )
-      if (handleChanged) setHandleServerError(message)
-      else toast.error(message)
+      setHandleServerError(message)
     }
   }
 
+  const saveVisibility = (next: PageVisibilityValue) => {
+    if (next === visibility) return
+    if (next !== "private") {
+      setPendingAudience(next)
+      return
+    }
+    updateProfile.mutate(
+      { visibility: next, publication_version: settings.publication_version },
+      {
+        onSuccess: () => {
+          toast.success("Visibility updated.")
+        },
+        onError: (error) => {
+          toast.error(
+            apiErrorMessage(error, "Couldn't update visibility. Try again.")
+          )
+        },
+      }
+    )
+  }
+
   return (
-    <Page
-      title="Profile settings"
-      description={`${me.name} · ${me.email}`}
-      back={{
-        label: "Back to Profile",
-        to: "/my/u/$handle",
-        params: { handle: savedHandle },
-      }}
-      width="prose"
-    >
-      <SettingsSection title="Handle and visibility">
-        <form
-          className="space-y-5 rounded-panel border bg-card p-4"
-          onSubmit={(event) => {
-            event.preventDefault()
-            void save()
-          }}
-        >
-          <FormField
-            label="Handle"
-            htmlFor="profile-handle"
-            helper={`Your Profile address: ${profileAddress(cleanHandle || "...", window.location.hostname)}`}
-            error={handleError}
+    <>
+      <Page
+        title="Profile settings"
+        description={`${me.name} · ${me.email}`}
+        back={{
+          label: "Back to Profile",
+          to: "/my/u/$handle",
+          params: { handle: savedHandle },
+        }}
+        width="prose"
+      >
+        <SettingsSection title="Handle and visibility">
+          <form
+            className="space-y-5 rounded-panel border bg-card p-4"
+            onSubmit={(event) => {
+              event.preventDefault()
+              void saveHandle()
+            }}
           >
-            <Input
-              id="profile-handle"
-              value={handle}
-              aria-invalid={Boolean(handleError)}
-              autoComplete="off"
-              spellCheck={false}
-              className="max-w-60"
-              onChange={(event) => {
-                setHandle(event.target.value.toLowerCase())
-                setHandleServerError(null)
-              }}
-            />
-          </FormField>
+            <FormField
+              label="Handle"
+              htmlFor="profile-handle"
+              helper={`Your Profile address: ${profileAddress(cleanHandle || "...", window.location.hostname)}`}
+              error={handleError}
+            >
+              <Input
+                id="profile-handle"
+                value={handle}
+                aria-invalid={Boolean(handleError)}
+                autoComplete="off"
+                spellCheck={false}
+                className="max-w-60"
+                onChange={(event) => {
+                  setHandle(event.target.value.toLowerCase())
+                  setHandleServerError(null)
+                }}
+              />
+            </FormField>
 
-          <FormField
-            label="Visibility"
-            htmlFor="profile-visibility"
-            helper={
-              visibility === "private"
-                ? `Hidden from People and returns 404 at /u/${savedHandle}.`
-                : PROFILE_VISIBILITY_COPY[visibility]
-            }
-          >
-            <VisibilityPicker
-              value={visibility}
-              onValueChange={setVisibility}
-              disabled={updateProfile.isPending}
-              idPrefix="profile-visibility"
-            />
-          </FormField>
-
-          <FormActions>
-            <Button
-              type="submit"
-              disabled={
-                !isDirty || Boolean(handleError) || updateProfile.isPending
+            <FormField
+              label="Visibility"
+              htmlFor="profile-visibility"
+              helper={
+                visibility === "private"
+                  ? `Hidden from People and returns 404 at /u/${savedHandle}.`
+                  : PROFILE_VISIBILITY_COPY[visibility]
               }
             >
-              {updateProfile.isPending ? (
-                <Loader2Icon className="animate-spin" aria-hidden />
-              ) : null}
-              Save changes
-            </Button>
-          </FormActions>
-        </form>
-      </SettingsSection>
+              <VisibilityPicker
+                value={visibility}
+                onValueChange={saveVisibility}
+                disabled={updateProfile.isPending}
+                idPrefix="profile-visibility"
+              />
+            </FormField>
 
-      <SettingsSection title="Notifications">
-        <ItemGroup>
-          <Item variant="muted">
-            <ItemContent>
-              <ItemTitle>Telegram</ItemTitle>
-              <ItemDescription className="line-clamp-none">
-                Connect Telegram to receive bot notifications.
-              </ItemDescription>
-            </ItemContent>
-            <ItemActions className="ml-auto">
-              <TelegramLink sub={me.sub} isLinked={isTelegramLinked} />
-            </ItemActions>
-          </Item>
+            <FormActions>
+              <Button
+                type="submit"
+                disabled={
+                  !handleChanged || Boolean(handleError) || updateProfile.isPending
+                }
+              >
+                {updateProfile.isPending ? (
+                  <Loader2Icon className="animate-spin" aria-hidden />
+                ) : null}
+                Save changes
+              </Button>
+            </FormActions>
+          </form>
+        </SettingsSection>
 
-          <EventNotificationsItem isTelegramLinked={isTelegramLinked} />
-        </ItemGroup>
-      </SettingsSection>
-    </Page>
+        <SettingsSection title="Notifications">
+          <ItemGroup>
+            <Item variant="muted">
+              <ItemContent>
+                <ItemTitle>Telegram</ItemTitle>
+                <ItemDescription className="line-clamp-none">
+                  Connect Telegram to receive bot notifications.
+                </ItemDescription>
+              </ItemContent>
+              <ItemActions className="ml-auto">
+                <TelegramLink sub={me.sub} isLinked={isTelegramLinked} />
+              </ItemActions>
+            </Item>
+
+            <EventNotificationsItem isTelegramLinked={isTelegramLinked} />
+          </ItemGroup>
+        </SettingsSection>
+      </Page>
+      {pendingAudience ? (
+        <ProfilePublicationDialog
+          settings={settings}
+          audience={pendingAudience}
+          onClose={() => setPendingAudience(null)}
+        />
+      ) : null}
+    </>
   )
 }
 

@@ -1,3 +1,4 @@
+from datetime import datetime
 from enum import Enum as PyEnum
 
 from sqlalchemy import (
@@ -37,7 +38,15 @@ class UserScope(PyEnum):
 
 class User(Base):
     __tablename__ = "users"
-    __table_args__ = (CheckConstraint("validate_handle(handle)", name="chk_users_handle"),)
+    __table_args__ = (
+        CheckConstraint("validate_handle(handle)", name="chk_users_handle"),
+        CheckConstraint(
+            "profile_visibility = 'private' OR "
+            "(profile_publication_version IS NOT NULL "
+            "AND profile_publication_decided_at IS NOT NULL)",
+            name="ck_users_profile_publication",
+        ),
+    )
 
     sub: Mapped[str] = mapped_column(primary_key=True, nullable=False, unique=True)
     email: Mapped[str] = mapped_column(nullable=False, unique=True, index=True)
@@ -66,13 +75,17 @@ class User(Base):
     )
 
     # Structured Profile (#434, #454). Every account gets an auto-generated
-    # mandatory handle and defaults to `internal` ("Members only").
+    # mandatory handle. Profiles start private until the owner chooses an audience.
     handle: Mapped[str] = mapped_column(Text, nullable=False, unique=True, index=True)
     profile_visibility: Mapped[PageVisibility] = mapped_column(
         SQLEnum(PageVisibility, name="page_visibility"),
         nullable=False,
-        default=PageVisibility.internal,
-        server_default=PageVisibility.internal.value,
+        default=PageVisibility.private,
+        server_default=PageVisibility.private.value,
+    )
+    profile_publication_version: Mapped[str | None] = mapped_column(Text, nullable=True)
+    profile_publication_decided_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
     )
     bio: Mapped[str | None] = mapped_column(Text, nullable=True)
     links: Mapped[list[dict]] = mapped_column(
