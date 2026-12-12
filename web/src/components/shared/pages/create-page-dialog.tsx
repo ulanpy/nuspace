@@ -1,11 +1,13 @@
 import { useRef, useState } from "react"
 import { useNavigate } from "@tanstack/react-router"
 import { useQuery } from "@tanstack/react-query"
-import { FileTextIcon, UploadIcon, XIcon } from "lucide-react"
+import { FileTextIcon, Trash2Icon, UploadIcon, XIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { ApiError } from "@/api/client"
 import { apiErrorMessage } from "@/api/errors"
+import { ResilientImage } from "@/components/shared/media/resilient-image"
+import { useCroppedImageDraft } from "@/components/shared/media/use-cropped-image-draft"
 import { pageEditorConfig } from "@/components/shared/page-editor/config"
 import { createBlankPageContent } from "@/components/shared/page-editor/components/_lib/blank"
 import {
@@ -30,9 +32,11 @@ import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { hostOf, serviceByKey } from "@/lib/hosts"
+import { ACCEPTED_IMAGE_TYPES } from "@/lib/media"
 import {
   pageTemplateQueryOptions,
   suggestAvailableSlugs,
+  toPageUploadItems,
   useCreatePage,
   type Page,
   type PageTemplateListItem,
@@ -52,7 +56,9 @@ const MAX_MARKDOWN_BYTES = 2 * 1024 * 1024
 function formatMarkdownSummary(summary: MarkdownImportSummary): string {
   const parts: string[] = []
   if (summary.headings > 0) {
-    parts.push(`${summary.headings} ${summary.headings === 1 ? "heading" : "headings"}`)
+    parts.push(
+      `${summary.headings} ${summary.headings === 1 ? "heading" : "headings"}`
+    )
   }
   if (summary.tables > 0) {
     parts.push(`${summary.tables} ${summary.tables === 1 ? "table" : "tables"}`)
@@ -127,6 +133,19 @@ function CreatePageDialogBody({
   const [markdownError, setMarkdownError] = useState<string | null>(null)
   const [isDraggingFile, setIsDraggingFile] = useState(false)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const {
+    inputRef: thumbnailInputRef,
+    previewUrl: thumbnailPreviewUrl,
+    choice: thumbnailChoice,
+    error: thumbnailError,
+    isProcessing: isProcessingThumbnail,
+    pickFile: pickThumbnailFile,
+    remove: removeThumbnail,
+  } = useCroppedImageDraft({
+    current: null,
+    targetWidth: 640,
+    targetHeight: 360,
+  })
 
   const handleMarkdownFile = async (file: File | undefined) => {
     if (!file) return
@@ -213,8 +232,7 @@ function CreatePageDialogBody({
       )
     : []
 
-  const templateLoading =
-    source.kind === "template" && templateQuery.isPending
+  const templateLoading = source.kind === "template" && templateQuery.isPending
   const templateError = source.kind === "template" && templateQuery.isError
 
   const canSubmit =
@@ -224,6 +242,7 @@ function CreatePageDialogBody({
     !isTaken &&
     !templateLoading &&
     !templateError &&
+    !isProcessingThumbnail &&
     (source.kind !== "markdown" || Boolean(markdownResult)) &&
     !createPage.isPending
 
@@ -255,6 +274,11 @@ function CreatePageDialogBody({
     const contentText = pageContentText(pageContent)
     const trimmedDescription = description.trim()
 
+    const items =
+      thumbnailChoice.kind === "upload"
+        ? toPageUploadItems([], [thumbnailChoice.file])
+        : []
+
     try {
       const result = await createPage.mutateAsync({
         body: {
@@ -266,9 +290,15 @@ function CreatePageDialogBody({
           visibility,
           owner: "me",
         },
-        items: [],
+        items,
       })
-      toast.success("Page created.")
+      if (result.mediaStatus === "failed") {
+        toast.warning(
+          "Page created, but the thumbnail didn't upload. Add it in Page settings."
+        )
+      } else {
+        toast.success("Page created.")
+      }
       onClose()
       void navigate({
         to: "/my/p/$slug/edit",
@@ -310,17 +340,17 @@ function CreatePageDialogBody({
             />
 
             {markdownResult && markdownFileName ? (
-              <div className="flex items-start justify-between gap-3 rounded-lg border border-border bg-muted/40 p-3">
+              <div className="flex items-start justify-between gap-3 rounded-panel border border-border bg-muted/40 p-3">
                 <div className="flex min-w-0 items-start gap-2.5">
                   <FileTextIcon
                     className="mt-0.5 size-4 shrink-0 text-primary"
                     aria-hidden
                   />
                   <div className="min-w-0 space-y-0.5">
-                    <p className="truncate text-sm font-medium text-foreground">
+                    <p className="truncate text-body font-medium text-foreground">
                       {markdownFileName}
                     </p>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-meta text-muted-foreground">
                       {formatMarkdownSummary(markdownResult.summary)}
                     </p>
                   </div>
@@ -361,18 +391,18 @@ function CreatePageDialogBody({
                 }}
                 className={
                   isDraggingFile
-                    ? "flex w-full flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-ring bg-accent/40 px-4 py-5 text-center transition-colors"
-                    : "flex w-full flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-border bg-muted/40 px-4 py-5 text-center transition-colors hover:border-ring/60 hover:bg-muted/70"
+                    ? "flex w-full flex-col items-center justify-center gap-1.5 rounded-panel border border-dashed border-ring bg-accent/40 px-4 py-5 text-center transition-colors"
+                    : "flex w-full flex-col items-center justify-center gap-1.5 rounded-panel border border-dashed border-border bg-muted/40 px-4 py-5 text-center transition-colors hover:border-ring/60 hover:bg-muted/70"
                 }
               >
                 <UploadIcon
                   className="size-5 text-muted-foreground"
                   aria-hidden
                 />
-                <span className="text-sm font-medium text-foreground">
+                <span className="text-body font-medium text-foreground">
                   Choose or drop a Markdown file
                 </span>
-                <span className="text-xs text-muted-foreground">
+                <span className="text-meta text-muted-foreground">
                   Supports .md and .markdown with headings, tables, code, and
                   LaTeX math
                 </span>
@@ -417,10 +447,79 @@ function CreatePageDialogBody({
           />
         </Field>
 
+        <Field data-invalid={Boolean(thumbnailError)}>
+          <FieldLabel htmlFor="create-page-thumbnail">
+            Thumbnail{" "}
+            <span className="font-normal text-muted-foreground">
+              (optional)
+            </span>
+          </FieldLabel>
+          <input
+            ref={thumbnailInputRef}
+            id="create-page-thumbnail"
+            type="file"
+            accept={ACCEPTED_IMAGE_TYPES.join(",")}
+            className="sr-only"
+            onChange={(event) => {
+              void pickThumbnailFile(event.target.files?.[0])
+              event.target.value = ""
+            }}
+          />
+          <div className="flex items-center gap-3">
+            <div className="aspect-video w-28 shrink-0 overflow-hidden rounded-tile border border-border bg-muted">
+              <ResilientImage
+                src={thumbnailPreviewUrl}
+                alt="Thumbnail preview"
+                containerClassName="size-full"
+                eager
+                fallback={
+                  <span
+                    aria-hidden
+                    className="grid size-full place-items-center bg-muted text-caption text-muted-foreground"
+                  >
+                    No thumbnail
+                  </span>
+                }
+              />
+            </div>
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={createPage.isPending || isProcessingThumbnail}
+                  onClick={() => thumbnailInputRef.current?.click()}
+                >
+                  <UploadIcon aria-hidden />
+                  {thumbnailPreviewUrl ? "Change image" : "Upload image"}
+                </Button>
+                {thumbnailPreviewUrl ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={createPage.isPending || isProcessingThumbnail}
+                    onClick={removeThumbnail}
+                  >
+                    <Trash2Icon aria-hidden />
+                    Remove
+                  </Button>
+                ) : null}
+              </div>
+              <p className="text-meta text-muted-foreground">
+                Recommended: 640 × 360 px (16:9). Other sizes are center-cropped
+                to fit.
+              </p>
+            </div>
+          </div>
+          {thumbnailError ? <FieldError>{thumbnailError}</FieldError> : null}
+        </Field>
+
         <Field data-invalid={Boolean(slugError)}>
           <FieldLabel htmlFor="create-page-slug">Address</FieldLabel>
-          <div className="flex items-center overflow-hidden rounded-lg border border-input bg-transparent focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50">
-            <span className="shrink-0 border-r border-input bg-muted px-2.5 py-2 text-xs text-muted-foreground sm:text-sm">
+          <div className="flex items-center overflow-hidden rounded-control border border-input bg-transparent focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50">
+            <span className="shrink-0 border-r border-input bg-muted px-2.5 py-2 text-caption text-muted-foreground sm:text-body">
               {MY_BASE_PREFIX}
             </span>
             <input
@@ -428,7 +527,7 @@ function CreatePageDialogBody({
               value={slug}
               placeholder="slug"
               aria-invalid={Boolean(slugError)}
-              className="min-w-0 flex-1 bg-transparent px-2.5 py-1.5 text-sm outline-none placeholder:text-muted-foreground"
+              className="min-w-0 flex-1 bg-transparent px-2.5 py-1.5 text-body outline-none placeholder:text-muted-foreground"
               onChange={(event) => {
                 setSlugEdited(true)
                 setSlug(event.target.value.toLowerCase())
@@ -440,7 +539,9 @@ function CreatePageDialogBody({
 
           {suggestions.length > 0 ? (
             <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-              <span className="text-xs text-muted-foreground">Available:</span>
+              <span className="text-caption text-muted-foreground">
+                Available:
+              </span>
               {suggestions.map((suggestion) => (
                 <Button
                   key={suggestion}
@@ -462,7 +563,7 @@ function CreatePageDialogBody({
         <Field>
           <FieldLabel htmlFor="create-page-visibility">Visibility</FieldLabel>
           <div className="flex items-center justify-between gap-4">
-            <span className="text-xs text-muted-foreground">
+            <span className="text-meta text-muted-foreground">
               Who can open this Page.
             </span>
             <VisibilityPicker
@@ -474,12 +575,12 @@ function CreatePageDialogBody({
         </Field>
 
         {templateError ? (
-          <p className="text-xs text-destructive">
+          <p className="text-meta text-destructive">
             Could not load template blocks. Try again.
           </p>
         ) : null}
         {submitError ? (
-          <p className="text-xs text-destructive">{submitError}</p>
+          <p className="text-meta text-destructive">{submitError}</p>
         ) : null}
 
         <DialogFooter>
@@ -531,7 +632,7 @@ export function CreatePageDialog({
         onOpenChange(next)
       }}
     >
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg">
         {open && source ? (
           <CreatePageDialogBody
             key={sourceKey}

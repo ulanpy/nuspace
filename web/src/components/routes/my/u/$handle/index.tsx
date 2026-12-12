@@ -623,6 +623,7 @@ export function ProfileScreen({
                               size="icon-sm"
                               variant="outline"
                               aria-label={`Design ${page.name}`}
+                              className="size-9 sm:size-8"
                               nativeButton={false}
                               render={
                                 <Link
@@ -639,6 +640,7 @@ export function ProfileScreen({
                               size="icon-sm"
                               variant="outline"
                               aria-label={`Settings for ${page.name}`}
+                              className="size-9 sm:size-8"
                               nativeButton={false}
                               render={
                                 <Link

@@ -88,8 +88,9 @@ export function ExternalPageCard({
     showOwner && ownerFullName.length > 0 && ownerFullName !== page.name.trim()
   const showMembersOnly = showVisibility && page.visibility === "internal"
   const updatedLabel = page.updated_at
-    ? `Updated ${formatCampusDate(page.updated_at)}`
+    ? formatCampusDate(page.updated_at)
     : null
+  const Heading = headingAs
 
   const handleVote = (target: -1 | 1) => {
     if (!session) {
@@ -108,24 +109,30 @@ export function ExternalPageCard({
     saveMutation.mutate({ slug: page.slug, saved: !isSaved })
   }
 
+  const upvoteLabel = session
+    ? myVote === 1
+      ? `Remove upvote from ${page.name}`
+      : `Upvote ${page.name}`
+    : `Sign in to upvote ${page.name}`
+
+  const downvoteLabel = session
+    ? myVote === -1
+      ? `Remove downvote from ${page.name}`
+      : `Downvote ${page.name}`
+    : `Sign in to downvote ${page.name}`
+
   return (
-    <div className="relative flex items-center gap-3 rounded-panel border bg-card p-2 pr-3 focus-within:ring-2 focus-within:ring-ring/50 hover:bg-accent/40 sm:gap-4 sm:p-3">
+    <div className="relative flex min-w-0 flex-col gap-2.5 overflow-hidden rounded-panel border bg-card p-3 focus-within:ring-2 focus-within:ring-ring/50 hover:bg-accent/40 sm:flex-row sm:items-start sm:gap-4">
       {showEngagement ? (
         <fieldset
-          className="relative z-10 m-0 flex w-8 shrink-0 flex-col items-center border-0 p-0"
+          className="relative z-10 m-0 hidden w-10 shrink-0 flex-col items-center self-center border-0 p-0 sm:flex"
           aria-label="Votes"
         >
           <Button
             type="button"
             size="icon-xs"
             variant="ghost"
-            aria-label={
-              session
-                ? myVote === 1
-                  ? `Remove upvote from ${page.name}`
-                  : `Upvote ${page.name}`
-                : `Sign in to upvote ${page.name}`
-            }
+            aria-label={upvoteLabel}
             aria-pressed={myVote === 1}
             title={session ? "Upvote" : "Sign in to vote"}
             className={cn(
@@ -148,13 +155,7 @@ export function ExternalPageCard({
             type="button"
             size="icon-xs"
             variant="ghost"
-            aria-label={
-              session
-                ? myVote === -1
-                  ? `Remove downvote from ${page.name}`
-                  : `Downvote ${page.name}`
-                : `Sign in to downvote ${page.name}`
-            }
+            aria-label={downvoteLabel}
             aria-pressed={myVote === -1}
             title={session ? "Downvote" : "Sign in to vote"}
             className={cn(
@@ -168,122 +169,170 @@ export function ExternalPageCard({
         </fieldset>
       ) : null}
 
-      <div className="aspect-video w-20 shrink-0 overflow-hidden rounded-tile bg-muted sm:w-32">
-        <ResilientImage
-          src={bannerUrl}
-          alt={`${page.name} thumbnail`}
-          containerClassName="size-full"
-          fallback={
-            <span
-              aria-hidden
-              className="grid size-full place-items-center bg-muted text-title font-semibold text-muted-foreground"
-            >
-              {initialsOf(page.name)}
-            </span>
-          }
-        />
-      </div>
-
-      <div className="flex min-w-0 flex-1 flex-col">
-        <div className="flex min-w-0 items-center gap-2 text-meta text-muted-foreground">
-          {showAuthor ? (
-            ownerHandle ? (
-              <Link
-                to="/my/u/$handle"
-                params={{ handle: ownerHandle }}
-                className="relative z-10 max-w-44 truncate rounded-tile hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      <div className="flex min-w-0 flex-1 items-start gap-3 sm:flex-row-reverse sm:gap-4">
+        <div className="flex min-w-0 flex-1 flex-col gap-1 overflow-hidden">
+          <div className="flex min-h-5 min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-meta text-muted-foreground sm:h-5 sm:flex-nowrap">
+            {showAuthor ? (
+              ownerHandle ? (
+                <Link
+                  to="/my/u/$handle"
+                  params={{ handle: ownerHandle }}
+                  className="relative z-10 max-w-44 min-w-0 truncate rounded-tile hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                  {ownerFullName}
+                </Link>
+              ) : (
+                <span className="max-w-44 min-w-0 truncate">
+                  {ownerFullName}
+                </span>
+              )
+            ) : null}
+            {showAuthor && updatedLabel ? (
+              <span aria-hidden className="shrink-0">
+                ·
+              </span>
+            ) : null}
+            {updatedLabel ? (
+              <time
+                dateTime={page.updated_at}
+                className="min-w-0 truncate tabular-nums"
               >
-                {ownerFullName}
+                {updatedLabel}
+              </time>
+            ) : null}
+            {showMembersOnly ? (
+              <Badge variant="outline" className="shrink-0">
+                <LockIcon aria-hidden className="size-3" />
+                {visibilityLabel("internal")}
+              </Badge>
+            ) : null}
+          </div>
+
+          <Heading className="min-w-0 truncate text-title sm:h-6">
+            {interactive ? (
+              <Link
+                to="/my/p/$slug"
+                params={{ slug: page.slug }}
+                className="after:absolute after:inset-0 after:rounded-panel focus-visible:outline-none"
+              >
+                {page.name}
               </Link>
             ) : (
-              <span className="max-w-44 truncate">{ownerFullName}</span>
-            )
-          ) : null}
-          {showAuthor && updatedLabel ? (
-            <span aria-hidden className="shrink-0">
-              ·
-            </span>
-          ) : null}
-          {updatedLabel ? (
-            <time dateTime={page.updated_at} className="truncate tabular-nums">
-              {updatedLabel}
-            </time>
-          ) : null}
-          {showMembersOnly ? (
-            <Badge variant="outline" className="shrink-0">
-              <LockIcon aria-hidden className="size-3" />
-              {visibilityLabel("internal")}
-            </Badge>
-          ) : null}
+              page.name
+            )}
+          </Heading>
+
+          {page.description ? (
+            <p className="line-clamp-2 text-body text-muted-foreground sm:min-h-10">
+              {page.description}
+            </p>
+          ) : (
+            <p
+              aria-hidden
+              className="hidden text-body text-muted-foreground sm:block sm:min-h-10"
+            />
+          )}
         </div>
 
-        {headingAs === "h2" ? (
-          <h2 className="min-w-0 truncate text-title">
-            {interactive ? (
-              <Link
-                to="/my/p/$slug"
-                params={{ slug: page.slug }}
-                className="after:absolute after:inset-0 after:rounded-panel focus-visible:outline-none"
+        <div className="aspect-video w-20 shrink-0 overflow-hidden rounded-tile bg-muted sm:w-28 sm:self-center">
+          <ResilientImage
+            src={bannerUrl}
+            alt={`${page.name} thumbnail`}
+            containerClassName="size-full"
+            fallback={
+              <span
+                aria-hidden
+                className="grid size-full place-items-center bg-muted text-title text-muted-foreground"
               >
-                {page.name}
-              </Link>
-            ) : (
-              page.name
-            )}
-          </h2>
-        ) : (
-          <h3 className="min-w-0 truncate text-title">
-            {interactive ? (
-              <Link
-                to="/my/p/$slug"
-                params={{ slug: page.slug }}
-                className="after:absolute after:inset-0 after:rounded-panel focus-visible:outline-none"
-              >
-                {page.name}
-              </Link>
-            ) : (
-              page.name
-            )}
-          </h3>
-        )}
-
-        {page.description ? (
-          <p className="truncate text-body text-muted-foreground">
-            {page.description}
-          </p>
-        ) : null}
+                {initialsOf(page.name)}
+              </span>
+            }
+          />
+        </div>
       </div>
 
       {showEngagement || actions ? (
-        <div className="relative z-10 flex shrink-0 items-center gap-1">
+        <div className="relative z-10 flex items-center justify-between gap-2 border-t border-border pt-2 sm:shrink-0 sm:items-start sm:justify-end sm:gap-1 sm:border-t-0 sm:pt-0">
           {showEngagement ? (
-            <Button
-              type="button"
-              size="icon-sm"
-              variant="ghost"
-              aria-label={
-                session
-                  ? isSaved
-                    ? `Remove ${page.name} from saved`
-                    : `Save ${page.name}`
-                  : `Sign in to save ${page.name}`
-              }
-              aria-pressed={isSaved}
-              title={session ? (isSaved ? "Saved" : "Save") : "Sign in to save"}
-              className={cn(
-                "size-10 sm:size-8",
-                "text-muted-foreground",
-                isSaved && "text-primary hover:text-primary"
-              )}
-              onClick={handleToggleSave}
+            <fieldset
+              className="m-0 inline-flex items-center gap-0.5 rounded-control border border-border bg-muted/40 p-0.5 sm:hidden"
+              aria-label="Votes"
             >
-              <BookmarkIcon
-                aria-hidden
-                className={cn("size-4", isSaved && "fill-current")}
-              />
-            </Button>
-          ) : null}
-          {actions}
+              <Button
+                type="button"
+                size="icon-sm"
+                variant="ghost"
+                aria-label={upvoteLabel}
+                aria-pressed={myVote === 1}
+                title={session ? "Upvote" : "Sign in to vote"}
+                className={cn(
+                  "size-8 text-muted-foreground",
+                  myVote === 1 && "text-primary"
+                )}
+                onClick={() => handleVote(1)}
+              >
+                <ChevronUpIcon aria-hidden />
+              </Button>
+              <span
+                className={cn(
+                  "min-w-6 text-center text-body font-medium tabular-nums",
+                  myVote !== 0 && "text-primary"
+                )}
+              >
+                {voteScore}
+              </span>
+              <Button
+                type="button"
+                size="icon-sm"
+                variant="ghost"
+                aria-label={downvoteLabel}
+                aria-pressed={myVote === -1}
+                title={session ? "Downvote" : "Sign in to vote"}
+                className={cn(
+                  "size-8 text-muted-foreground",
+                  myVote === -1 && "text-primary"
+                )}
+                onClick={() => handleVote(-1)}
+              >
+                <ChevronDownIcon aria-hidden />
+              </Button>
+            </fieldset>
+          ) : (
+            <span className="sm:hidden" />
+          )}
+
+          <div className="flex shrink-0 items-center gap-1">
+            {showEngagement ? (
+              <Button
+                type="button"
+                size="icon-sm"
+                variant="ghost"
+                aria-label={
+                  session
+                    ? isSaved
+                      ? `Remove ${page.name} from saved`
+                      : `Save ${page.name}`
+                    : `Sign in to save ${page.name}`
+                }
+                aria-pressed={isSaved}
+                title={
+                  session ? (isSaved ? "Saved" : "Save") : "Sign in to save"
+                }
+                className={cn(
+                  "size-9 sm:size-8",
+                  "text-muted-foreground",
+                  isSaved && "text-primary hover:text-primary"
+                )}
+                onClick={handleToggleSave}
+              >
+                <BookmarkIcon
+                  aria-hidden
+                  className={cn("size-4", isSaved && "fill-current")}
+                />
+              </Button>
+            ) : null}
+            {actions}
+          </div>
         </div>
       ) : null}
     </div>

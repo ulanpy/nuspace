@@ -5,7 +5,7 @@ import { Card } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 
 const columnClasses = {
-  1: "",
+  1: "grid-cols-1",
   2: "sm:grid-cols-2",
   3: "sm:grid-cols-2 xl:grid-cols-3",
   4: "sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4",

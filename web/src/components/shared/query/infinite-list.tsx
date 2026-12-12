@@ -53,7 +53,7 @@ export function InfiniteList<T>({
   const rendered = items.map((item) => (
     // h-full by default: a `CardGrid` stretches its rows, and without this the
     // card keeps its natural height and the row is left ragged.
-    <div key={getKey(item)} className={cn("h-full", itemClassName)}>
+    <div key={getKey(item)} className={cn("h-full min-w-0", itemClassName)}>
       {renderItem(item)}
     </div>
   ))

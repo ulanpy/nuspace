@@ -4,11 +4,16 @@ import type { LucideIcon } from "lucide-react"
 
 import type { CurrentUser } from "@/lib/user"
 
+export type RailIcon = ComponentType<{
+  className?: string
+  "aria-hidden"?: boolean
+}>
+
 interface RailSectionBase {
   /** Stable identifier matched against `ShellOptions.activeSection`. */
   id?: string
   label: string
-  icon: LucideIcon
+  icon: RailIcon
   /** Lit only on `to` itself, not below it: a host's front door. */
   exact?: boolean
   /** Sits hard right, for a row that leaves the host. */
@@ -18,6 +23,10 @@ interface RailSectionBase {
    * can fetch its own count; it renders nothing when it has none.
    */
   badge?: ComponentType
+  /** Static text label sitting hard right (e.g. `"Soon"`). */
+  badgeText?: string
+  /** Renders a hairline separator above this row. */
+  dividerBefore?: boolean
   /** Hidden from a signed-out visitor: the row is about the signed-in person. */
   requiresSession?: boolean
 }
@@ -37,14 +46,17 @@ export type RailSection = RailSectionBase &
         to: LinkProps["to"]
         linkProps?: never
         href?: never
+        disabled?: boolean
       }
     | {
         /** Dynamic route target resolved from the signed-in user (e.g. `/my/u/$handle`). */
         linkProps: (user: CurrentUser | null) => LinkProps
         to?: never
         href?: never
+        disabled?: boolean
       }
-    | { href: string; to?: never; linkProps?: never }
+    | { href: string; to?: never; linkProps?: never; disabled?: boolean }
+    | { disabled: true; to?: never; linkProps?: never; href?: never }
   )
 
 /**

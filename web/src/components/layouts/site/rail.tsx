@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { Fragment, useState } from "react"
 import { Link } from "@tanstack/react-router"
 import { MenuIcon } from "lucide-react"
 
@@ -25,6 +25,11 @@ const ROW_DEFAULT_CLASS = cn(
 const ROW_FORCED_ACTIVE_CLASS = cn(
   ROW_BASE_CLASS,
   "bg-selected font-semibold text-selected-foreground"
+)
+
+const ROW_DISABLED_CLASS = cn(
+  ROW_BASE_CLASS,
+  "cursor-not-allowed text-muted-foreground opacity-55"
 )
 
 const FOOTER_LINKS = [
@@ -65,7 +70,13 @@ function RailRow({
   activeSection?: string | null
   onNavigate?: () => void
 }) {
-  const { label, icon: Icon, trailing: Trailing, badge: Badge } = section
+  const {
+    label,
+    icon: Icon,
+    trailing: Trailing,
+    badge: Badge,
+    badgeText,
+  } = section
   const isForcedActive =
     activeSection !== undefined &&
     section.id !== undefined &&
@@ -80,6 +91,11 @@ function RailRow({
           <Badge />
         </span>
       ) : null}
+      {badgeText ? (
+        <span className="ml-auto text-caption text-muted-foreground">
+          {badgeText}
+        </span>
+      ) : null}
       {Trailing ? (
         <Trailing
           className="ml-auto size-4 shrink-0 text-muted-foreground"
@@ -88,6 +104,14 @@ function RailRow({
       ) : null}
     </>
   )
+
+  if (section.disabled) {
+    return (
+      <div aria-disabled="true" className={ROW_DISABLED_CLASS}>
+        {content}
+      </div>
+    )
+  }
 
   if (section.href !== undefined) {
     return (
@@ -144,13 +168,17 @@ function RailNav({
   return (
     <nav className="flex flex-col gap-1" aria-label="Sections">
       {sections.map((section) => (
-        <RailRow
-          key={section.id ?? section.label}
-          section={section}
-          user={user}
-          activeSection={activeSection}
-          onNavigate={onNavigate}
-        />
+        <Fragment key={section.id ?? section.label}>
+          {section.dividerBefore ? (
+            <hr className="my-2 border-0 border-t border-border" />
+          ) : null}
+          <RailRow
+            section={section}
+            user={user}
+            activeSection={activeSection}
+            onNavigate={onNavigate}
+          />
+        </Fragment>
       ))}
     </nav>
   )
@@ -174,7 +202,7 @@ export function Rail({
 }) {
   if (centered) {
     return (
-      <aside className="hidden w-48 shrink-0 bg-sidebar md:block">
+      <aside className="hidden w-48 shrink-0 bg-transparent md:block">
         <div className="sticky top-14 flex h-[calc(100svh-3.5rem)] flex-col overflow-y-auto py-6">
           <RailNav
             sections={sections}
