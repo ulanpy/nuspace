@@ -36,20 +36,20 @@ function PersonCard({ person }: { person: ProfileListItem }) {
     person.handle.charAt(0).toUpperCase()
 
   return (
-    <Card className="h-28 gap-0 p-0 transition-shadow duration-(--duration-fast) hover:shadow-md">
+    <Card className="h-28 gap-0 rounded-panel p-0 transition-colors hover:bg-accent/40">
       <Link
         to="/my/u/$handle"
         params={{ handle: person.handle }}
-        className="flex h-full items-center gap-3.5 rounded-xl px-4 py-3.5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        className="flex h-full items-center gap-4 rounded-panel px-4 py-3.5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
         <ResilientImage
           src={person.picture}
           alt={fullName}
-          containerClassName="size-12 shrink-0 rounded-full"
+          containerClassName="size-18 shrink-0 rounded-full"
           fallback={
             <span
               aria-hidden
-              className="grid size-full place-items-center bg-page/15 text-body font-semibold text-page"
+              className="grid size-full place-items-center bg-page/15 text-headline font-semibold text-page"
             >
               {initials}
             </span>
