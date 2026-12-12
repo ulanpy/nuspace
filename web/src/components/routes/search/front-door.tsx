@@ -114,7 +114,7 @@ function Wordmark() {
         src={logoUrl}
         alt=""
         aria-hidden
-        className="mr-[0.03em] h-[0.72em] w-auto shrink-0 translate-y-[0.01em]"
+        className="mr-[0.03em] h-[0.72em] w-auto shrink-0 translate-y-[0.01em] dark:brightness-125"
       />
       <span className="sr-only">N</span>
       <span
