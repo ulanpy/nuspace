@@ -1,0 +1,14 @@
+name: Deploy staging
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/dev'
+    uses: ./.github/workflows/deploy.yml
+    secrets: inherit
