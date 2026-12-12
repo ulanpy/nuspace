@@ -246,7 +246,7 @@ export function GradeReportCard({
         </div>
       </CardHeader>
 
-      <CardContent className="@container">
+      <CardContent className="@container mt-auto">
         <div className="grid gap-2 border-t border-border pt-1.5 @sm:grid-cols-[minmax(0,1fr)_12rem] @sm:items-center">
           <div className="min-w-0 space-y-1">
             <div className="flex items-baseline gap-1.5">

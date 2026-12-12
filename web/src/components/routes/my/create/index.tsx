@@ -56,8 +56,8 @@ function CuratedTemplateCard({
   onUse: (template: PageTemplateListItem) => void
 }) {
   return (
-    <Card className="h-full gap-0 p-0 transition-shadow duration-(--duration-fast) hover:shadow-md">
-      <div className="aspect-3/1 border-b border-border/60 bg-muted">
+    <Card className="h-full gap-0 rounded-panel p-0 transition-colors hover:bg-accent/40">
+      <div className="aspect-3/1 border-b border-border bg-muted">
         <ResilientImage
           src={template.thumbnail ?? DEFAULT_TEMPLATE_BANNER}
           alt={`${template.name} template preview`}
@@ -71,12 +71,10 @@ function CuratedTemplateCard({
       </div>
 
       <div className="flex flex-1 flex-col gap-1 p-3.5">
-        <h3 className="font-semibold">{template.name}</h3>
-        {template.description ? (
-          <p className="line-clamp-2 text-sm text-muted-foreground">
-            {template.description}
-          </p>
-        ) : null}
+        <h3 className="h-6 truncate text-title">{template.name}</h3>
+        <p className="line-clamp-2 h-10 text-body text-muted-foreground">
+          {template.description ?? ""}
+        </p>
       </div>
 
       <div className="flex items-center gap-2 border-t px-3.5 py-2.5">
@@ -96,11 +94,7 @@ function CuratedTemplateCard({
           <ExternalLinkIcon aria-hidden />
           Preview
         </Button>
-        <Button
-          size="sm"
-          className="ml-auto"
-          onClick={() => onUse(template)}
-        >
+        <Button size="sm" className="ml-auto" onClick={() => onUse(template)}>
           Use
         </Button>
       </div>
@@ -139,11 +133,7 @@ function LayoutCopyCard({
             <ExternalLinkIcon aria-hidden />
             Preview
           </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => onUse(page)}
-          >
+          <Button variant="secondary" size="sm" onClick={() => onUse(page)}>
             <CopyIcon aria-hidden />
             Use layout
           </Button>
@@ -328,7 +318,8 @@ export function CreatePageScreen() {
               }
               fetchNextPage={() => {
                 if (mineList.hasNextPage) void mineList.fetchNextPage()
-                if (browsableList.hasNextPage) void browsableList.fetchNextPage()
+                if (browsableList.hasNextPage)
+                  void browsableList.fetchNextPage()
               }}
               empty={
                 <EmptyState

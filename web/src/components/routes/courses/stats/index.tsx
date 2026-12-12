@@ -35,33 +35,29 @@ function CourseCard({
   const showCode = course.title !== course.code
   const hasCredits = Number.isFinite(course.credits)
   return (
-    <Card className="h-full gap-0 p-0">
+    <Card className="h-34 gap-0 rounded-panel p-0">
       <Link
         to="/courses/stats"
         search={{ ...search, course: course.code }}
-        className="group/course flex h-full flex-col gap-0.5 rounded-xl px-3.5 py-3 transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+        className="group/course flex h-full flex-col gap-1 rounded-panel px-3.5 py-3 transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
       >
-        {(showCode || hasCredits) && (
-          <div className="flex items-baseline justify-between gap-2 text-caption text-muted-foreground">
-            {showCode && <span>{course.code}</span>}
-            {hasCredits && (
-              <span className="ml-auto shrink-0 tabular-nums">
-                {course.credits} ECTS
-              </span>
-            )}
-          </div>
-        )}
-        <h2 className="text-title text-wrap wrap-break-word group-hover/course:text-primary group-focus-visible/course:text-primary">
+        <div className="flex h-4 items-baseline justify-between gap-2 text-caption text-muted-foreground">
+          {showCode ? <span className="truncate">{course.code}</span> : null}
+          {hasCredits ? (
+            <span className="ml-auto shrink-0 tabular-nums">
+              {course.credits} ECTS
+            </span>
+          ) : null}
+        </div>
+        <h2 className="line-clamp-2 text-title text-wrap wrap-break-word group-hover/course:text-primary group-focus-visible/course:text-primary">
           {course.title}
         </h2>
-        {summary && (
-          <p
-            lang="en"
-            className="mt-0.5 line-clamp-2 text-caption text-muted-foreground"
-          >
-            {summary}
-          </p>
-        )}
+        <p
+          lang="en"
+          className="mt-auto line-clamp-2 min-h-8 text-caption text-muted-foreground"
+        >
+          {summary ?? ""}
+        </p>
       </Link>
     </Card>
   )

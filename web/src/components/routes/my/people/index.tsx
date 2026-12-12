@@ -58,16 +58,14 @@ function PersonCard({ person }: { person: ProfileListItem }) {
 
         <div className="min-w-0 flex-1">
           <div className="space-y-0.5">
-            <h2 className="truncate text-body font-semibold">{fullName}</h2>
-            <p className="truncate text-caption text-muted-foreground">
+            <h2 className="h-5 truncate text-body font-semibold">{fullName}</h2>
+            <p className="h-4 truncate text-caption text-muted-foreground">
               @{person.handle}
             </p>
           </div>
-          {person.bio ? (
-            <p className="mt-1.5 line-clamp-2 text-body text-muted-foreground">
-              {person.bio}
-            </p>
-          ) : null}
+          <p className="mt-1.5 line-clamp-2 h-10 text-body text-muted-foreground">
+            {person.bio ?? ""}
+          </p>
         </div>
       </Link>
     </Card>

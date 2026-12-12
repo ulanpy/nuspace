@@ -8,7 +8,7 @@ import { Card } from "@/components/ui/card"
 
 function MemberCard({ member }: { member: TeamMember }) {
   return (
-    <Card className="flex flex-col items-center gap-3 p-6 text-center">
+    <Card className="flex h-full flex-col items-center gap-3 rounded-panel p-6 text-center">
       <ResilientImage
         src={member.photo}
         alt=""
@@ -30,7 +30,7 @@ function MemberCard({ member }: { member: TeamMember }) {
       </div>
 
       {member.links.length > 0 && (
-        <ul className="flex flex-wrap justify-center gap-x-3 gap-y-1">
+        <ul className="mt-auto flex flex-wrap justify-center gap-x-3 gap-y-1">
           {member.links.map((link) => (
             <li key={link.kind}>
               <ExternalLink

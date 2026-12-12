@@ -78,13 +78,11 @@ export function PageCard({
       </div>
 
       <div className="flex flex-1 flex-col gap-2 px-4 pt-9 pb-4">
-        <h3 className="truncate text-title">{name}</h3>
+        <h3 className="h-6 truncate text-title">{name}</h3>
 
-        {description ? (
-          <p className="line-clamp-2 text-body text-muted-foreground">
-            {description}
-          </p>
-        ) : null}
+        <p className="line-clamp-2 h-10 text-body text-muted-foreground">
+          {description ?? ""}
+        </p>
       </div>
     </>
   )

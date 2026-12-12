@@ -171,7 +171,7 @@ export function ExternalPageCard({
 
       <div className="flex min-w-0 flex-1 items-start gap-3 sm:flex-row-reverse sm:gap-4">
         <div className="flex min-w-0 flex-1 flex-col gap-1 overflow-hidden">
-          <div className="flex min-h-5 min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-meta text-muted-foreground sm:h-5 sm:flex-nowrap">
+          <div className="flex h-5 min-w-0 flex-nowrap items-center gap-1.5 text-meta text-muted-foreground">
             {showAuthor ? (
               ownerHandle ? (
                 <Link
@@ -208,7 +208,7 @@ export function ExternalPageCard({
             ) : null}
           </div>
 
-          <Heading className="min-w-0 truncate text-title sm:h-6">
+          <Heading className="h-6 min-w-0 truncate text-title">
             {interactive ? (
               <Link
                 to="/my/p/$slug"
@@ -222,16 +222,9 @@ export function ExternalPageCard({
             )}
           </Heading>
 
-          {page.description ? (
-            <p className="line-clamp-2 text-body text-muted-foreground sm:min-h-10">
-              {page.description}
-            </p>
-          ) : (
-            <p
-              aria-hidden
-              className="hidden text-body text-muted-foreground sm:block sm:min-h-10"
-            />
-          )}
+          <p className="line-clamp-2 h-10 text-body text-muted-foreground">
+            {page.description ?? ""}
+          </p>
         </div>
 
         <div className="aspect-video w-20 shrink-0 overflow-hidden rounded-tile bg-muted sm:w-28 sm:self-center">
