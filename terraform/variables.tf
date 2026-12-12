@@ -31,6 +31,12 @@ variable "region" {
   type        = string
 }
 
+variable "cloud_run_image_repository" {
+  description = "Existing regional Artifact Registry repository where GitHub Actions publishes Cloud Run images"
+  type        = string
+  default     = null
+}
+
 variable "network_name" {
   description = "VPC network name"
   type        = string

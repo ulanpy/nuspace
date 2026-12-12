@@ -13,6 +13,8 @@ project_id = "nuspace-staging"
 region     = "europe-central2"
 zone       = "europe-central2-a"
 
+cloud_run_image_repository = "nuspace-staging-images"
+
 vm_name          = "nuspace-instance"
 vm_machine_type  = "e2-medium"
 vm_instance_tags = ["https-server"]

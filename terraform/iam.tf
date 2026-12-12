@@ -54,6 +54,16 @@ resource "google_service_account" "ansible_service_account" {
   description  = "Service account for Ansible deployment and VM access"
 }
 
+resource "google_artifact_registry_repository_iam_member" "ansible_cloud_run_image_writer" {
+  for_each = var.cloud_run_image_repository == null ? toset([]) : toset([var.cloud_run_image_repository])
+
+  project    = var.project_id
+  location   = var.region
+  repository = each.value
+  role       = "roles/artifactregistry.writer"
+  member     = "serviceAccount:${google_service_account.ansible_service_account.email}"
+}
+
 # Workload Identity Federation for GitHub Actions
 # Create a Workload Identity Pool
 resource "google_iam_workload_identity_pool" "github_pool" {
