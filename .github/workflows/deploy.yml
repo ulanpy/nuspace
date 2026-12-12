@@ -36,6 +36,7 @@ jobs:
               - 'backend/**'
             frontend:
               - 'web/**'
+              - 'ansible/roles/frontend/**'
               - '.github/workflows/deploy.yml'
             nginx:
               - 'infra/nginx/**'
