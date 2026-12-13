@@ -13,7 +13,7 @@ _TOKEN_KEY_PREFIX = "telegram-link:"
 # Atomically verifies the emoji choice and consumes a valid token.  The token
 # itself is a bearer capability; neither a Nuspace ``sub`` nor the expected
 # emoji is exposed in the Telegram deep-link/callback payload.
-_CONSUME_TOKEN_SCRIPT = """
+_CONSUME_TOKEN_SCRIPT = r"""
 local value = redis.call('GET', KEYS[1])
 if not value then
     return {0}

@@ -1,6 +1,8 @@
+import os
 from typing import Any
 
 import pytest
+from redis.asyncio import Redis
 from backend.modules.bot.utils.telegram_link_tokens import (
     consume_telegram_link_token,
     get_telegram_link_confirmation_number,
@@ -48,17 +50,31 @@ async def test_link_token_is_opaque_and_consumed_only_after_correct_confirmation
     )
     assert (
         await consume_telegram_link_token(  # type: ignore[arg-type]
-            redis,
-            token=token,
-            picked_number=expected_number,
+            redis, token=token, picked_number=expected_number
         )
         == sub
     )
     assert (
         await consume_telegram_link_token(  # type: ignore[arg-type]
-            redis,
-            token=token,
-            picked_number=expected_number,
+            redis, token=token, picked_number=expected_number
         )
         is None
     )
+
+
+@pytest.mark.asyncio
+async def test_link_token_script_against_redis() -> None:
+    url = os.environ.get("NUSPACE_TEST_REDIS_URL")
+    if not url:
+        pytest.skip("Set NUSPACE_TEST_REDIS_URL to run the Redis integration test")
+    redis = Redis.from_url(url)
+    token = None
+    try:
+        token, number = await issue_telegram_link_token(redis, sub="test-user")
+        assert await consume_telegram_link_token(redis, token=token, picked_number=number % 10 + 1) is None
+        assert await consume_telegram_link_token(redis, token=token, picked_number=number) == "test-user"
+        assert await consume_telegram_link_token(redis, token=token, picked_number=number) is None
+    finally:
+        if token:
+            await redis.delete(f"telegram-link:{token}")
+        await redis.aclose()
