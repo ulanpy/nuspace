@@ -34,8 +34,9 @@ async def user_start_link(
         await m.answer(_("Некорректная ссылка"))
         return
     if result == DeeplinkStartResult.needs_confirmation:
+        account = f"@{m.from_user.username}" if m.from_user.username else m.from_user.full_name
         await m.answer(
-            _("Отлично, теперь выбери верный смайлик!"),
+            _("Link your Nuspace account to Telegram account {account}?").format(account=account),
             reply_markup=kb_confirmation(token=token),
         )
         return

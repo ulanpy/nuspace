@@ -61,51 +61,23 @@ function ChallengeDialog({
         <DialogHeader>
           <DialogTitle>Link Telegram</DialogTitle>
           <DialogDescription>
-            Nuspace sends notifications through the bot, so linking is how you
-            hear about replies to your appeals.
+            Open Telegram and confirm that you want to link your account.
           </DialogDescription>
         </DialogHeader>
 
-        <ol className="space-y-4 text-body">
-          <li className="space-y-2">
-            <p className="font-medium">1. Open the bot</p>
-            <Button
-              nativeButton={false}
-              variant="outline"
-              className="w-full"
-              render={
-                <a
-                  href={challenge.link}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  Open Telegram
-                  <ExternalLinkIcon className="size-4" aria-hidden />
-                </a>
-              }
-            />
-          </li>
-
-          <li className="space-y-2">
-            <p className="font-medium">2. Tap this emoji when asked</p>
-            <div className="grid place-items-center rounded-lg border border-border bg-muted/50 p-6">
-              <span className="text-hero" aria-hidden>
-                {challenge.emoji}
-              </span>
-              <span className="sr-only">
-                The confirmation emoji for this attempt
-              </span>
-            </div>
-            <p className="text-muted-foreground">
-              The bot shows ten animals in a random order. Only this one
-              confirms the link.
-            </p>
-          </li>
-        </ol>
+        <Button
+          nativeButton={false}
+          className="w-full"
+          render={
+            <a href={challenge.link} target="_blank" rel="noopener noreferrer">
+              Open Telegram
+              <ExternalLinkIcon className="size-4" aria-hidden />
+            </a>
+          }
+        />
 
         <p className="text-caption text-muted-foreground">
-          This page updates on its own once the bot confirms. By linking you
-          agree to the{" "}
+          By linking, you agree to the{" "}
           <Link to="/privacy" className="underline">
             privacy policy
           </Link>

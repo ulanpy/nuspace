@@ -99,11 +99,10 @@ async def bind_tg(
         )
 
     bot: Bot = request.app.state.bot
-    token, correct_number = await issue_telegram_link_token(redis, sub=session_sub)
+    token = await issue_telegram_link_token(redis, sub=session_sub)
     link = await create_start_link(bot, token, encode=True)
     return {
         "link": link,
-        "correct_number": correct_number,
         "sub": session_sub,
     }
 

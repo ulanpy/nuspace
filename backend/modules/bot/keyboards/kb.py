@@ -1,7 +1,5 @@
 """Inline and reply keyboards for Telegram handlers."""
 
-from random import shuffle
-
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from backend.modules.bot.keyboards.callback_factory import ConfirmTelegramUser
 
@@ -14,17 +12,13 @@ def kb_url(url: str) -> InlineKeyboardMarkup:
 
 
 def kb_confirmation(token: str) -> InlineKeyboardMarkup:
-    """Emoji grid for Telegram account linking confirmation."""
-    emojis = ["🐬", "🦄", "🐖", "🐉", "🐁", "🐈", "🦍", "🐝", "🐺", "🐥"]
-    buttons = [
+    return InlineKeyboardMarkup(inline_keyboard=[[
         InlineKeyboardButton(
-            text=emoji,
-            callback_data=ConfirmTelegramUser(token=token, number=idx + 1).pack(),
-        )
-        for idx, emoji in enumerate(emojis)
-    ]
-
-    shuffle(buttons)
-    keyboard = [buttons[i : i + 5] for i in range(0, len(buttons), 5)]
-
-    return InlineKeyboardMarkup(inline_keyboard=keyboard)
+            text="Yes", style="success",
+            callback_data=ConfirmTelegramUser(token=token, confirm=True).pack(),
+        ),
+        InlineKeyboardButton(
+            text="No", style="danger",
+            callback_data=ConfirmTelegramUser(token=token, confirm=False).pack(),
+        ),
+    ]])

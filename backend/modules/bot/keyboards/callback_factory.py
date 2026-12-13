@@ -3,11 +3,11 @@
 from aiogram.filters.callback_data import CallbackData
 
 
-class ConfirmTelegramUser(CallbackData, prefix="confirm"):
-    """Telegram linking: user picks the emoji shown on the website."""
+class ConfirmTelegramUser(CallbackData, prefix="linktg"):
+    """Confirm or cancel a Telegram account link."""
 
     token: str
-    number: int
+    confirm: bool
 
 
 class CourseGradesPage(CallbackData, prefix="cgr"):

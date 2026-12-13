@@ -1,4 +1,4 @@
-"""Telegram account linking flow (website deeplink + emoji confirmation)."""
+"""Telegram account linking flow (website deeplink + confirmation)."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from backend.core.database.uow import UnitOfWork
 from backend.modules.bot.repository import BotUserRepository
 from backend.modules.bot.utils.telegram_link_tokens import (
     consume_telegram_link_token,
-    get_telegram_link_confirmation_number,
+    telegram_link_token_exists,
 )
 from redis.asyncio import Redis
 
@@ -29,8 +29,7 @@ class TelegramLinkService:
         self.redis = redis
 
     async def handle_deeplink_start(self, token: str, telegram_id: int) -> DeeplinkStartResult:
-        confirmation_number = await get_telegram_link_confirmation_number(self.redis, token=token)
-        if confirmation_number is None:
+        if not await telegram_link_token_exists(self.redis, token=token):
             return DeeplinkStartResult.invalid_sub
         async with self.uow:
             repo = self.uow.get_repo(BotUserRepository)
@@ -43,14 +42,13 @@ class TelegramLinkService:
         token: str,
         telegram_id: int,
         *,
-        picked_number: int,
+        confirm: bool,
     ) -> bool:
         sub = await consume_telegram_link_token(
             self.redis,
             token=token,
-            picked_number=picked_number,
         )
-        if sub is None:
+        if sub is None or not confirm:
             return False
         async with self.uow:
             await self.uow.get_repo(BotUserRepository).link_telegram_id(sub, telegram_id)

@@ -13,8 +13,7 @@ export type CurrentUser = z.infer<typeof currentUserSchema>
 
 export type Session = z.infer<typeof sessionSchema>
 
-/** The deeplink and its confirmation tap, minted by `/connect-tg`. */
+/** The one-time deeplink minted by `/connect-tg`. */
 export interface TelegramBindChallenge {
   link: string
-  emoji: string
 }
