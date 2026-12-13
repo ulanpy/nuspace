@@ -44,8 +44,8 @@ export NUSPACE_TEST_PG_PORT=55433 NUSPACE_TEST_MEILI_PORT=57701
 docker compose -p nuspace-test-2 -f infra/test.docker-compose.yml up -d --wait
 ```
 
-CI (`.github/workflows/test.yml`) runs the same two commands on every push and
-pull request.
+CI (`.github/workflows/test.yml`) runs the same tests on pushes to `dev` and
+pull requests targeting `dev`.
 
 ## Writing a test over HTTP
 

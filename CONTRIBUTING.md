@@ -1,73 +1,32 @@
-# Contributing to Nuspace.kz
+# Contributing to Nuspace
 
-Welcome! This guide will help you contribute effectively to our project.
+Welcome! Please be respectful and constructive when working with others.
 
-## Quick Start
+[Issues](https://github.com/ulanpy/nuspace/issues) ·
+[Developer chat](https://t.me/nuspacedevcommunity) ·
+[Local setup](README.md#2-configure-environment-variables)
 
-1. **Setup**: Follow [README.md](./README.md#quick-start) for environment setup
-2. **Choose a Task**: Check current issues or contact the maintainers to confirm that a task is still relevant
-3. **Contribute**: Fork → Branch → Code → Test → PR
+## Getting started
 
-## Code of Conduct
+- **Small fixes and documentation** — Open a pull request directly.
+- **Bug reports** — Include reproduction steps and expected behavior.
+- **New features, major refactors, or older issues** — Join our
+  [developer chat](https://t.me/nuspacedevcommunity) to discuss ideas, context,
+  and potential constraints.
 
-Be respectful, constructive, and welcoming. Harassment or disrespectful behavior will not be tolerated.
+Browse the [open issues](https://github.com/ulanpy/nuspace/issues) to find
+something to work on.
 
-## 🐛 Reporting Bugs
+## Development workflow
 
-**Before reporting:** Search existing issues, check docs, reproduce consistently.
+> [!IMPORTANT]
+> Create feature branches from `dev` and target `dev` in your pull requests.
+> `main` is reserved for production.
 
-**📝 Bug Report Template:**
-```markdown
-## 🐛 Bug Report
+### Fork setup
 
-**Description:** Brief description of the issue
-
-**Steps to Reproduce:**
-1. Go to '...'
-2. Click on '...'
-3. See error
-
-**Expected vs Actual:** What should happen vs what does happen
-
-**Environment:** OS, browser, version
-
-**Additional Context:** Screenshots, logs, regression info
-```
-
-## 💡 Suggesting Enhancements
-
-**Before suggesting:** Search existing issues, consider user impact and implementation complexity.
-
-**📝 Enhancement Request Template:**
-```markdown
-## 💡 Enhancement Request
-
-**Problem:** What issue does this solve?
-
-**Solution:** Detailed description of the proposed feature
-
-**Use Cases:** Who will benefit and how?
-
-**Examples:** Screenshots, wireframes, or code examples
-
-**Implementation Notes:** Technical considerations
-```
-
-## 🚀 Your First Code Contribution
-
-**🎯 Finding a Task:**
-
-Review the current [GitHub Issues](https://github.com/ulanpy/nuspace/issues), but do not assume that an old or unassigned issue is still active. Ask the maintainers to confirm the scope before starting implementation. If no suitable issue exists, create an enhancement proposal or contact the maintainers with your idea first.
-
-**📋 Process:**
-1. **Setup**: Fork → Clone → Follow [README.md](./README.md#quick-start)
-2. **Choose Task**: Check current issues → Confirm relevance and scope → Comment to claim
-3. **Code**: Update `dev` → Create a feature branch → Code → Test
-4. **Submit**: Push to your fork → Create a PR into `ulanpy/nuspace:dev` → Request review
-
-### 🍴 Fork and Remote Setup
-
-Fork [`ulanpy/nuspace`](https://github.com/ulanpy/nuspace) on GitHub, then clone your fork:
+Fork [the repository](https://github.com/ulanpy/nuspace), then clone your fork
+and add the official repository as `upstream`:
 
 ```bash
 git clone https://github.com/YOUR_USERNAME/nuspace.git
@@ -76,56 +35,39 @@ git remote add upstream https://github.com/ulanpy/nuspace.git
 git remote -v
 ```
 
-The expected remote layout is:
+Here `origin` is your fork and `upstream` is the official repository.
 
-- `origin` — your fork, where you push feature branches;
-- `upstream` — the official Nuspace repository.
+<details>
+<summary>Already cloned the official repository?</summary>
 
-If you already cloned the official repository, you do not need to clone it again:
+Rename the existing remote and add your fork:
 
 ```bash
 git remote rename origin upstream
 git remote add origin https://github.com/YOUR_USERNAME/nuspace.git
-git remote -v
 ```
 
-Run the rename command only once. If the remotes already exist but use the wrong URLs, update them with `git remote set-url` instead.
+</details>
 
-### 🌿 Branch Workflow
+Once your fork is cloned, follow the [local setup instructions](README.md#2-configure-environment-variables)
+starting from environment configuration in `infra/`.
 
-Development work is based on `dev`. The `main` branch is used for production and should not be the base for regular feature work.
-
-Update your local `dev` before creating a branch:
+### Feature branches
 
 ```bash
 git fetch upstream
-git switch dev
-git merge --ff-only upstream/dev
-git switch -c feat/short-description
+git switch -c feat/short-description upstream/dev
+# Make your changes and run relevant checks.
+git add <files>
+git commit -m "feat: describe the change"
+git push -u origin feat/short-description
 ```
 
-If your local `dev` branch does not exist yet:
+Open a pull request from your fork into `ulanpy/nuspace:dev`.
 
-```bash
-git fetch upstream
-git switch -c dev --track upstream/dev
-git switch -c feat/short-description
-```
+### Keeping your branch updated
 
-Use a focused branch name that describes the change:
-
-```text
-feat/events-telegram-publishing
-fix/search-pagination
-docs/update-contribution-flow
-refactor/courses-planner-service
-```
-
-Do not develop directly on `dev` or `main`.
-
-### 🔁 Keeping Your Branch Up to Date
-
-Before opening or updating a pull request, rebase your feature branch onto the latest `upstream/dev`:
+Your PR must be up to date with `dev` before it can merge:
 
 ```bash
 git fetch upstream
@@ -133,181 +75,108 @@ git switch feat/short-description
 git rebase upstream/dev
 ```
 
-If Git reports a conflict:
+<details>
+<summary>Resolving rebase conflicts</summary>
 
-```bash
-git status
-# Edit and resolve the conflicted files
-git add <resolved-files>
-git rebase --continue
-```
+Resolve the conflicts, stage the resolved files with `git add`, and run
+`git rebase --continue`. Repeat as needed. To return to the state before the
+rebase, run `git rebase --abort`.
 
-Repeat until the rebase completes. To safely return to the state before the rebase:
+</details>
 
-```bash
-git rebase --abort
-```
-
-Push a new branch for the first time:
-
-```bash
-git push -u origin feat/short-description
-```
-
-If the branch was already pushed and its history changed after a rebase:
+If you've already pushed your branch, use `--force-with-lease` after rebasing to
+avoid accidentally overwriting someone else's changes:
 
 ```bash
 git push --force-with-lease origin feat/short-description
 ```
 
-Use `--force-with-lease`, not `--force`: it prevents accidentally overwriting remote commits that you do not have locally. Do not rebase shared branches such as `dev` or `main`.
+## Development guidelines
 
-### 🔄 Pull Requests
+- **Scope** — Keep each PR focused. Avoid unrelated refactoring, formatting,
+  dependency updates, and drive-by fixes.
+- **Code style** — Follow the [backend architecture](docs/adr/0003-backend-module-architecture.md)
+  and [frontend conventions](docs/adr/0004-frontend-conventions.md).
+- **Commits** — Conventional Commits, such as `fix: correct event date`, are encouraged.
+- **AI assistance** — AI-assisted contributions are welcome. You are responsible
+  for understanding, reviewing, and testing all submitted code.
+- **Security** — Never commit secrets or local `.env` files.
 
-**Before submitting:** Code works → Tests pass → Follows standards → Clear commits → Docs updated
+## Testing & validation
 
-Keep each pull request focused on one task. Large refactors and new features should normally be separate pull requests. In the description, explain what changed, why it changed, and how you verified it.
+Run the checks relevant to your changes. PRs into `dev` require both CI jobs:
 
-**📋 PR Template:**
-```markdown
-## 📝 Description
-Brief description of the changes
+| Area | Required CI checks | Additional local checks |
+| --- | --- | --- |
+| Backend | pytest | Ruff, Black |
+| Frontend | Build, TypeScript, host routes, route tree | Tests, lint, formatting |
 
-## 🏷️ Type of Change
-- [ ] 🐛 Bug fix
-- [ ] ✨ New feature  
-- [ ] 💥 Breaking change
-- [ ] 📚 Documentation update
+### Backend
 
-## 🧪 Testing
-- [ ] Code follows style guidelines
-- [ ] Self-review completed
-- [ ] Tests added/updated
-- [ ] No new warnings
-
-## 🔗 Related Issues
-Closes #123
-```
-
-**Ready to contribute?** 🚀 Confirm a task and get started!
-
-### ✅ Before Opening a Pull Request
-
-Run the checks relevant to your change.
-
-**Backend:**
+From the repository root:
 
 ```bash
-docker compose -f infra/test.docker-compose.yml up -d --wait   # once, from the repo root
+docker compose -f infra/test.docker-compose.yml up -d --wait
 cd backend
-uv run ruff check .
-uv run black --check .
+uv sync --frozen
 uv run pytest
 ```
 
-The tests over HTTP need the throwaway Postgres and Meilisearch the first line
-starts; the rest need nothing. `backend/conftest.py` sets the environment, so
-`infra/.env` is not read. See [`backend/tests/README.md`](backend/tests/README.md).
+See [backend tests](backend/tests/README.md) for the test services, running
+individual tests, and cleanup.
 
-You cannot fall back to the container: `backend/Dockerfile` builds with
-`uv sync --frozen --no-dev`, so **pytest, ruff and black are not installed in
-the image** and `docker compose exec fastapi pytest` dies with
-`ModuleNotFoundError: No module named 'pytest'`.
-
-**Frontend:**
+### Frontend
 
 ```bash
 cd web
-pnpm api:check     # src/api/schema.d.ts matches the live OpenAPI doc
-pnpm typecheck
+pnpm install --frozen-lockfile
+pnpm build
+git diff --exit-code -- src/routeTree.gen.ts
+```
+
+<details>
+<summary>Additional local checks</summary>
+
+Run checks relevant to your changes. These are not required CI checks:
+
+```bash
+# From backend/
+uv run ruff check .
+uv run black --check .
+
+# From web/
 pnpm test
 pnpm lint
 pnpm format:check
-pnpm build
 ```
 
-- `api:check` queries a **running** backend. After changing an endpoint, wait for
-  uvicorn's `--reload` to pick it up (`docker compose logs -f fastapi`), then
-  run `pnpm api:generate` and commit `web/src/api/schema.d.ts` alongside the
-  backend change. The generator defaults to `http://localhost/api/openapi.json`,
-  which resolves through nginx on the host; inside the `web` container
-  `localhost` is the Vite dev server, so it would need
-  `OPENAPI_URL=http://nginx/api/openapi.json`.
-- `pnpm format` rewrites *every* file that has drifted, not just the one you
-  touched. Stage deliberately rather than `git add -A`.
-- `pnpm lint` currently exits 1 on a **pre-existing** baseline of errors in
-  files you are not touching, among them `routes/events/` (non-canonical
-  Tailwind classes) and the workbench's own scratch files. Check whether your change added to the count rather than
-  assuming you caused it. `uv run ruff check .` has a similar baseline of 11.
+</details>
 
-Also verify the changed user flow manually when automated coverage does not exist. Include the commands you ran and the result in the pull request description.
+**API changes** — If a backend API change affects the frontend, run
+`pnpm api:generate` from `web/` against a running backend and commit the
+updated `web/src/api/schema.d.ts`. Use `pnpm api:check` to check for drift.
 
-## Coding Standards
+Add or update tests when appropriate, and manually verify changed user flows
+when automated tests do not cover them.
 
-We use `pre-commit` hooks with Ruff and Black for backend code quality.
+## Pull requests
 
-**Backend (Python/FastAPI):** `uv`, Ruff, Black, pytest, module layering from [ADR-0003](docs/adr/0003-backend-module-architecture.md)
+Explain **what changed, why, and how you tested it**. Link related issues and
+include screenshots for visible UI changes when helpful.
 
-**Frontend (TypeScript/React):** pnpm (see [ADR-0004](docs/adr/0004-frontend-conventions.md)), TypeScript strict mode, Vite production build
+### Merge requirements
 
-**General:** Clear code, meaningful names, small functions, follow existing style
+- Your branch is up to date with `dev`. If `dev` moves, update your branch
+  and wait for checks to run again.
+- Both `backend` and `frontend` checks pass.
+- At least one approving review, including approval of the most recent
+  reviewable push by someone other than its author.
+- All review conversations are resolved.
 
-### 👍 Recommended Practices
+Address feedback, resolve conflicts, and push updates to the same branch. New
+commits may require another approval.
 
-- Keep pull requests small and focused; separate features from large refactors.
-- Add tests for behavior changes and update affected documentation.
-- Describe manual verification and include screenshots for visible UI changes.
-- Review committed files and keep `.env`, secrets, local mocks, and generated artifacts out.
-- Preserve backend module boundaries: `api.py → service.py → repository.py → database`.
+## Getting help
 
-### ⚠️ Common Mistakes
-
-- Open pull requests into `dev`, not `main`.
-- Create feature branches from the latest `upstream/dev`; do not commit to shared branches.
-- Verify `origin` and `upstream` with `git remote -v` before pushing.
-- After a rebase, use `git push --force-with-lease`, never plain `--force`.
-- Split unrelated features, refactors, and cleanup into separate pull requests.
-- Use the repository conventions: `uv` for backend dependencies, Compose from `infra/`, and `out/` for frontend builds.
-
-## Commit Messages
-
-Follow [Conventional Commits](https://www.conventionalcommits.org/):
-
-**Format:** `<type>[optional scope]: <description>`
-
-**Types:** `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `chore`
-
-**Examples:**
-```
-feat(events): add Telegram publishing
-fix(search): resolve pagination issue
-docs: update contribution flow
-refactor(courses): split planner service
-```
-
-## Testing Guidelines
-
-**Backend:** Unit tests (pytest), integration tests for APIs, critical logic coverage
-
-**Frontend:** Existing targeted tests, production build, user workflows, responsive design
-
-**General:** Test positive/negative scenarios, edge cases, mock external dependencies
-
-## Questions?
-
-1. Check documentation first (README.md, code comments)
-2. Search existing issues
-3. Open new issue with `question` label
-4. Contact maintainers:
-   - Email: [ulan.sharipov@alumni.nu.edu.kz](mailto:ulan.sharipov@alumni.nu.edu.kz)
-   - Telegram: [@kamikadze24](https://t.me/kamikadze24)
-
-## 🎉 Our Amazing Contributors
-
-Contributors are recognized in documentation and release notes. Significant contributions get community shoutouts!
-
-[![Contributors](https://img.shields.io/github/contributors/ulanpy/nuspace)](https://github.com/ulanpy/nuspace/graphs/contributors)
-
-[<img src="https://contrib.rocks/image?repo=ulanpy/nuspace" alt="Contributors grid" />](https://github.com/ulanpy/nuspace/graphs/contributors)
-
-Thank you for contributing to Nuspace.kz! 🚀
+Open an issue or join the [developer chat](https://t.me/nuspacedevcommunity).
+You can also email [ulan.sharipov@alumni.nu.edu.kz](mailto:ulan.sharipov@alumni.nu.edu.kz).
