@@ -1350,6 +1350,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/planner/courses/refresh-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview schedule updates without changing the plan */
+        get: operations["preview_refresh_planner_courses_refresh_preview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/planner/courses/refresh": {
         parameters: {
             query?: never;
@@ -1359,8 +1376,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Refresh sections for all planner courses */
+        /** Deprecated automatic schedule refresh */
         post: operations["refresh_all_courses_planner_courses_refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/planner/courses/apply-updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply schedule updates after user confirmation */
+        post: operations["apply_schedule_updates_planner_courses_apply_updates_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3250,6 +3284,13 @@ export interface components {
             priority_3?: string | null;
             /** Priority 4 */
             priority_4?: string | null;
+        };
+        /** PlannerRefreshPreview */
+        PlannerRefreshPreview: {
+            /** Changes */
+            changes?: string[];
+            /** Unavailable Courses */
+            unavailable_courses?: string[];
         };
         /** PlannerRefreshResponse */
         PlannerRefreshResponse: {
@@ -6679,7 +6720,77 @@ export interface operations {
             };
         };
     };
+    preview_refresh_planner_courses_refresh_preview_get: {
+        parameters: {
+            query?: {
+                schedule_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+                refresh_token?: string | null;
+                app_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlannerRefreshPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     refresh_all_courses_planner_courses_refresh_post: {
+        parameters: {
+            query?: {
+                schedule_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+                refresh_token?: string | null;
+                app_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlannerRefreshResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    apply_schedule_updates_planner_courses_apply_updates_post: {
         parameters: {
             query?: {
                 schedule_id?: number | null;

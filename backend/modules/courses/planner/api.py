@@ -10,6 +10,7 @@ from backend.modules.courses.planner.schemas import (
     PlannerCourseAddRequest,
     PlannerCourseResponse,
     PlannerCourseSearchResponse,
+    PlannerRefreshPreview,
     PlannerRefreshResponse,
     PlannerResetRequest,
     PlannerScheduleCreateRequest,
@@ -24,7 +25,7 @@ from backend.modules.courses.planner.schemas import (
 from backend.modules.courses.planner.service import PlannerCatalogSearchService, PlannerService
 from backend.modules.courses.registrar.schedule_status import read_schedule_sync_status
 from backend.modules.courses.registrar.schemas import ScheduleSyncStatus, SemesterOption
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 router = APIRouter(prefix="/planner", tags=["Schedule Planner"])
 
@@ -166,12 +167,38 @@ async def search_courses_for_planner(
     )
 
 
+@router.get(
+    "/courses/refresh-preview",
+    response_model=PlannerRefreshPreview,
+    summary="Preview schedule updates without changing the plan",
+)
+async def preview_refresh(
+    principals: Annotated[tuple[dict, dict], Depends(get_creds_or_401)],
+    schedule_id: int | None = Query(None),
+    service: PlannerService = Depends(get_planner_service),
+) -> PlannerRefreshPreview:
+    return await service.preview_refresh(student_sub=principals[0]["sub"], schedule_id=schedule_id)
+
+
 @router.post(
     "/courses/refresh",
     response_model=PlannerRefreshResponse,
-    summary="Refresh sections for all planner courses",
+    summary="Deprecated automatic schedule refresh",
 )
 async def refresh_all_courses(
+    principals: Annotated[tuple[dict, dict], Depends(get_creds_or_401)],
+    schedule_id: int | None = Query(None),
+    service: PlannerService = Depends(get_planner_service),
+) -> PlannerRefreshResponse:
+    raise HTTPException(status_code=410, detail="Reload Schedule Builder to review updates")
+
+
+@router.post(
+    "/courses/apply-updates",
+    response_model=PlannerRefreshResponse,
+    summary="Apply schedule updates after user confirmation",
+)
+async def apply_schedule_updates(
     principals: Annotated[tuple[dict, dict], Depends(get_creds_or_401)],
     schedule_id: int | None = Query(None),
     service: PlannerService = Depends(get_planner_service),

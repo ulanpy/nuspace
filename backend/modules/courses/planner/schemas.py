@@ -55,6 +55,11 @@ class PlannerRefreshResponse(PlannerScheduleResponse):
     unavailable_courses: List[str] = Field(default_factory=list)
 
 
+class PlannerRefreshPreview(BaseModel):
+    changes: List[str] = Field(default_factory=list)
+    unavailable_courses: List[str] = Field(default_factory=list)
+
+
 class PlannerScheduleSummary(BaseModel):
     id: int
     name: str

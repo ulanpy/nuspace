@@ -23,6 +23,7 @@ from backend.modules.courses.planner.schemas import (
     PlannerCourseResponse,
     PlannerCourseSearchResponse,
     PlannerCourseSearchResult,
+    PlannerRefreshPreview,
     PlannerRefreshResponse,
     PlannerScheduleCreateRequest,
     PlannerScheduleDuplicateRequest,
@@ -238,6 +239,63 @@ class PlannerService:
         schedule = await self._resolve_schedule(student_sub, schedule_id)
         return await self._serialize_schedule_with_counts(schedule)
 
+    async def preview_refresh(
+        self, student_sub: str, schedule_id: Optional[int] = None
+    ) -> PlannerRefreshPreview:
+        schedule = await self._resolve_schedule(student_sub, schedule_id)
+        changes: list[str] = []
+        unavailable: list[str] = []
+        for course in schedule.courses:
+            if course.term_value and course.term_value != self.active_semester.value:
+                continue
+            try:
+                entries = await self.course_catalog.get_course_schedule(
+                    course_code=course.course_code, term=self.active_semester.value
+                )
+            except Exception:
+                logger.exception("Could not check planner course %s", course.course_code)
+                unavailable.append(course.course_code)
+                continue
+            if entries is None:
+                unavailable.append(course.course_code)
+                continue
+            if not entries:
+                unavailable.append(course.course_code)
+                continue
+            incoming = {
+                item["section_code"]: item for item in self._merge_registrar_sections(entries)
+            }
+            existing = {section.section_code: section for section in course.sections}
+            if not existing:
+                continue
+            for code, section in existing.items():
+                if not section.is_selected:
+                    continue
+                item = incoming.get(code)
+                if item is None:
+                    changes.append(
+                        f"{course.course_code} · {code}: not found in the latest schedule. "
+                        "Applying updates will remove this section from your calendar."
+                    )
+                    continue
+                for key, label in (
+                    ("days", "days"),
+                    ("times", "time"),
+                    ("room", "room"),
+                    ("faculty", "instructor"),
+                    ("capacity", "capacity"),
+                    ("enrollment", "enrollment"),
+                ):
+                    old = getattr(section, "enrollment_snapshot" if key == "enrollment" else key)
+                    new = item[key]
+                    if old != new:
+                        changes.append(
+                            f"{course.course_code} · {code}: {label}: "
+                            f"{old if old is not None else '—'} → "
+                            f"{new if new is not None else '—'}"
+                        )
+        return PlannerRefreshPreview(changes=changes, unavailable_courses=unavailable)
+
     async def refresh_all_courses(
         self,
         student_sub: str,
@@ -250,6 +308,12 @@ class PlannerService:
             if course.term_value and course.term_value != self.active_semester.value:
                 continue
             try:
+                entries = await self.course_catalog.get_course_schedule(
+                    course_code=course.course_code, term=self.active_semester.value
+                )
+                if entries is None:
+                    unavailable_courses.append(course.course_code)
+                    continue
                 await self._fetch_course_sections(
                     student_sub=student_sub,
                     course=course,
@@ -272,6 +336,9 @@ class PlannerService:
                     )
                     continue
                 raise
+            except Exception:
+                logger.exception("Could not refresh planner course %s", course.course_code)
+                unavailable_courses.append(course.course_code)
         refreshed = await self._resolve_schedule(student_sub, schedule.id)
         result = await self._serialize_schedule_with_counts(refreshed)
         return PlannerRefreshResponse(
@@ -371,6 +438,50 @@ class PlannerService:
 
             await planner_repo.delete_course(course)
 
+    @staticmethod
+    def _merge_registrar_sections(registrar_sections):
+        # Merge multiple meetings for the same section_code into one section entry.
+        def _merge_text(base: str | None, new_val: str | None) -> str:
+            parts = []
+            for val in (base, new_val):
+                if val:
+                    parts.extend([p.strip() for p in val.split("/") if p.strip()])
+            seen = []
+            for p in parts:
+                if p not in seen:
+                    seen.append(p)
+            return " / ".join(seen)
+
+        merged: Dict[str, dict] = {}
+        for entry in registrar_sections:
+            key = entry.section_code or ""
+            current = merged.get(key) or {
+                "section_code": entry.section_code,
+                "days": "",
+                "times": "",
+                "room": None,
+                "faculty": None,
+                "capacity": entry.capacity,
+                "enrollment": entry.enrollment,
+            }
+            current["days"] = _merge_text(current["days"], entry.days)
+            current["times"] = _merge_text(current["times"], entry.times)
+            current["room"] = (
+                _merge_text(current.get("room"), entry.room) if entry.room else current.get("room")
+            )
+            current["faculty"] = (
+                _merge_text(current.get("faculty"), entry.faculty)
+                if entry.faculty
+                else current.get("faculty")
+            )
+            if current.get("capacity") is None and entry.capacity is not None:
+                current["capacity"] = entry.capacity
+            if current.get("enrollment") is None and entry.enrollment is not None:
+                current["enrollment"] = entry.enrollment
+            merged[key] = current
+
+        return list(merged.values())
+
     async def _fetch_course_sections(
         self,
         *,
@@ -397,49 +508,7 @@ class PlannerService:
                     detail="Course not found in registrar catalog",
                 )
 
-            # Merge multiple meetings for the same section_code into one section entry.
-            def _merge_text(base: str | None, new_val: str | None) -> str:
-                parts = []
-                for val in (base, new_val):
-                    if val:
-                        parts.extend([p.strip() for p in val.split("/") if p.strip()])
-                seen = []
-                for p in parts:
-                    if p not in seen:
-                        seen.append(p)
-                return " / ".join(seen)
-
-            merged: Dict[str, dict] = {}
-            for entry in registrar_sections:
-                key = entry.section_code or ""
-                current = merged.get(key) or {
-                    "section_code": entry.section_code,
-                    "days": "",
-                    "times": "",
-                    "room": None,
-                    "faculty": None,
-                    "capacity": entry.capacity,
-                    "enrollment": entry.enrollment,
-                }
-                current["days"] = _merge_text(current["days"], entry.days)
-                current["times"] = _merge_text(current["times"], entry.times)
-                current["room"] = (
-                    _merge_text(current.get("room"), entry.room)
-                    if entry.room
-                    else current.get("room")
-                )
-                current["faculty"] = (
-                    _merge_text(current.get("faculty"), entry.faculty)
-                    if entry.faculty
-                    else current.get("faculty")
-                )
-                if current.get("capacity") is None and entry.capacity is not None:
-                    current["capacity"] = entry.capacity
-                if current.get("enrollment") is None and entry.enrollment is not None:
-                    current["enrollment"] = entry.enrollment
-                merged[key] = current
-
-            payload = list(merged.values())
+            payload = self._merge_registrar_sections(registrar_sections)
             async with self.uow:
                 planner_repo = self.uow.get_repo(PlannerRepository)
                 # The caller holds a detached course aggregate. Reload it in this
