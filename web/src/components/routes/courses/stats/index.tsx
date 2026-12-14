@@ -56,7 +56,9 @@ function CourseCard({
           lang="en"
           className="mt-auto line-clamp-2 min-h-8 text-caption text-muted-foreground"
         >
-          {summary ?? ""}
+          {course.matched_instructor
+            ? `Taught by ${course.matched_instructor}`
+            : (summary ?? "")}
         </p>
       </Link>
     </Card>
@@ -104,7 +106,7 @@ export function CourseDirectoryScreen({
         <SearchFilter
           value={draft}
           label="Search courses"
-          placeholder="Search by course code or title"
+          placeholder="Search by course or instructor"
           className="w-full sm:max-w-sm"
           onChange={setDraft}
         />
@@ -139,7 +141,7 @@ export function CourseDirectoryScreen({
             title={keyword ? "No matching courses" : "No courses yet"}
             description={
               keyword
-                ? `No courses match “${keyword}”. Try a course code or a shorter title.`
+                ? `No courses match “${keyword}”. Try a course code, title, or instructor name.`
                 : undefined
             }
           />

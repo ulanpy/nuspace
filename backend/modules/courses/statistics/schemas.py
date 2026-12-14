@@ -57,6 +57,7 @@ class CourseInfoSummary(BaseModel):
     description: str | None
     credits: float | None
     prerequisites: str | None
+    matched_instructor: str | None = None
 
 
 class ListCourseInfoResponse(BaseModel):

@@ -2250,6 +2250,8 @@ export interface components {
             credits: number | null;
             /** Prerequisites */
             prerequisites: string | null;
+            /** Matched Instructor */
+            matched_instructor?: string | null;
         };
         /** CourseItemCreate */
         CourseItemCreate: {

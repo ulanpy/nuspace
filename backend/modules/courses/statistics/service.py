@@ -7,9 +7,10 @@ from backend.common.utils import meilisearch, response_builder
 from backend.core.database.uow import UnitOfWork
 from backend.modules.courses.course_info.catalog import SyllabusSection, normalize_code
 from backend.modules.courses.models import CourseInfo, CourseInfoCode, GradeReport
+from backend.modules.courses.models.course_info import grade_report_courses
 from backend.modules.courses.statistics import schemas
 from backend.modules.media.models import EntityType
-from sqlalchemy import case, func, or_, select
+from sqlalchemy import and_, case, func, or_, select
 
 _CREDIT_ENTRY = re.compile(r"Credits:\s*([0-9]+(?:\.[0-9]+)?)", re.IGNORECASE)
 _PREREQUISITE = "Pre-requisites (if applicable):"
@@ -48,15 +49,26 @@ async def list_course_info(
     sections = CourseInfo.syllabus["sections"].label("sections")
     courses = select(CourseInfo.id, CourseInfo.code, CourseInfo.title, description, sections)
     count = select(func.count()).select_from(CourseInfo)
+    instructor_match = None
     if keyword := " ".join((keyword or "").split()):
         code = normalize_code(keyword) or keyword.upper()
         # EXISTS keeps a single row when several aliases match the same course.
         matching_codes = select(CourseInfoCode.course_info_id).where(
             CourseInfoCode.course_info_id == CourseInfo.id
         )
+        instructor_match = and_(
+            *(GradeReport.faculty.icontains(part, autoescape=True) for part in keyword.split())
+        )
+        matching_instructors = (
+            select(grade_report_courses.c.course_info_id)
+            .join(GradeReport, GradeReport.id == grade_report_courses.c.grade_report_id)
+            .where(grade_report_courses.c.course_info_id == CourseInfo.id, instructor_match)
+            .exists()
+        )
         matches = or_(
             matching_codes.where(CourseInfoCode.code.contains(code, autoescape=True)).exists(),
             CourseInfo.title.icontains(keyword, autoescape=True),
+            matching_instructors,
         )
         courses = courses.where(matches).order_by(
             matching_codes.where(CourseInfoCode.code == code).exists().desc()
@@ -68,16 +80,37 @@ async def list_course_info(
     async with uow:
         session = uow.require_session()
         total = await session.scalar(count) or 0
-        rows = (await session.execute(courses)).mappings()
+        rows = (await session.execute(courses)).mappings().all()
+        instructors: dict[int, set[str]] = {}
+        if instructor_match is not None and rows:
+            faculty_rows = await session.execute(
+                select(grade_report_courses.c.course_info_id, GradeReport.faculty)
+                .distinct()
+                .join(GradeReport, GradeReport.id == grade_report_courses.c.grade_report_id)
+                .where(
+                    grade_report_courses.c.course_info_id.in_([row["id"] for row in rows]),
+                    instructor_match,
+                )
+            )
+            for course_id, faculty in faculty_rows:
+                if faculty:
+                    instructors.setdefault(course_id, set()).add(faculty)
 
     items = []
     for row in rows:
         credits, prerequisites = course_catalog_metadata(
             [SyllabusSection.model_validate(section) for section in row["sections"] or []]
         )
+        matches = instructors.get(row["id"], set())
+        instructor = sorted(matches, key=str.casefold)[0] if matches else None
         items.append(
             schemas.CourseInfoSummary.model_validate(
-                {**row, "credits": credits, "prerequisites": prerequisites}
+                {
+                    **row,
+                    "credits": credits,
+                    "prerequisites": prerequisites,
+                    "matched_instructor": instructor,
+                }
             )
         )
     total_pages = response_builder.calculate_pages(count=total, size=size)

@@ -211,8 +211,17 @@ async def test_curriculum_and_grade_imports_share_one_search_result(
             "description": "Limits and continuity.",
             "credits": 6,
             "prerequisites": "Prerequisite: MATH 101",
+            "matched_instructor": None,
         }
         assert catalog.json()["total"] == 1
+
+    instructor_search = await guest.client.get(
+        "/api/course-info/catalog", params={"keyword": "instructor first"}
+    )
+    assert instructor_search.status_code == 200, instructor_search.text
+    (instructor_course,) = instructor_search.json()["items"]
+    assert instructor_course["code"] == "MATH 161"
+    assert instructor_course["matched_instructor"] == "First Instructor"
 
     first_page = await guest.client.get("/api/course-info/catalog", params={"size": 1})
     assert first_page.status_code == 200, first_page.text
