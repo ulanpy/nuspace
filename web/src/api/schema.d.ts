@@ -9,29 +9,6 @@
  */
 
 export interface paths {
-    "/agent/page-drafts": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Generate Page Draft
-         * @description Generate a review-only Puck page JSON document from a user brief.
-         *
-         *     This endpoint deliberately has no authentication only while the Pages UX
-         *     is being prototyped. It does not store or publish its response.
-         */
-        post: operations["generate_page_draft_agent_page_drafts_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/login": {
         parameters: {
             query?: never;
@@ -188,6 +165,10 @@ export interface paths {
         /**
          * Get Pages
          * @description The public directory: pages anyone may browse.
+         *
+         *     Default order is most voted (then most recently updated). `sort`/`order`
+         *     replace it, and are ignored when `keyword` is set: the keyword path ranks by
+         *     relevance ("Best match").
          */
         get: operations["get_pages_pages_get"];
         put?: never;
@@ -256,7 +237,7 @@ export interface paths {
         /**
          * Get My Pages
          * @description The pages the caller runs: the ones they own and the ones they administer,
-         *     at whatever visibility, owned first.
+         *     at whatever visibility. Default order is recently updated.
          *
          *     `private` belongs here and only here: this is the list you manage your
          *     pages in, and a private page you made is the reason to have it.
@@ -315,6 +296,8 @@ export interface paths {
         /**
          * Get Saved Pages
          * @description Pages the caller bookmarked that are still visible to them (ADR 0011).
+         *
+         *     Default order is recently saved; `sort=name` is A-Z.
          */
         get: operations["get_saved_pages_pages_saved_get"];
         put?: never;
@@ -578,7 +561,7 @@ export interface paths {
         };
         /**
          * List Profiles
-         * @description The People directory at `my.nuspace.kz/people`.
+         * @description The People directory at `my.nuspace.kz/people`. Name A-Z unless `sort=newest`.
          */
         get: operations["list_profiles_profiles_get"];
         put?: never;
@@ -2328,37 +2311,6 @@ export interface components {
             /** Tg Id */
             tg_id?: number | null;
         };
-        /**
-         * DefaultLayout
-         * @description Effective defaults from the shared withLayout wrapper.
-         */
-        DefaultLayout: {
-            /**
-             * Spancol
-             * @constant
-             */
-            spanCol: 1;
-            /**
-             * Spanrow
-             * @constant
-             */
-            spanRow: 1;
-            /**
-             * Paddingx
-             * @constant
-             */
-            paddingX: "16px";
-            /**
-             * Padding
-             * @constant
-             */
-            padding: "0px";
-            /**
-             * Grow
-             * @constant
-             */
-            grow: false;
-        };
         /** DegreeRequirement */
         DegreeRequirement: {
             /** Course Code */
@@ -2715,235 +2667,6 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
-        /** HeadingBlock */
-        HeadingBlock: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "Heading";
-            props: components["schemas"]["HeadingProps"];
-        };
-        /**
-         * HeadingLayout
-         * @description Heading replaces the wrapper's vertical padding with its own default.
-         */
-        HeadingLayout: {
-            /**
-             * Spancol
-             * @constant
-             */
-            spanCol: 1;
-            /**
-             * Spanrow
-             * @constant
-             */
-            spanRow: 1;
-            /**
-             * Paddingx
-             * @constant
-             */
-            paddingX: "16px";
-            /**
-             * Padding
-             * @constant
-             */
-            padding: "8px";
-            /**
-             * Grow
-             * @constant
-             */
-            grow: false;
-        };
-        /** HeadingProps */
-        HeadingProps: {
-            /** Id */
-            id?: string | null;
-            /** Text */
-            text: string;
-            /**
-             * Level
-             * @constant
-             */
-            level: "1";
-            /**
-             * Size
-             * @constant
-             */
-            size: 20;
-            /**
-             * Align
-             * @constant
-             */
-            align: "left";
-            layout: components["schemas"]["HeadingLayout"];
-        };
-        /** HeroBlock */
-        HeroBlock: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "Hero";
-            props: components["schemas"]["HeroProps"];
-        };
-        /** HeroButton */
-        HeroButton: {
-            /** Label */
-            label: string;
-            /** Href */
-            href: string;
-            /**
-             * Variant
-             * @enum {string}
-             */
-            variant: "primary" | "secondary";
-            /**
-             * Size
-             * @constant
-             */
-            size: "large";
-            /**
-             * Icon
-             * @constant
-             */
-            icon: "none";
-            /**
-             * Iconposition
-             * @constant
-             */
-            iconPosition: "left";
-            /**
-             * Icononly
-             * @constant
-             */
-            iconOnly: false;
-        };
-        /**
-         * HeroLayout
-         * @description Exact defaults from Hero.defaultProps.layout.
-         */
-        HeroLayout: {
-            /**
-             * Paddingx
-             * @constant
-             */
-            paddingX: "16px";
-            /**
-             * Padding
-             * @constant
-             */
-            padding: "64px";
-        };
-        /** HeroProps */
-        HeroProps: {
-            /** Id */
-            id?: string | null;
-            /** Title */
-            title: string;
-            /** Description */
-            description: string;
-            /** Buttons */
-            buttons: components["schemas"]["HeroButton"][];
-            /**
-             * Align
-             * @constant
-             */
-            align: "left";
-            /**
-             * Verticalalign
-             * @constant
-             */
-            verticalAlign: "center";
-            /**
-             * Fontsize
-             * @constant
-             */
-            fontSize: 20;
-            /**
-             * Verticalgap
-             * @constant
-             */
-            verticalGap: "24px";
-            /**
-             * Horizontalgap
-             * @constant
-             */
-            horizontalGap: "24px";
-            layout: components["schemas"]["HeroLayout"];
-        };
-        /** LinkTreeBlock */
-        LinkTreeBlock: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "LinkTree";
-            props: components["schemas"]["LinkTreeProps"];
-        };
-        /** LinkTreeButton */
-        LinkTreeButton: {
-            /** Label */
-            label: string;
-            /** Description */
-            description: string;
-            /** Href */
-            href: string;
-            /**
-             * Variant
-             * @enum {string}
-             */
-            variant: "primary" | "secondary";
-            /**
-             * Size
-             * @constant
-             */
-            size: "large";
-            /**
-             * Icon
-             * @constant
-             */
-            icon: "none";
-            /**
-             * Iconposition
-             * @constant
-             */
-            iconPosition: "left";
-            /**
-             * Icononly
-             * @constant
-             */
-            iconOnly: false;
-        };
-        /**
-         * LinkTreeLayout
-         * @description Exact defaults from LinkTree.defaultProps.layout.
-         */
-        LinkTreeLayout: {
-            /**
-             * Paddingx
-             * @constant
-             */
-            paddingX: "16px";
-            /**
-             * Padding
-             * @constant
-             */
-            padding: "24px";
-        };
-        /** LinkTreeProps */
-        LinkTreeProps: {
-            /** Id */
-            id?: string | null;
-            /** Buttons */
-            buttons: components["schemas"]["LinkTreeButton"][];
-            /**
-             * Verticalgap
-             * @constant
-             */
-            verticalGap: "16px";
-            layout: components["schemas"]["LinkTreeLayout"];
-        };
         /** ListBaseCourseResponse */
         ListBaseCourseResponse: {
             /** Courses */
@@ -3216,21 +2939,6 @@ export interface components {
              */
             owner: string;
         };
-        /**
-         * PageDraftRequest
-         * @description Brief accepted by the temporary unauthenticated draft endpoint.
-         */
-        PageDraftRequest: {
-            /** Brief */
-            brief: string;
-        };
-        /**
-         * PageDraftResponse
-         * @description The caller can paste `page_content` directly into the Puck editor.
-         */
-        PageDraftResponse: {
-            page_content: components["schemas"]["PuckPageData"];
-        };
         /** PageOwnerUpdateRequest */
         PageOwnerUpdateRequest: {
             /**
@@ -3319,41 +3027,6 @@ export interface components {
          * @enum {string}
          */
         PageRole: "owner" | "admin";
-        /** PageRoot */
-        PageRoot: {
-            props: components["schemas"]["PageRootProps"];
-        };
-        /**
-         * PageRootProps
-         * @description Exact defaults from pageEditorConfig.root.defaultProps.
-         */
-        PageRootProps: {
-            /**
-             * Backgroundcolor
-             * @constant
-             */
-            backgroundColor: "#ffffff";
-            /**
-             * Textcolor
-             * @constant
-             */
-            textColor: "";
-            /**
-             * Accentcolor
-             * @constant
-             */
-            accentColor: "#1d4ed8";
-            /**
-             * Fontfamily
-             * @constant
-             */
-            fontFamily: "Inter";
-            /**
-             * Borderradius
-             * @constant
-             */
-            borderRadius: "12px";
-        };
         /** PageSaveResponse */
         PageSaveResponse: {
             /** Is Saved */
@@ -3370,18 +3043,6 @@ export interface components {
          * @enum {string}
          */
         PageSort: "name" | "created_at" | "updated_at" | "vote_score" | "visibility";
-        /**
-         * SavedPageSort
-         * @description The orders `/pages/saved` may use: when you saved it, or by name.
-         * @enum {string}
-         */
-        SavedPageSort: "saved_at" | "name";
-        /**
-         * ProfileSort
-         * @description The orders the People directory may use.
-         * @enum {string}
-         */
-        ProfileSort: "name" | "newest";
         /** PageTemplateListItem */
         PageTemplateListItem: {
             /** Id */
@@ -3842,6 +3503,15 @@ export interface components {
             links?: components["schemas"]["ProfileLink"][] | null;
         };
         /**
+         * ProfileSort
+         * @description The orders the People directory may use.
+         *
+         *     `name` (A-Z) is the default; `newest` is most recent members first, by
+         *     `users.created_at`.
+         * @enum {string}
+         */
+        ProfileSort: "name" | "newest";
+        /**
          * PubSubMessage
          * @description Complete Pub/Sub message structure
          */
@@ -3881,15 +3551,6 @@ export interface components {
              * @description Message publish timestamp
              */
             publishTime?: string | null;
-        };
-        /**
-         * PuckPageData
-         * @description Safe subset of the frontend's actual Puck document format.
-         */
-        PuckPageData: {
-            root: components["schemas"]["PageRoot"];
-            /** Content */
-            content: (components["schemas"]["HeadingBlock"] | components["schemas"]["TextBlock"] | components["schemas"]["HeroBlock"] | components["schemas"]["LinkTreeBlock"] | components["schemas"]["SpaceBlock"])[];
         };
         /** RegisteredCourseResponse */
         RegisteredCourseResponse: {
@@ -4013,6 +3674,12 @@ export interface components {
              */
             editable_fields: string[];
         };
+        /**
+         * SavedPageSort
+         * @description The orders `/pages/saved` may use: when you saved it, or by name.
+         * @enum {string}
+         */
+        SavedPageSort: "saved_at" | "name";
         /** SchedulePreferences */
         SchedulePreferences: {
             /** Classes */
@@ -4198,33 +3865,6 @@ export interface components {
             /** Value */
             value: string;
         };
-        /** SpaceBlock */
-        SpaceBlock: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "Space";
-            props: components["schemas"]["SpaceProps"];
-        };
-        /**
-         * SpaceProps
-         * @description Exact defaults from Space.defaultProps.
-         */
-        SpaceProps: {
-            /** Id */
-            id?: string | null;
-            /**
-             * Direction
-             * @constant
-             */
-            direction: "";
-            /**
-             * Size
-             * @constant
-             */
-            size: "24px";
-        };
         /** StudentScheduleResponse */
         StudentScheduleResponse: {
             /** Term Label */
@@ -4332,38 +3972,6 @@ export interface components {
             /** Template Items */
             template_items: components["schemas"]["TemplateItemUpdate"][];
         };
-        /** TextBlock */
-        TextBlock: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "Text";
-            props: components["schemas"]["TextProps"];
-        };
-        /** TextProps */
-        TextProps: {
-            /** Id */
-            id?: string | null;
-            /** Text */
-            text: string;
-            /**
-             * Size
-             * @constant
-             */
-            size: 20;
-            /**
-             * Align
-             * @constant
-             */
-            align: "left";
-            /**
-             * Maxwidth
-             * @constant
-             */
-            maxWidth: "";
-            layout: components["schemas"]["DefaultLayout"];
-        };
         /** TimeSchema */
         TimeSchema: {
             /** Hh */
@@ -4425,39 +4033,6 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    generate_page_draft_agent_page_drafts_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PageDraftRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PageDraftResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     login_login_get: {
         parameters: {
             query?: {
@@ -5761,7 +5336,6 @@ export interface operations {
                 event_status?: components["schemas"]["EventStatus"] | null;
                 from_datetime?: string | null;
                 to_datetime?: string | null;
-                /** @description Only events that have already ended, newest first. Default order is soonest first */
                 past?: boolean;
                 creator_sub?: string | null;
                 keyword?: string | null;

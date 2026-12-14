@@ -2,7 +2,6 @@ from typing import List
 
 from fastapi import APIRouter
 
-from backend.modules.agent import api as agent_api
 from backend.modules.auth import api as auth_api
 from backend.modules.bot.bot import web_router
 from backend.modules.courses.courses import api as courses_api
@@ -21,7 +20,6 @@ from backend.modules.search import api as search_api
 from backend.modules.sgotinish import api as sgotinish_api
 
 routers: List[APIRouter] = [
-    agent_api.router,
     auth_api.router,
     pages_api.router,
     profiles_api.router,
