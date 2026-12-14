@@ -71,6 +71,7 @@ function ScheduleBlock({
       {notRefreshed && (
         <span className="block truncate text-caption">May be outdated</span>
       )}
+      <span className="block truncate font-normal opacity-80">{section.faculty ?? ""}</span>
     </button>
   )
 }
