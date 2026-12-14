@@ -1,19 +1,16 @@
 """Bounded Gemini tool calls over the viewer's existing search results."""
 
-import asyncio
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Protocol
 
-from fastapi import HTTPException
 from google.genai import types
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field
 
 from backend.modules.search.content_tools import (
     EVENTS_TOOL_NAME,
     PAGES_TOOL_NAME,
     EventsQuery,
-    OverviewContentTools,
     PagesQuery,
 )
 from backend.modules.search.grade_tool import (
@@ -98,6 +95,19 @@ class ModelReply:
     content: types.Content | None = None
     input_tokens: int = 0
     output_tokens: int = 0
+    thinking_tokens: int = 0
+
+
+@dataclass
+class RunStats:
+    model: str = "unknown"
+    model_calls: int = 0
+    tool_calls: int = 0
+    input_tokens: int = 0
+    output_tokens: int = 0
+    thinking_tokens: int = 0
+    usage_complete: bool = False
+    finish_reason: str | None = None
 
 
 class OverviewModel(Protocol):
@@ -129,195 +139,3 @@ def _summary(number: int, source: SearchResult) -> dict[str, str | int]:
     if source.kind is SearchKind.page:
         summary["slug"] = source.path.removeprefix("p/")
     return summary
-
-
-class OverviewSearchAgent:
-    def __init__(
-        self,
-        search: ViewerSearch,
-        model: OverviewModel,
-        *,
-        grades: GradeLookup | None = None,
-        content: OverviewContentTools | None = None,
-    ) -> None:
-        self.search = search
-        self.model = model
-        self.grades = grades
-        self.content = content
-
-    async def run(
-        self,
-        viewer: Principal,
-        *,
-        query: str,
-        prompt: str,
-        sources: list[SearchResult],
-        on_progress: ProgressCallback | None = None,
-    ) -> OverviewRun:
-        history = [types.Content(role="user", parts=[types.Part.from_text(text=prompt)])]
-        evidence = list(sources)
-
-        def evidence_key(source: SearchResult):
-            return source.id, source.url, source.title, source._course_section
-
-        numbers = {evidence_key(source): n for n, source in enumerate(evidence, 1)}
-
-        def register(source: SearchResult) -> int:
-            key = evidence_key(source)
-            if key not in numbers:
-                evidence.append(source)
-                numbers[key] = len(evidence)
-            return numbers[key]
-
-        seen = {(query.casefold(), None)}
-        seen_grades: set[str] = set()
-        seen_content: set[tuple[str, str]] = set()
-        input_tokens = output_tokens = 0
-        async with asyncio.timeout(AGENT_TIMEOUT_SECONDS):
-            for round_index in range(MAX_ROUNDS + 1):
-                allow_search = round_index < MAX_ROUNDS
-                reply = await self.model.turn(history, allow_search=allow_search)
-                input_tokens += reply.input_tokens
-                output_tokens += reply.output_tokens
-                calls = [
-                    part.function_call
-                    for part in (reply.content.parts or [] if reply.content else [])
-                    if part.function_call
-                ]
-                if not calls:
-                    return OverviewRun(
-                        ModelReply(
-                            text=reply.text, input_tokens=input_tokens, output_tokens=output_tokens
-                        ),
-                        evidence,
-                    )
-                if not allow_search or reply.content is None:
-                    break
-                history.append(reply.content)
-                tool_results = []
-                for call_index, call in enumerate(calls):
-                    if call_index >= MAX_TOOL_CALLS_PER_ROUND:
-                        tool_results.append(
-                            types.Part(
-                                function_response=types.FunctionResponse(
-                                    name=call.name,
-                                    id=call.id,
-                                    response={"error": "Tool call limit reached for this round."},
-                                )
-                            )
-                        )
-                        continue
-                    args = dict(call.args or {})
-                    raw_title = args.pop("progress_title", None)
-                    title = " ".join(raw_title.split())[:100] if isinstance(raw_title, str) else ""
-                    if call.name in (EVENTS_TOOL_NAME, PAGES_TOOL_NAME) and self.content:
-                        data: dict = {"error": "Use new filters or IDs and the declared schema."}
-                        try:
-                            request_type = (
-                                EventsQuery if call.name == EVENTS_TOOL_NAME else PagesQuery
-                            )
-                            content_request = request_type.model_validate(args)
-                            key = (call.name, content_request.model_dump_json())
-                            if key not in seen_content:
-                                seen_content.add(key)
-                                if on_progress and title:
-                                    on_progress(title)
-                                if isinstance(content_request, EventsQuery):
-                                    details = await self.content.get_events(viewer, content_request)
-                                else:
-                                    details = await self.content.get_pages(viewer, content_request)
-                                data = {
-                                    "items": [
-                                        {**item, "source": register(source)}
-                                        for source, item in details.rows
-                                    ],
-                                    "has_next": details.has_next,
-                                }
-                        except ValidationError:
-                            pass
-                        except HTTPException as exc:
-                            if exc.status_code not in (403, 404):
-                                raise
-                            data = {"items": [], "has_next": False}
-                        tool_results.append(
-                            types.Part(
-                                function_response=types.FunctionResponse(
-                                    name=call.name,
-                                    id=call.id,
-                                    response=data,
-                                )
-                            )
-                        )
-                        continue
-                    if call.name == GRADE_REPORTS_TOOL_NAME and self.grades:
-                        data: dict = {"error": "Use new course codes and the declared schema."}
-                        try:
-                            request = GradeReportsQuery.model_validate(args)
-                            key = request.model_copy(
-                                update={"codes": sorted(code.upper() for code in request.codes)}
-                            ).model_dump_json()
-                            if key not in seen_grades:
-                                seen_grades.add(key)
-                                if on_progress and title:
-                                    on_progress(title)
-                                grades = await self.grades(request)
-                                data = {
-                                    "courses": [
-                                        {**stats, "source": register(source)}
-                                        for source, stats in grades.rows
-                                    ],
-                                    "missing_codes": grades.missing_codes,
-                                    "shared_term": grades.shared_term,
-                                    "data_scope": "historical_grade_reports_only",
-                                }
-                        except ValidationError:
-                            pass
-                        tool_results.append(
-                            types.Part(
-                                function_response=types.FunctionResponse(
-                                    name=call.name,
-                                    id=call.id,
-                                    response=data,
-                                )
-                            )
-                        )
-                        continue
-                    try:
-                        payload = (
-                            SearchCall.model_validate(args) if call.name == TOOL_NAME else None
-                        )
-                    except ValidationError:
-                        payload = None
-                    queries = []
-                    for item in payload.queries if payload else []:
-                        key = (item.query.casefold(), item.kind)
-                        if key not in seen:
-                            seen.add(key)
-                            queries.append(item)
-                    if queries and on_progress and title:
-                        on_progress(title)
-                    rows = await asyncio.gather(
-                        *(self.search(viewer, item) for item in queries), return_exceptions=True
-                    )
-                    summaries = []
-                    for item, row in zip(queries, rows, strict=True):
-                        hits = []
-                        if isinstance(row, SearchResponse):
-                            for source in row.results[:SEARCH_LIMIT]:
-                                hits.append(_summary(register(source), source))
-                        summaries.append({"query": item.query, "sources": hits})
-                    tool_results.append(
-                        types.Part(
-                            function_response=types.FunctionResponse(
-                                name=call.name,
-                                id=call.id,
-                                response={"results": summaries}
-                                if summaries
-                                else {"error": "Use a fresh query and the declared tool schema."},
-                            )
-                        )
-                    )
-                history.append(types.Content(role="user", parts=tool_results))
-        return OverviewRun(
-            ModelReply(input_tokens=input_tokens, output_tokens=output_tokens), evidence
-        )

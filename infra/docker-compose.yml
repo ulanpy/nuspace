@@ -33,8 +33,22 @@ services:
         soft: 65535
         hard: 65535
     volumes:
-      - ../backend:/nuros/backend # Hot-reload backend code only
-      - fastapi-venv:/nuros/backend/.venv # Preserve image venv (bind mount hides it otherwise)
+      # Mount source paths individually so the image's .venv remains visible.
+      - ../backend/bootstrap:/nuros/backend/bootstrap
+      - ../backend/common:/nuros/backend/common
+      - ../backend/core:/nuros/backend/core
+      - ../backend/fixtures:/nuros/backend/fixtures
+      - ../backend/middlewares:/nuros/backend/middlewares
+      - ../backend/migrations:/nuros/backend/migrations
+      - ../backend/modules:/nuros/backend/modules
+      - ../backend/tests:/nuros/backend/tests
+      - ../backend/__init__.py:/nuros/backend/__init__.py
+      - ../backend/conftest.py:/nuros/backend/conftest.py
+      - ../backend/main.py:/nuros/backend/main.py
+      - ../backend/lifespan.py:/nuros/backend/lifespan.py
+      - ../backend/alembic.ini:/nuros/backend/alembic.ini
+      - ../backend/pyproject.toml:/nuros/backend/pyproject.toml
+      - ../backend/uv.lock:/nuros/backend/uv.lock
       - .env:/.env:ro
     depends_on:
       - postgres
@@ -380,7 +394,6 @@ networks:
       com.docker.network.driver.mtu: "1460"
 
 volumes:
-  fastapi-venv:
   nginx-logs:
   postgres-data:
   redis-data:

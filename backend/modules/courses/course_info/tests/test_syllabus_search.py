@@ -37,15 +37,15 @@ class PilotModel:
                     )
                 )
             return ModelReply(
-                '{"answer":"Какой курс, MATH 251 или ELCE 205, '
+                '{"type":"clarification","answer":"Какой курс, MATH 251 или ELCE 205, '
                 'и речь о кредитах или о весе экзамена?","sources":[]}'
             )
         if "мидтерм" in prompt:
             assert "Assessment Methods Weighting" in prompt and "Midterm 2 35%" in prompt
-            return ModelReply('{"answer":"Мидтерм 2 весит 35%. [1]","sources":[1]}')
+            return ModelReply('{"type":"answer","answer":"Мидтерм 2 весит 35%. [1]","sources":[1]}')
         assert "ECTS and Student Workload" in prompt
         assert "Credits: 6" in prompt
-        return ModelReply('{"answer":"6 кредитов. [1]","sources":[1]}')
+        return ModelReply('{"type":"answer","answer":"6 кредитов. [1]","sources":[1]}')
 
 
 @pytest.mark.asyncio

@@ -3,11 +3,11 @@ from types import SimpleNamespace
 
 import pytest
 from backend.modules.search.overview import OverviewService
+from backend.modules.search.overview_agent.harness import OverviewSearchAgent
 from backend.modules.search.schemas import SearchKind, SearchResponse, SearchResult, Snippet
 from backend.modules.search.search_agent import (
     TOOL_NAME,
     ModelReply,
-    OverviewSearchAgent,
     SearchQuery,
 )
 from google.genai import types
@@ -87,7 +87,7 @@ async def test_comparison_looks_up_both_sides_and_cites_only_found_sources() -> 
             if len(history) == 1:
                 assert allow_search
                 return ModelReply(content=first_call)
-            assert history[1] is first_call
+            assert history[1] == first_call
             (part,) = history[2].parts
             assert part.function_response.id == "call-to-search"
             assert part.function_response.response["results"][0]["sources"][0] == {
@@ -108,7 +108,11 @@ async def test_comparison_looks_up_both_sides_and_cites_only_found_sources() -> 
             )
             return ModelReply(
                 json.dumps(
-                    {"answer": "Compare linear [3] and discrete [1].", "sources": [3, 1, 99]}
+                    {
+                        "type": "answer",
+                        "answer": "Compare linear [3] and discrete [1].",
+                        "sources": [3, 1, 99],
+                    }
                 )
             )
 
@@ -124,7 +128,7 @@ async def test_invalid_tool_names_and_arguments_do_not_start_search() -> None:
         async def turn(self, history, *, allow_search):
             if len(history) > 1:
                 assert all("error" in part.function_response.response for part in history[2].parts)
-                return ModelReply('{"answer":null,"sources":[]}')
+                return ModelReply('{"type":"abstain","answer":null,"sources":[]}')
             return ModelReply(
                 content=types.Content(
                     role="model",
@@ -168,7 +172,7 @@ async def test_tool_call_limit_resets_for_each_of_three_rounds() -> None:
                     "error": "Tool call limit reached for this round."
                 }
             if not allow_search:
-                return ModelReply('{"answer":null,"sources":[]}')
+                return ModelReply('{"type":"abstain","answer":null,"sources":[]}')
             parts = []
             for i in range(5):
                 part = _call(f"{round_index}:{i} first", f"{round_index}:{i} second").parts[0]

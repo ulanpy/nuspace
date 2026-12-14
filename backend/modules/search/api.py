@@ -5,6 +5,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from fastapi.responses import StreamingResponse
+from redis.exceptions import RedisError
 
 from backend.modules.auth.dependencies import get_creds_or_401, get_creds_or_guest, is_guest
 from backend.modules.search.dependencies import (
@@ -13,6 +14,7 @@ from backend.modules.search.dependencies import (
     get_search_service,
 )
 from backend.modules.search.overview import OverviewResponse, OverviewService
+from backend.modules.search.overview_agent.limits import OverviewLimiter
 from backend.modules.search.overview_seed import OverviewSeedStore
 from backend.modules.search.retrieval import SearchUnavailable
 from backend.modules.search.schemas import SearchKind, SearchResponse
@@ -84,9 +86,22 @@ async def search_overview(
         except SearchUnavailable:
             return OverviewResponse(answer=None)
 
+    limiter = OverviewLimiter(request.app.state.redis)
+    try:
+        lease, retry = await limiter.acquire(viewer[0]["sub"])
+    except (TimeoutError, RedisError):
+        raise HTTPException(status_code=503, detail="AI Overview is temporarily unavailable")
+    if lease is None:
+        raise HTTPException(
+            status_code=429, detail="AI Overview limit reached", headers={"Retry-After": str(retry)}
+        )
+
     if "text/event-stream" not in request.headers.get("accept", ""):
-        http_response.headers["Cache-Control"] = "private, no-store"
-        return await answer()
+        try:
+            http_response.headers["Cache-Control"] = "private, no-store"
+            return await answer()
+        finally:
+            await limiter.release(lease)
 
     async def stream():
         titles: asyncio.Queue[str | None] = asyncio.Queue()
@@ -109,6 +124,7 @@ async def search_overview(
                 task.cancel()
                 with suppress(asyncio.CancelledError):
                     await task
+            await limiter.release(lease)
 
     return StreamingResponse(
         stream(),

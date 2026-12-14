@@ -1,5 +1,6 @@
 """AI Overview with server-selected evidence and a bounded search tool loop."""
 
+import asyncio
 import json
 import logging
 import re
@@ -7,7 +8,6 @@ import time
 from datetime import datetime
 from urllib.parse import quote
 
-from google.genai import types
 from pydantic import BaseModel, Field
 
 from backend.common.datetime_utils import CAMPUS_TZ
@@ -20,22 +20,21 @@ from backend.modules.search.grade_tool import (
     GradeReportsResult,
     load_grade_reports,
 )
+from backend.modules.search.overview_agent.harness import OverviewSearchAgent
 from backend.modules.search.schemas import SearchKind, SearchResult
 from backend.modules.search.search_agent import (
-    MAX_TOOL_CALLS_PER_ROUND,
-    OVERVIEW_TOOLS,
-    ModelReply,
     OverviewModel,
-    OverviewSearchAgent,
     ProgressCallback,
+    RunStats,
 )
 from backend.modules.search.service import SearchService
 
-logger = logging.getLogger(__name__)
+# Uvicorn configures this logger at INFO; the root logger defaults to WARNING.
+logger = logging.getLogger("uvicorn.error.ai_overview")
 
 SOURCE_LIMIT = 10
 CROP_WORDS = 30
-INPUT_TOKEN_CAP = 4_000
+INITIAL_CONTEXT_TOKEN_ESTIMATE = 4_000
 OUTPUT_TOKEN_CAP = 768
 
 SYSTEM_PROMPT = """\
@@ -102,7 +101,8 @@ the search results or act as a general-purpose conversational assistant.
   A shared term is only for comparing statistics.
 - Tool results may supply more numbered sources. If a search cannot add evidence, finish with
   the available facts, ask one short clarifying question, or abstain.
-- For a clarification without evidence, return one question and an empty sources array.
+- For a clarification without evidence, use type "clarification", return one question and an
+  empty sources array. Use type "answer" for a cited factual answer.
   Keep factual claims in cited answers.
 - Use the provided numbered sources as the sole factual basis for your answer.
 - Do not introduce unsupported facts, assumptions, or external knowledge.
@@ -135,14 +135,14 @@ the search results or act as a general-purpose conversational assistant.
 
 Return only a valid JSON object with the following structure:
 
-`{"answer": string | null, "sources": integer[]}`
+`{"type": "answer" | "clarification" | "abstain", "answer": string | null, "sources": integer[]}`
 
 The `sources` array must contain only the identifiers of the provided numbered sources used to
 support the answer.
 
 If a reliable answer cannot be generated, return:
 
-`{"answer": null, "sources": []}`
+`{"type": "abstain", "answer": null, "sources": []}`
 
 Do not include Markdown code fences or any text outside the JSON object.
 """
@@ -150,10 +150,11 @@ Do not include Markdown code fences or any text outside the JSON object.
 _RESPONSE_SCHEMA = {
     "type": "object",
     "properties": {
+        "type": {"type": "string", "enum": ["answer", "clarification", "abstain"]},
         "answer": {"type": "string", "nullable": True},
         "sources": {"type": "array", "items": {"type": "integer"}},
     },
-    "required": ["answer", "sources"],
+    "required": ["type", "answer", "sources"],
 }
 
 
@@ -172,51 +173,21 @@ class OverviewResponse(BaseModel):
 
 
 class GeminiOverviewModel:
+    """Construct an ADK Gemini model using Nuspace's existing client settings."""
+
     def __init__(self, app_config: Config | None = None) -> None:
         self.app_config = app_config or config
 
-    async def turn(self, history: list[types.Content], *, allow_search: bool) -> ModelReply:
-        model = self.app_config.GEMINI_MODEL
-        thinking_config = (
-            types.ThinkingConfig(thinking_level="MINIMAL")
-            if model.startswith("gemini-3-flash")
-            else None
+    def create_llm(self):
+        from google.adk.models import Gemini
+
+        return Gemini(
+            model=self.app_config.GEMINI_MODEL, client=build_gemini_client(self.app_config)
         )
-        mode = (
-            dict(
-                tools=[OVERVIEW_TOOLS],
-                automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
-                tool_config=types.ToolConfig(
-                    function_calling_config=types.FunctionCallingConfig(mode="AUTO")
-                ),
-            )
-            if allow_search
-            else dict(response_mime_type="application/json", response_schema=_RESPONSE_SCHEMA)
-        )
-        async with build_gemini_client(self.app_config).aio as client:
-            response = await client.models.generate_content(
-                model=model,
-                contents=history,
-                config=types.GenerateContentConfig(
-                    system_instruction=(
-                        f"{SYSTEM_PROMPT}\n"
-                        f"Use at most {MAX_TOOL_CALLS_PER_ROUND} tool calls per round."
-                    ),
-                    temperature=0.2,
-                    max_output_tokens=OUTPUT_TOKEN_CAP,
-                    thinking_config=thinking_config,
-                    **mode,
-                ),
-            )
-        usage = response.usage_metadata
-        content = response.candidates[0].content if response.candidates else None
-        parts = content.parts or [] if content else []
-        return ModelReply(
-            text="".join(part.text for part in parts if part.text and not part.thought).strip(),
-            content=content,
-            input_tokens=(usage.prompt_token_count or 0) if usage else 0,
-            output_tokens=(usage.candidates_token_count or 0) if usage else 0,
-        )
+
+    async def close_llm(self, model) -> None:
+        if model.client is not None:
+            await model.client.aio.aclose()
 
 
 def estimate_tokens(text: str) -> int:
@@ -266,7 +237,7 @@ def build_prompt(
     for source in sources:
         line = source_line(len(kept) + 1, source, section_chars=section_chars)
         used += estimate_tokens(line + "\n")
-        if used > INPUT_TOKEN_CAP:
+        if used > INITIAL_CONTEXT_TOKEN_ESTIMATE:
             break
         lines.append(line)
         kept.append(source)
@@ -338,60 +309,90 @@ class OverviewService:
                 await self.search.search(viewer, query=query, kind=kind, limit=SOURCE_LIMIT)
             ).results
         prompt, sources = build_prompt(query, found[:SOURCE_LIMIT], section_chars=1200)
+        stats = RunStats()
         try:
             run = await self.agent.run(
-                viewer, query=query, prompt=prompt, sources=sources, on_progress=on_progress
+                viewer,
+                query=query,
+                prompt=prompt,
+                sources=sources,
+                on_progress=on_progress,
+                stats=stats,
             )
             reply, sources = run.reply, run.sources
             text = reply.text.strip().removeprefix("```json").removesuffix("```").strip()
             parsed = json.loads(text) if text else None
             answer = parsed.get("answer") if isinstance(parsed, dict) else None
             cited = parsed.get("sources") if isinstance(parsed, dict) else None
+            answer_type = parsed.get("type") if isinstance(parsed, dict) else None
+        except asyncio.CancelledError:
+            self._log("abstained", "cancelled", len(sources), stats, started)
+            raise
+        except TimeoutError:
+            self._log("abstained", "timeout", len(sources), stats, started)
+            return OverviewResponse(answer=None)
+        except json.JSONDecodeError:
+            self._log("abstained", "invalid_output", len(sources), stats, started)
+            return OverviewResponse(answer=None)
         except Exception as exc:
             logger.warning("AI Overview failed: %s", type(exc).__name__)
-            self._log("abstained", query, len(sources), estimate_tokens(prompt), 0, started)
+            self._log("abstained", "model_error", len(sources), stats, started)
             return OverviewResponse(answer=None)
 
         citations = bind_citations(cited, sources)
-        # A clarification may be useful by itself. Factual answers need grounded citations.
-        if (
-            not isinstance(answer, str)
-            or not answer.strip()
-            or (not citations and (cited or not answer.strip().endswith("?")))
-        ):
-            self._log(
-                "abstained", query, len(sources), reply.input_tokens, reply.output_tokens, started
-            )
+        inline_numbers = (
+            {int(number) for number in re.findall(r"\[(\d+)\]", answer or "")}
+            if isinstance(answer, str)
+            else set()
+        )
+        valid_numbers = {source.n for source in citations}
+        clarification = answer_type == "clarification" and not cited and not inline_numbers
+        factual = answer_type == "answer" and bool(citations) and inline_numbers == valid_numbers
+        if not isinstance(answer, str) or not answer.strip() or not (clarification or factual):
+            reason = "no_evidence" if answer_type == "abstain" else "invalid_answer"
+            self._log("abstained", reason, len(sources), stats, started)
             return OverviewResponse(answer=None)
 
-        self._log("answered", query, len(sources), reply.input_tokens, reply.output_tokens, started)
+        self._log("answered", "success", len(sources), stats, started)
         return OverviewResponse(answer=answer.strip(), sources=citations)
 
     @staticmethod
     def _log(
         outcome: str,
-        query: str,
+        reason: str,
         source_count: int,
-        input_tokens: int,
-        output_tokens: int,
+        stats: RunStats,
         started: float,
     ) -> None:
         duration_ms = round((time.monotonic() - started) * 1000)
         logger.info(
-            "ai_overview outcome=%s query=%r sources=%d input_tokens=%d output_tokens=%d "
-            "duration_ms=%d",
+            "ai_overview outcome=%s reason=%s model=%s sources=%d model_calls=%d tool_calls=%d "
+            "input_tokens=%d output_tokens=%d thinking_tokens=%d usage_complete=%s "
+            "finish_reason=%s duration_ms=%d",
             outcome,
-            query,
+            reason,
+            stats.model,
             source_count,
-            input_tokens,
-            output_tokens,
+            stats.model_calls,
+            stats.tool_calls,
+            stats.input_tokens,
+            stats.output_tokens,
+            stats.thinking_tokens,
+            stats.usage_complete,
+            stats.finish_reason,
             duration_ms,
             extra={
                 "outcome": outcome,
-                "query": query,
+                "reason": reason,
+                "model": stats.model,
                 "source_count": source_count,
-                "input_tokens": input_tokens,
-                "output_tokens": output_tokens,
+                "model_calls": stats.model_calls,
+                "tool_calls": stats.tool_calls,
+                "input_tokens": stats.input_tokens,
+                "output_tokens": stats.output_tokens,
+                "thinking_tokens": stats.thinking_tokens,
+                "usage_complete": stats.usage_complete,
+                "finish_reason": stats.finish_reason,
                 "duration_ms": duration_ms,
             },
         )

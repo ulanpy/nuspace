@@ -12,10 +12,11 @@ throwaway ones in `infra/test.docker-compose.yml`. See `tests/README.md`.
 
 import os
 
-# Only these two may come from the shell, so parallel suites (one per worktree)
+# Only these ports may come from the shell, so parallel suites (one per worktree)
 # can each start their own stores; see infra/test.docker-compose.yml.
 PG_PORT = os.environ.get("NUSPACE_TEST_PG_PORT", "55432")
 MEILI_PORT = os.environ.get("NUSPACE_TEST_MEILI_PORT", "57700")
+REDIS_PORT = os.environ.get("NUSPACE_TEST_REDIS_PORT", "56379")
 
 TEST_ENV = {
     "IS_DEBUG": "false",
@@ -31,9 +32,9 @@ TEST_ENV = {
     "DB_PASSWORD": "postgres",
     "MEILISEARCH_URL": f"http://127.0.0.1:{MEILI_PORT}",
     "MEILISEARCH_MASTER_KEY": "test-master-key",
-    # Never connected to: the harness replaces these clients (tests/harness.py).
+    # Isolated Redis test container; other external clients are replaced by the harness.
     "REDIS_HOST": "127.0.0.1",
-    "REDIS_PORT": "56379",
+    "REDIS_PORT": REDIS_PORT,
     "CELERY_BROKER_URL": "amqp://guest:guest@127.0.0.1:55672/",
     "USE_GCS_EMULATOR": "true",
     "GCS_EMULATOR_HOST": "http://127.0.0.1:54443",

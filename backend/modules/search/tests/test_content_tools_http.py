@@ -123,7 +123,14 @@ async def test_content_tools_filter_lists_read_details_and_enforce_viewer_access
             assert [item["slug"] for item in page_results["items"]] == ["robotics-club"]
             sources = [event["source"], page["source"]]
             return ModelReply(
-                json.dumps({"answer": "The fair is in the Atrium.", "sources": sources})
+                json.dumps(
+                    {
+                        "type": "answer",
+                        "answer": "The fair is in the Atrium. "
+                        + "".join(f"[{n}]" for n in sources),
+                        "sources": sources,
+                    }
+                )
             )
 
     monkeypatch.setitem(app.dependency_overrides, get_overview_model, Model)
@@ -146,7 +153,7 @@ async def test_content_tools_filter_lists_read_details_and_enforce_viewer_access
         result = json.loads(final.partition("data: ")[2])
     else:
         result = response.json()
-    assert result["answer"] == "The fair is in the Atrium."
+    assert result["answer"].startswith("The fair is in the Atrium.")
     assert [source["id"] for source in result["sources"]] == [
         f"event:{events[0].id}",
         f"page:{pages[0].id}",
@@ -176,9 +183,17 @@ async def test_page_tool_can_continue_after_a_long_page_excerpt(app, db, member,
                     )
                 )
             assert page["content"] == "End" and page["next_text_offset"] is None
-            return ModelReply(json.dumps({"answer": "End", "sources": [page["source"]]}))
+            return ModelReply(
+                json.dumps(
+                    {
+                        "type": "answer",
+                        "answer": f"End [{page['source']}]",
+                        "sources": [page["source"]],
+                    }
+                )
+            )
 
     monkeypatch.setitem(app.dependency_overrides, get_overview_model, Model)
     response = await member.client.get("/api/search/overview", params={"q": "How does it end?"})
     assert response.status_code == 200, response.text
-    assert response.json()["answer"] == "End"
+    assert response.json()["answer"].startswith("End [")

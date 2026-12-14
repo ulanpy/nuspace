@@ -3,7 +3,8 @@
 #   docker compose -f infra/test.docker-compose.yml up -d --wait
 #
 # The same Postgres and Meilisearch services as docker-compose.yml, extended
-# rather than copied so their images cannot drift apart. Three things differ,
+# rather than copied so their images cannot drift apart, plus an isolated Redis.
+# The test stores differ from the development stack:
 # all so that a test run can never touch the dev stack:
 # - its own project, container names and network;
 # - host ports 55432 and 57700, not the dev ports (override with
@@ -13,6 +14,19 @@
 name: nuspace-test
 
 services:
+  redis:
+    image: redis:8.2.1-alpine3.22
+    restart: "no"
+    ports:
+      - "127.0.0.1:${NUSPACE_TEST_REDIS_PORT:-56379}:6379"
+    tmpfs:
+      - /data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+
   postgres:
     extends:
       file: docker-compose.yml

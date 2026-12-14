@@ -5,7 +5,7 @@ Two kinds of test live in this backend.
 - **Below the service.** The older tests under `modules/*/tests/` build a
   service or policy and mock its repositories. They need nothing running.
 - **Over HTTP.** New tests drive the real app as a client would, through an
-  `httpx` client on the ASGI app, with real Postgres and Meilisearch. They
+  `httpx` client on the ASGI app, with real Postgres, Meilisearch and Redis. They
   assert only on what a client sees: status codes, bodies, cookies. This
   folder holds the harness for them (`harness.py`). The worked example is
   `modules/pages/tests/test_read_page_http.py`.
@@ -18,8 +18,8 @@ From the repo root, start the test stores once:
 docker compose -f infra/test.docker-compose.yml up -d --wait
 ```
 
-These are the compose `postgres` and `meilisearch` services under their own
-project, on ports 55432 and 57700, with data on tmpfs. They never touch the
+These are the `postgres`, `meilisearch` and `redis` services under their own
+project, on ports 55432, 57700 and 56379, with data on tmpfs. They never touch the
 dev stack, so both can run at the same time.
 
 Then, from `backend/`:
@@ -40,7 +40,7 @@ To run two suites at once (say, in two worktrees), give each its own project and
 ports, and export the same ports when running pytest:
 
 ```sh
-export NUSPACE_TEST_PG_PORT=55433 NUSPACE_TEST_MEILI_PORT=57701
+export NUSPACE_TEST_PG_PORT=55433 NUSPACE_TEST_MEILI_PORT=57701 NUSPACE_TEST_REDIS_PORT=56380
 docker compose -p nuspace-test-2 -f infra/test.docker-compose.yml up -d --wait
 ```
 

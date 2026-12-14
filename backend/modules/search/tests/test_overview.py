@@ -7,7 +7,7 @@ from datetime import date
 from types import SimpleNamespace
 
 import pytest
-from backend.modules.search import overview, search_agent
+from backend.modules.search import overview
 from backend.modules.search.dependencies import get_overview_model, get_overview_seed_store
 from backend.modules.search.overview import OverviewService
 from backend.modules.search.overview_seed import OverviewSeedStore
@@ -60,7 +60,10 @@ class FakeModel:
         self.prompts.append(history[0].parts[0].text)
         assert allow_search
         await asyncio.sleep(self.delay)
-        text = self.reply if isinstance(self.reply, str) else json.dumps(self.reply)
+        reply = self.reply
+        if isinstance(reply, dict) and "type" not in reply:
+            reply = {"type": "answer" if reply.get("answer") else "abstain", **reply}
+        text = reply if isinstance(reply, str) else json.dumps(reply)
         return ModelReply(text=text, input_tokens=120, output_tokens=30)
 
 
@@ -123,7 +126,9 @@ async def test_sources_are_labelled_data_lines_cropped_to_thirty_words():
 @pytest.mark.asyncio
 async def test_sources_past_the_input_cap_are_dropped_whole(monkeypatch):
     monkeypatch.setattr(
-        overview, "INPUT_TOKEN_CAP", overview.estimate_tokens(overview.SYSTEM_PROMPT) + 300
+        overview,
+        "INITIAL_CONTEXT_TOKEN_ESTIMATE",
+        overview.estimate_tokens(overview.SYSTEM_PROMPT) + 300,
     )
     model = FakeModel({"answer": None, "sources": []})
     await _run([_source(n, "word " * 30) for n in range(1, 11)], model)
@@ -135,7 +140,7 @@ async def test_sources_past_the_input_cap_are_dropped_whole(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_timeout_collapses_to_no_overview(monkeypatch):
-    monkeypatch.setattr(search_agent, "AGENT_TIMEOUT_SECONDS", 0.05)
+    monkeypatch.setattr("backend.modules.search.overview_agent.harness.AGENT_TIMEOUT_SECONDS", 0.05)
     response = await _run(THREE, FakeModel({"answer": "late", "sources": [1]}, delay=1))
     assert response.answer is None
 
@@ -147,6 +152,14 @@ async def test_bad_model_output_collapses_to_no_overview():
 
 
 @pytest.mark.asyncio
+async def test_answer_requires_matching_inline_citations_and_accepts_clarification():
+    mismatched = {"type": "answer", "answer": "A [99].", "sources": [1]}
+    assert (await _run(THREE, FakeModel(mismatched))).answer is None
+    question = {"type": "clarification", "answer": "Which course?", "sources": []}
+    assert (await _run(THREE, FakeModel(question))).answer == "Which course?"
+
+
+@pytest.mark.asyncio
 async def test_log_record_carries_no_viewer_id(caplog):
     caplog.set_level(logging.INFO, logger=overview.logger.name)
     await _run(THREE, FakeModel({"answer": "A [1].", "sources": [1]}))
@@ -154,13 +167,13 @@ async def test_log_record_carries_no_viewer_id(caplog):
     assert len(records) == 1
     record = records[0]
     assert record.outcome == "answered"
-    assert (record.query, record.source_count, record.input_tokens, record.output_tokens) == (
-        "ai clubs",
+    assert (record.source_count, record.input_tokens, record.output_tokens) == (
         3,
         120,
         30,
     )
     assert VIEWER_SUB not in repr(record.__dict__)
+    assert "ai clubs" not in repr(record.__dict__)
 
 
 @pytest.mark.asyncio

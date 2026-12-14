@@ -1,4 +1,5 @@
 import csv
+import json
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
@@ -159,13 +160,27 @@ async def test_natural_grade_comparison_gets_grade_tool_evidence(app, db, member
                 (math,) = evidence["courses"]
                 (report,) = math["reports"]
                 assert report["avg_gpa"] == 2.51 and report["section"] == "2L"
-                return ModelReply('{"answer":"GPA: 2.51.","sources":[' + str(math["source"]) + "]}")
+                return ModelReply(
+                    json.dumps(
+                        {
+                            "type": "answer",
+                            "answer": f"GPA: 2.51. [{math['source']}]",
+                            "sources": [math["source"]],
+                        }
+                    )
+                )
             if single:
                 (math,) = evidence["courses"]
                 assert math["term"] == "SP2026"
                 assert math["average_gpa"]["value"] == 2.58
                 return ModelReply(
-                    '{"answer":"Средний GPA — 2.58.","sources":[' + str(math["source"]) + "]}"
+                    json.dumps(
+                        {
+                            "type": "answer",
+                            "answer": f"Средний GPA — 2.58. [{math['source']}]",
+                            "sources": [math["source"]],
+                        }
+                    )
                 )
             engineering, math = evidence["courses"]
             assert engineering["latest_grade_report_term"] == "FA2025"
@@ -175,9 +190,16 @@ async def test_natural_grade_comparison_gets_grade_tool_evidence(app, db, member
                 assert evidence["shared_term"] is None
                 assert [engineering["term"], math["term"]] == ["FA2025", "SP2026"]
                 return ModelReply(
-                    '{"answer":"Последнее проведение не подтверждено. '
-                    'Доступные отчёты различаются.",'
-                    f'"sources":[{numbers[0]}, {numbers[1]}]}}'
+                    json.dumps(
+                        {
+                            "type": "answer",
+                            "answer": (
+                                "Последнее проведение не подтверждено. "
+                                f"Доступные отчёты различаются. [{numbers[0]}][{numbers[1]}]"
+                            ),
+                            "sources": numbers,
+                        }
+                    )
                 )
             assert evidence["shared_term"] == "FA2025"
             assert engineering["letter_grades"]["a_or_b"] == 70
@@ -185,8 +207,16 @@ async def test_natural_grade_comparison_gets_grade_tool_evidence(app, db, member
             assert math["letter_grades"]["a_or_b"] == 203
             assert math["letter_grades"]["total"] == 271
             return ModelReply(
-                '{"answer":"Compare both past grade distributions.","sources":'
-                f"[{numbers[0]}, {numbers[1]}]" + "}"
+                json.dumps(
+                    {
+                        "type": "answer",
+                        "answer": (
+                            "Compare both past grade distributions. "
+                            f"[{numbers[0]}][{numbers[1]}]"
+                        ),
+                        "sources": numbers,
+                    }
+                )
             )
 
     monkeypatch.setitem(app.dependency_overrides, get_overview_model, GradeModel)
@@ -204,14 +234,14 @@ async def test_natural_grade_comparison_gets_grade_tool_evidence(app, db, member
 
     direct = await member.client.get("/api/search/overview", params={"q": "статистика по MATH 251"})
     assert direct.status_code == 200, direct.text
-    assert direct.json()["answer"] == "Средний GPA — 2.58."
+    assert direct.json()["answer"].startswith("Средний GPA — 2.58.")
     assert "term=SP2026" in direct.json()["sources"][0]["url"]
 
     section = await member.client.get(
         "/api/search/overview", params={"q": "MATH 251, Spring 2026, секция 2L"}
     )
     assert section.status_code == 200, section.text
-    assert section.json()["answer"] == "GPA: 2.51."
+    assert section.json()["answer"].startswith("GPA: 2.51.")
     assert "section=2L" in section.json()["sources"][0]["url"]
 
     latest = await member.client.get(
