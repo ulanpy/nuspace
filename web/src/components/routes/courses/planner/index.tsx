@@ -23,6 +23,7 @@ import {
   useRestoreSelections,
 } from "@/lib/courses/planner"
 import { CourseSearch } from "@/components/routes/courses/planner/components/course-search"
+import { PlannerAutoRefresh } from "@/components/routes/courses/planner/components/auto-refresh"
 import { PlanSwitcher } from "@/components/routes/courses/planner/components/plan-switcher"
 import { SectionPicker } from "@/components/routes/courses/planner/components/section-picker"
 import { ShortlistCard } from "@/components/routes/courses/planner/components/shortlist-card"
@@ -37,6 +38,7 @@ import {
   parseCollapseEmptyEdges,
   timedEvents,
   selectionSnapshot,
+  sectionDays,
 } from "@/lib/courses/planner/schedule"
 import { resolvePlannerLoadState } from "@/lib/courses/planner"
 import type { SectionEvent } from "@/lib/courses/planner/schedule"
@@ -133,6 +135,7 @@ function PlannerView({
     typeKey?: string
   } | null>(null)
   const [confirmingReset, setConfirmingReset] = useState(false)
+  const [notRefreshed, setNotRefreshed] = useState<string[]>([])
   const [collapseEmptyEdges, setCollapseEmptyEdges] = useState(() => {
     if (typeof window === "undefined") return false
     try {
@@ -150,6 +153,28 @@ function PlannerView({
 
   const events = selectedEvents(planner)
   const clashes = findClashes(timedEvents(events))
+  const conflictPairs = new Map<
+    string,
+    { label: string; sectionId: number; day: string }
+  >()
+  const timed = timedEvents(events)
+  timed.forEach((event, index) => {
+    for (const other of timed.slice(index + 1)) {
+      if (findClashes([event, other]).size > 0) {
+        const day = sectionDays(event.section).find((item) =>
+          sectionDays(other.section).includes(item)
+        )
+        if (!day) continue
+        const ids = [event.section.id, other.section.id].sort((a, b) => a - b)
+        const key = ids.join(":")
+        conflictPairs.set(key, {
+          label: `${event.course.course_code} ${event.section.section_code} overlaps with ${other.course.course_code} ${other.section.section_code}`,
+          sectionId: event.section.id,
+          day,
+        })
+      }
+    }
+  })
   const addedCodes = new Set(
     planner.courses.map((course) => course.course_code)
   )
@@ -311,6 +336,7 @@ function PlannerView({
                   onSelect={() => {
                     onCourseSelect(course.id)
                   }}
+                  notRefreshed={notRefreshed.includes(course.course_code)}
                 />
               ))}
             </div>
@@ -319,14 +345,58 @@ function PlannerView({
       }
     >
       <div className="space-y-4">
+        <PlannerAutoRefresh
+          planner={planner}
+          term={term}
+          onUnavailableChange={setNotRefreshed}
+        />
+
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             {planSwitcher}
 
-            {events.length > 0 && (
-              <Badge variant={clashes.size > 0 ? "destructive" : "secondary"}>
-                {clashes.size > 0 ? "Conflicts" : "No conflicts"}
-              </Badge>
+            {clashes.size > 0 && (
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <Button
+                      variant="ghost"
+                      size="xs"
+                      className="text-destructive"
+                    />
+                  }
+                >
+                  {conflictPairs.size}{" "}
+                  {conflictPairs.size === 1 ? "conflict" : "conflicts"}
+                  <ChevronDownIcon aria-hidden />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="start"
+                  className="w-auto max-w-[min(90vw,28rem)]"
+                >
+                  {Array.from(conflictPairs.entries()).map(([key, pair]) => (
+                    <DropdownMenuItem
+                      key={key}
+                      className="whitespace-normal"
+                      onClick={() => {
+                        const block = Array.from(
+                          document.querySelectorAll<HTMLElement>(
+                            `[data-section-id="${pair.sectionId}"][data-day="${pair.day}"]`
+                          )
+                        ).find((item) => item.getClientRects().length > 0)
+                        block?.scrollIntoView({
+                          behavior: "smooth",
+                          block: "center",
+                          inline: "center",
+                        })
+                        block?.focus({ preventScroll: true })
+                      }}
+                    >
+                      {pair.label}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
             )}
 
             <div className="flex items-center gap-1.5">
@@ -350,10 +420,6 @@ function PlannerView({
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="hidden text-caption text-muted-foreground sm:inline">
-              {events.length} selected{" "}
-              {events.length === 1 ? "section" : "sections"}
-            </span>
             <Button
               type="button"
               variant="ghost"
@@ -374,13 +440,6 @@ function PlannerView({
           <p className="rounded-panel border border-warning bg-warning/10 p-3 text-body">
             Couldn't fit {autoBuild.data.unscheduled_courses.join(", ")} without
             an overlap. Choose their sections yourself.
-          </p>
-        )}
-
-        {clashes.size > 0 && (
-          <p className="rounded-panel border border-destructive bg-destructive/10 p-3 text-body">
-            Some selected sections overlap. Conflicting blocks are highlighted
-            below.
           </p>
         )}
 
@@ -409,6 +468,7 @@ function PlannerView({
                 events={events}
                 onSelect={openEventPicker}
                 collapseEmptyEdges={collapseEmptyEdges}
+                notRefreshed={notRefreshed}
               />
             </div>
             <div className="hidden md:block">
@@ -416,6 +476,7 @@ function PlannerView({
                 events={events}
                 onSelect={openEventPicker}
                 collapseEmptyEdges={collapseEmptyEdges}
+                notRefreshed={notRefreshed}
               />
             </div>
           </>
@@ -611,18 +672,20 @@ export function ScheduleBuilderScreen({
   }
 
   return (
-    <PlannerView
-      key={activePlanId}
-      planner={plannerQuery.data}
-      term={activeTerm}
-      termLabel={activeLabel}
-      scheduleId={activePlanId}
-      requestedCourseId={course}
-      onCourseSelect={(id) => {
-        onSearchChange((previous) => ({ ...previous, course: id }))
-      }}
-      termControl={termControl}
-      planSwitcher={planSwitcher}
-    />
+    <>
+      <PlannerView
+        key={activePlanId}
+        planner={plannerQuery.data}
+        term={activeTerm}
+        termLabel={activeLabel}
+        scheduleId={activePlanId}
+        requestedCourseId={course}
+        onCourseSelect={(id) => {
+          onSearchChange((previous) => ({ ...previous, course: id }))
+        }}
+        termControl={termControl}
+        planSwitcher={planSwitcher}
+      />
+    </>
   )
 }

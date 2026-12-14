@@ -362,14 +362,11 @@ class RegistrarService:
         *,
         course_code: str,
         term: str,
-    ) -> list[CourseScheduleEntry]:
-        sections = await self._schedule_sections_from_index(
+    ) -> list[CourseScheduleEntry] | None:
+        return await self._schedule_sections_from_index(
             course_code=course_code,
             term=term,
         )
-        if sections:
-            return sections
-        raise HTTPException(status_code=502, detail="schedule_unavailable")
 
     async def _search_schedule_catalog(
         self,
@@ -491,7 +488,7 @@ class RegistrarService:
         *,
         course_code: str,
         term: str | None,
-    ) -> list[CourseScheduleEntry]:
+    ) -> list[CourseScheduleEntry] | None:
         result = await meilisearch_utils.get(
             client=self.meilisearch_client,
             storage_name=self.schedule_index_uid,
@@ -508,7 +505,7 @@ class RegistrarService:
             if course_code and not self.course_codes_match(code, course_code):
                 continue
             return self._map_sections_from_hit(hit)
-        return []
+        return None
 
     def _map_sections_from_hit(self, hit: dict) -> list[CourseScheduleEntry]:
         sections = hit.get("sections", []) or []

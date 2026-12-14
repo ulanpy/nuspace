@@ -3,9 +3,11 @@ import { Trash2Icon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { CourseLinks } from "@/components/routes/courses/planner/components/course-links"
+import { ExternalLink } from "@/components/shared/external-link"
 
 import { formatTerm } from "@/lib/courses"
 import { useRemovePlannerCourse } from "@/lib/courses/planner"
+import { Badge } from "@/components/ui/badge"
 import { normalizeTitle } from "@/lib/courses/planner/schedule"
 import type { PlannerCourse } from "@/lib/courses/planner"
 
@@ -19,6 +21,7 @@ export function ShortlistCard({
   scheduleId,
   syllabus,
   onSelect,
+  notRefreshed = false,
 }: {
   course: PlannerCourse
   isActive: boolean
@@ -26,6 +29,7 @@ export function ShortlistCard({
   scheduleId: number | null
   syllabus: string | undefined
   onSelect: () => void
+  notRefreshed?: boolean
 }) {
   const removeCourse = useRemovePlannerCourse({ scheduleId })
   const selectedCount = course.sections.filter(
@@ -80,6 +84,21 @@ export function ShortlistCard({
           <Trash2Icon aria-hidden />
         </Button>
       </div>
+      {notRefreshed && (
+        <div className="mt-2 space-y-1">
+          <Badge variant="warning">Schedule may be outdated</Badge>
+          <p className="text-caption text-muted-foreground">
+            Couldn't find or load this course in the latest schedule. Showing
+            saved sections.{" "}
+            <ExternalLink
+              href="https://registrar.nu.edu.kz/course-schedules"
+              className="text-primary hover:underline"
+            >
+              Check Registrar schedule
+            </ExternalLink>
+          </p>
+        </div>
+      )}
       <CourseLinks course={course} syllabus={syllabus} />
     </div>
   )

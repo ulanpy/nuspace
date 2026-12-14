@@ -1,4 +1,6 @@
 import { Link } from "@tanstack/react-router"
+import { ExternalLink } from "@/components/shared/external-link"
+import { SUPPORT_TELEGRAM } from "@/components/shared/support"
 
 const LINK =
   "rounded-tile hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
@@ -25,6 +27,9 @@ export function SiteFooter({ quiet = false }: { quiet?: boolean }) {
           About
         </Link>
         <div className="ml-auto flex gap-6">
+          <ExternalLink href={SUPPORT_TELEGRAM.href} hideIcon className={LINK}>
+            Report a bug
+          </ExternalLink>
           <Link to="/privacy" className={LINK}>
             Privacy
           </Link>

@@ -51,6 +51,7 @@ function ScheduleBuilderRoute() {
     (updater: (previous: ScheduleSearch) => ScheduleSearch) => {
       void navigate({
         search: updater,
+        resetScroll: false,
       })
     },
     [navigate]

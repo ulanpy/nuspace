@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react"
-import { ChevronRightIcon, Loader2, RefreshCcw } from "lucide-react"
+import { ChevronRightIcon } from "lucide-react"
 
 import logoUrl from "@/assets/nuspace_logo.svg"
 import { Button } from "@/components/ui/button"
@@ -149,22 +149,16 @@ export function SectionPicker({
   )
   const loading =
     loadSections.isPending || (!hasSections && loadSections.isIdle)
-  const refreshing = loadSections.isPending && loadSections.variables.refresh
-  const selectionDisabled = refreshing || selectSections.isPending
+  const selectionDisabled = selectSections.isPending
 
-  const refresh = (
+  const retry = loadSections.isError && !hasSections && (
     <Button
       size="sm"
       variant="ghost"
       disabled={loading || selectSections.isPending}
-      onClick={() => load({ courseId: course.id, refresh: true })}
+      onClick={() => load({ courseId: course.id })}
     >
-      {loading ? (
-        <Loader2 className="animate-spin" aria-hidden />
-      ) : (
-        <RefreshCcw aria-hidden />
-      )}
-      {loadSections.isError ? "Retry" : "Refresh"}
+      Retry
     </Button>
   )
 
@@ -206,12 +200,7 @@ export function SectionPicker({
             {emptyMessage}
           </output>
         )}
-        <div className="ml-auto">{refresh}</div>
-        {hasSections && loadSections.isError && (
-          <p role="alert" className="basis-full text-caption text-destructive">
-            Couldn't refresh sections. Try again.
-          </p>
-        )}
+        {retry}
       </section>
 
       <SheetContent
@@ -318,7 +307,7 @@ export function SectionPicker({
               <output className="text-meta text-muted-foreground">
                 {emptyMessage}
               </output>
-              {refresh}
+              {retry}
             </div>
           )}
         </div>

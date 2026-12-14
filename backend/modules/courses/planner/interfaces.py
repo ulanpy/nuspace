@@ -17,7 +17,7 @@ class CourseCatalogLookup(Protocol):
         self,
         course_code: str,
         term: str,
-    ) -> list[CourseScheduleEntry]: ...
+    ) -> list[CourseScheduleEntry] | None: ...
 
     async def fetch_course_priorities(
         self, course_codes: list[str]

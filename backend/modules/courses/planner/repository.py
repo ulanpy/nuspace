@@ -11,6 +11,7 @@ from backend.modules.courses.models.grade_report import (
 from sqlalchemy import and_, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
+from fastapi import HTTPException
 
 
 class PlannerRepository:
@@ -320,28 +321,26 @@ class PlannerRepository:
         sections_payload: Iterable[dict],
     ) -> List[PlannerScheduleSection]:
         existing = {sec.section_code: sec for sec in course.sections}
-        await self.session.execute(
-            delete(PlannerScheduleSection).where(
-                PlannerScheduleSection.planner_schedule_course_id == course.id
-            )
-        )
         new_sections: List[PlannerScheduleSection] = []
         for payload in sections_payload:
             section_code = payload.get("section_code", "")
-            prev = existing.get(section_code)
-            new_sections.append(
-                PlannerScheduleSection(
+            section = existing.pop(section_code, None)
+            if section is None:
+                section = PlannerScheduleSection(
                     planner_schedule_course_id=course.id,
                     section_code=section_code,
-                    days=payload.get("days", ""),
-                    times=payload.get("times", ""),
-                    room=payload.get("room"),
-                    faculty=payload.get("faculty"),
-                    capacity=payload.get("capacity"),
-                    enrollment_snapshot=payload.get("enrollment"),
-                    is_selected=prev.is_selected if prev else False,
+                    is_selected=False,
                 )
-            )
+                self.session.add(section)
+            section.days = payload.get("days", "")
+            section.times = payload.get("times", "")
+            section.room = payload.get("room")
+            section.faculty = payload.get("faculty")
+            section.capacity = payload.get("capacity")
+            section.enrollment_snapshot = payload.get("enrollment")
+            new_sections.append(section)
+        for removed in existing.values():
+            await self.session.delete(removed)
         self.session.add_all(new_sections)
         await self.session.flush()
         return new_sections
@@ -360,6 +359,8 @@ class PlannerRepository:
         result = await self.session.execute(stmt)
         sections = list(result.scalars().all())
         target_ids = set(section_ids)
+        if not target_ids.issubset({section.id for section in sections}):
+            raise HTTPException(status_code=409, detail="Schedule changed. Refresh and try again.")
         for section in sections:
             section.is_selected = section.id in target_ids
         await self.session.flush()

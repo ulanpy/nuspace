@@ -23,6 +23,7 @@ from backend.modules.courses.planner.schemas import (
     PlannerCourseResponse,
     PlannerCourseSearchResponse,
     PlannerCourseSearchResult,
+    PlannerRefreshResponse,
     PlannerScheduleCreateRequest,
     PlannerScheduleDuplicateRequest,
     PlannerScheduleListResponse,
@@ -42,6 +43,10 @@ from backend.modules.courses.registrar.service import CoursePriorityRecord
 from fastapi import HTTPException
 
 logger = logging.getLogger(__name__)
+
+
+class CourseMissingFromCatalog(Exception):
+    """The catalog query succeeded, but the course is no longer listed."""
 
 
 class PlannerService:
@@ -237,20 +242,27 @@ class PlannerService:
         self,
         student_sub: str,
         schedule_id: Optional[int] = None,
-    ) -> PlannerScheduleResponse:
+    ) -> PlannerRefreshResponse:
         schedule = await self._resolve_schedule(student_sub, schedule_id)
+        unavailable_courses: list[str] = []
         for course in schedule.courses:
+            # Never replace an older term's sections with the current term.
+            if course.term_value and course.term_value != self.active_semester.value:
+                continue
             try:
                 await self._fetch_course_sections(
                     student_sub=student_sub,
                     course=course,
                     refresh=True,
                 )
+            except CourseMissingFromCatalog:
+                unavailable_courses.append(course.course_code)
+                continue
             except HTTPException as exc:
-                # Keep stale sections when a course is missing/unavailable in the
-                # catalog (e.g. cancelled or temporarily absent after a new parse).
+                # Keep stale sections when the catalog is temporarily unavailable.
                 # One bad course must not fail the whole schedule refresh.
                 if exc.status_code in (502, 503, 504):
+                    unavailable_courses.append(course.course_code)
                     logger.warning(
                         "planner refresh skipped course_id=%s code=%s status=%s detail=%s",
                         course.id,
@@ -261,7 +273,10 @@ class PlannerService:
                     continue
                 raise
         refreshed = await self._resolve_schedule(student_sub, schedule.id)
-        return await self._serialize_schedule_with_counts(refreshed)
+        result = await self._serialize_schedule_with_counts(refreshed)
+        return PlannerRefreshResponse(
+            **result.model_dump(), unavailable_courses=unavailable_courses
+        )
 
     async def list_semesters(self) -> List[SemesterOption]:
         return [self.active_semester]
@@ -374,6 +389,13 @@ class PlannerService:
                 course_code=course.course_code,
                 term=term_value,
             )
+            if not registrar_sections:
+                if refresh:
+                    raise CourseMissingFromCatalog(course.course_code)
+                raise HTTPException(
+                    status_code=404,
+                    detail="Course not found in registrar catalog",
+                )
 
             # Merge multiple meetings for the same section_code into one section entry.
             def _merge_text(base: str | None, new_val: str | None) -> str:
@@ -463,11 +485,14 @@ class PlannerService:
             student_sub=student_sub,
             course_id=course_id,
         )
-        return await self._fetch_course_sections(
-            student_sub=student_sub,
-            course=course,
-            refresh=refresh,
-        )
+        try:
+            return await self._fetch_course_sections(
+                student_sub=student_sub,
+                course=course,
+                refresh=refresh,
+            )
+        except CourseMissingFromCatalog:
+            raise HTTPException(status_code=404, detail="Course not found in registrar catalog")
 
     async def _select_sections(
         self,

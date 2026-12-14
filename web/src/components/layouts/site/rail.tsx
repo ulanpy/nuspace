@@ -3,6 +3,8 @@ import { Link } from "@tanstack/react-router"
 import { MenuIcon } from "lucide-react"
 
 import logoUrl from "@/assets/nuspace_logo.svg"
+import { ExternalLink } from "@/components/shared/external-link"
+import { SUPPORT_TELEGRAM } from "@/components/shared/support"
 import { Button } from "@/components/ui/button"
 import {
   Sheet,
@@ -55,6 +57,11 @@ function RailFooterNav() {
           </Link>
         </span>
       ))}
+      <span className="basis-full">
+        <ExternalLink href={SUPPORT_TELEGRAM.href} hideIcon>
+          Report a bug
+        </ExternalLink>
+      </span>
     </nav>
   )
 }

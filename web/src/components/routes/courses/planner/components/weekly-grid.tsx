@@ -20,6 +20,8 @@ const HOUR_HEIGHT = 84
 interface BlockProps {
   event: SectionEvent
   isClashing: boolean
+  notRefreshed: boolean
+  day: string
   onSelect: (event: SectionEvent) => void
 }
 
@@ -34,7 +36,13 @@ function blockLabel({ course, section }: SectionEvent, isClashing: boolean) {
     .join(", ")
 }
 
-function ScheduleBlock({ event, isClashing, onSelect }: BlockProps) {
+function ScheduleBlock({
+  event,
+  isClashing,
+  notRefreshed,
+  day,
+  onSelect,
+}: BlockProps) {
   const { course, section } = event
 
   return (
@@ -43,7 +51,10 @@ function ScheduleBlock({ event, isClashing, onSelect }: BlockProps) {
       onClick={() => {
         onSelect(event)
       }}
-      aria-label={blockLabel(event, isClashing)}
+      aria-label={`${blockLabel(event, isClashing)}${notRefreshed ? ", Schedule may be outdated" : ""}`}
+      data-clashing={isClashing || undefined}
+      data-section-id={section.id}
+      data-day={day}
       className={cn(
         "absolute inset-x-1 inset-y-0 flex flex-col items-stretch justify-start overflow-hidden rounded-control px-2 py-1 text-left text-caption font-semibold shadow transition-colors",
         "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
@@ -57,6 +68,9 @@ function ScheduleBlock({ event, isClashing, onSelect }: BlockProps) {
         {section.section_code}
         {formatRoom(section.room) && ` · ${formatRoom(section.room)}`}
       </span>
+      {notRefreshed && (
+        <span className="block truncate text-caption">May be outdated</span>
+      )}
     </button>
   )
 }
@@ -65,6 +79,7 @@ interface WeeklyGridProps {
   events: readonly SectionEvent[]
   onSelect: (event: SectionEvent) => void
   collapseEmptyEdges?: boolean
+  notRefreshed?: readonly string[]
 }
 
 /**
@@ -79,6 +94,7 @@ export function WeeklyGrid({
   events,
   onSelect,
   collapseEmptyEdges = false,
+  notRefreshed = [],
 }: WeeklyGridProps) {
   const placed = timedEvents(events)
   const clashes = findClashes(placed)
@@ -149,7 +165,11 @@ export function WeeklyGrid({
                   >
                     <ScheduleBlock
                       event={event}
+                      day={day.key}
                       isClashing={clashes.has(event.section.id)}
+                      notRefreshed={notRefreshed.includes(
+                        event.course.course_code
+                      )}
                       onSelect={onSelect}
                     />
                   </div>
@@ -174,6 +194,7 @@ export function ScheduleAgenda({
   events,
   onSelect,
   collapseEmptyEdges = false,
+  notRefreshed = [],
 }: WeeklyGridProps) {
   const placed = timedEvents(events)
   const clashes = findClashes(placed)
@@ -204,7 +225,10 @@ export function ScheduleAgenda({
                   onClick={() => {
                     onSelect(event)
                   }}
-                  aria-label={blockLabel(event, isClashing)}
+                  aria-label={`${blockLabel(event, isClashing)}${notRefreshed.includes(event.course.course_code) ? ", Schedule may be outdated" : ""}`}
+                  data-clashing={isClashing || undefined}
+                  data-section-id={event.section.id}
+                  data-day={day.key}
                   className={cn(
                     "flex w-full items-baseline gap-3 rounded-panel border p-3 text-left transition-colors",
                     "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
@@ -225,6 +249,11 @@ export function ScheduleAgenda({
                       {formatRoom(event.section.room) &&
                         ` · ${formatRoom(event.section.room)}`}
                     </span>
+                    {notRefreshed.includes(event.course.course_code) && (
+                      <span className="block text-caption">
+                        Schedule may be outdated
+                      </span>
+                    )}
                   </span>
                 </button>
               )

@@ -10,6 +10,7 @@ from backend.modules.courses.planner.schemas import (
     PlannerCourseAddRequest,
     PlannerCourseResponse,
     PlannerCourseSearchResponse,
+    PlannerRefreshResponse,
     PlannerResetRequest,
     PlannerScheduleCreateRequest,
     PlannerScheduleDuplicateRequest,
@@ -167,14 +168,14 @@ async def search_courses_for_planner(
 
 @router.post(
     "/courses/refresh",
-    response_model=PlannerScheduleResponse,
+    response_model=PlannerRefreshResponse,
     summary="Refresh sections for all planner courses",
 )
 async def refresh_all_courses(
     principals: Annotated[tuple[dict, dict], Depends(get_creds_or_401)],
     schedule_id: int | None = Query(None),
     service: PlannerService = Depends(get_planner_service),
-) -> PlannerScheduleResponse:
+) -> PlannerRefreshResponse:
     student_sub = principals[0]["sub"]
     return await service.refresh_all_courses(student_sub=student_sub, schedule_id=schedule_id)
 

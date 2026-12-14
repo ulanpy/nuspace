@@ -3249,6 +3249,17 @@ export interface components {
             /** Priority 4 */
             priority_4?: string | null;
         };
+        /** PlannerRefreshResponse */
+        PlannerRefreshResponse: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Courses */
+            courses: components["schemas"]["PlannerCourseResponse"][];
+            /** Unavailable Courses */
+            unavailable_courses?: string[];
+        };
         /** PlannerResetRequest */
         PlannerResetRequest: {
             /** Term Value */
@@ -6687,7 +6698,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PlannerScheduleResponse"];
+                    "application/json": components["schemas"]["PlannerRefreshResponse"];
                 };
             };
             /** @description Validation Error */
