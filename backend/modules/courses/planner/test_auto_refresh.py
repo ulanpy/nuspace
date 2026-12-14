@@ -51,7 +51,7 @@ async def test_refresh_preserves_selected_ids_and_reports_unavailable(app, db, m
             CourseScheduleEntry(section_code="3", days="R", times="13"),
         ]
 
-    async def priorities(self, course_codes):
+    async def priorities(self, course_codes, term):
         return {}
 
     monkeypatch.setattr(RegistrarService, "get_course_schedule", lookup)

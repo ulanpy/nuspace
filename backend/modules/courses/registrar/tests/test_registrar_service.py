@@ -85,8 +85,10 @@ async def test_schedule_sections_match_cross_listed_catalog_code(monkeypatch):
 @pytest.mark.asyncio
 async def test_fetch_course_priorities_returns_exact_match(monkeypatch):
     service = RegistrarService(meilisearch_client=object())
+    queries = []
 
     async def fake_get(*args, **kwargs):
+        queries.append(kwargs)
         return {
             "hits": [
                 {
@@ -114,10 +116,11 @@ async def test_fetch_course_priorities_returns_exact_match(monkeypatch):
 
     monkeypatch.setattr(registrar_service.meilisearch_utils, "get", fake_get)
 
-    result = await service.fetch_course_priorities(["MATH 162"])
+    result = await service.fetch_course_priorities(["MATH 162"], "826")
 
     assert "MATH162" in result
     assert result["MATH162"].prerequisite == "Correct prereq"
+    assert queries[0]["filters"] == ['term_id = "826"']
 
 
 @pytest.mark.asyncio
@@ -136,6 +139,6 @@ async def test_fetch_course_priorities_returns_empty_without_exact_match(monkeyp
 
     monkeypatch.setattr(registrar_service.meilisearch_utils, "get", fake_get)
 
-    result = await service.fetch_course_priorities(["MATH 162"])
+    result = await service.fetch_course_priorities(["MATH 162"], "826")
 
     assert result == {}

@@ -416,6 +416,7 @@ class RegistrarService:
     async def fetch_course_priorities(
         self,
         course_codes: Sequence[str],
+        term: str,
     ) -> Dict[str, CoursePriorityRecord]:
         """Fetch priority metadata from the merged schedule index."""
         if not course_codes or not self.meilisearch_client:
@@ -426,7 +427,7 @@ class RegistrarService:
 
         async def _fetch_one(raw_code: str, normalized: str):
             async with sem:
-                record = await self._fetch_priority_record(raw_code, normalized)
+                record = await self._fetch_priority_record(raw_code, normalized, term)
                 return normalized, record
 
         fetch_results = await asyncio.gather(
@@ -442,6 +443,7 @@ class RegistrarService:
         self,
         course_code: str | None,
         normalized: str,
+        term: str,
     ) -> CoursePriorityRecord | None:
         if not course_code or not self.meilisearch_client:
             return None
@@ -452,6 +454,7 @@ class RegistrarService:
                 client=self.meilisearch_client,
                 storage_name=self.schedule_index_uid,
                 keyword=keyword or course_code,
+                filters=[f"term_id = {json.dumps(term)}"],
                 page=1,
                 size=3,
             )

@@ -649,33 +649,42 @@ class PlannerService:
         async with self.uow:
             planner_repo = self.uow.get_repo(PlannerRepository)
             selection_counts = await planner_repo.get_selection_counts_for_courses(course_ids)
-        priority_map = await self.course_catalog.fetch_course_priorities(
-            [course.course_code for course in schedule.courses]
-        )
+        courses_by_term: Dict[str, list[str]] = {}
+        for course in schedule.courses:
+            term = course.term_value or self.active_semester.value
+            courses_by_term.setdefault(term, []).append(course.course_code)
+        priority_map = {}
+        for term, codes in courses_by_term.items():
+            records = await self.course_catalog.fetch_course_priorities(codes, term)
+            priority_map.update({(term, code): record for code, record in records.items()})
         term_label_fallback = self.active_semester.label
         return self.serializer.serialize_schedule(
             schedule,
             selection_counts,
             priority_map,
             term_label_fallback=term_label_fallback,
+            term_value_fallback=self.active_semester.value,
         )
 
     async def _serialize_course_with_counts(
         self,
         course: PlannerScheduleCourse,
-        priority_map: Dict[str, CoursePriorityRecord] | None = None,
+        priority_map: Dict[tuple[str, str], CoursePriorityRecord] | None = None,
     ) -> PlannerCourseResponse:
         async with self.uow:
             planner_repo = self.uow.get_repo(PlannerRepository)
             selection_counts = await planner_repo.get_selection_counts_for_courses([course.id])
         if priority_map is None:
-            priority_map = await self.course_catalog.fetch_course_priorities([course.course_code])
+            term = course.term_value or self.active_semester.value
+            records = await self.course_catalog.fetch_course_priorities([course.course_code], term)
+            priority_map = {(term, code): record for code, record in records.items()}
         term_label_fallback = self.active_semester.label
         return self.serializer.serialize_course(
             course,
             selection_counts.get(course.id, {}),
             priority_map,
             term_label_fallback=term_label_fallback,
+            term_value_fallback=self.active_semester.value,
         )
 
     @staticmethod

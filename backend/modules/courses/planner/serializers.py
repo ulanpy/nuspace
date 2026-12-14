@@ -24,8 +24,9 @@ class PlannerSerializer:
         self,
         schedule: PlannerSchedule,
         selection_counts: Optional[Dict[int, Dict[str, int]]] = None,
-        priority_map: Optional[Dict[str, CoursePriorityRecord]] = None,
+        priority_map: Optional[Dict[tuple[str, str], CoursePriorityRecord]] = None,
         term_label_fallback: str | None = None,
+        term_value_fallback: str = "",
     ) -> PlannerScheduleResponse:
         selection_counts = selection_counts or {}
         return PlannerScheduleResponse(
@@ -37,6 +38,7 @@ class PlannerSerializer:
                     selection_counts.get(course.id, {}),
                     priority_map,
                     term_label_fallback=term_label_fallback,
+                    term_value_fallback=term_value_fallback,
                 )
                 for course in schedule.courses
             ],
@@ -46,14 +48,17 @@ class PlannerSerializer:
         self,
         course: PlannerScheduleCourse,
         selection_counts: Optional[Dict[str, int]] = None,
-        priority_map: Optional[Dict[str, CoursePriorityRecord]] = None,
+        priority_map: Optional[Dict[tuple[str, str], CoursePriorityRecord]] = None,
         *,
         term_label_fallback: str | None = None,
+        term_value_fallback: str = "",
     ) -> PlannerCourseResponse:
         selection_counts = selection_counts or {}
         priority_map = priority_map or {}
         normalized_code = self.course_catalog.normalize_course_code(course.course_code)
-        priority_record = priority_map.get(normalized_code)
+        priority_record = priority_map.get(
+            (course.term_value or term_value_fallback, normalized_code)
+        )
         term_label = (course.term_label or "").strip()
         if not term_label or term_label.lower() == "unknown term":
             term_label = term_label_fallback or None
