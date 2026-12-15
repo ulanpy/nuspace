@@ -58,3 +58,11 @@ class PageAdminSort(PyEnum):
 
     name = "name"
     created_at = "created_at"
+
+
+# `detail.code` of the 409 a stale `base_revision` earns on `PATCH /pages/{slug}`.
+PAGE_REVISION_CONFLICT_CODE = "page_revision_conflict"
+
+# `detail.code` of the 422 a `page_content` that fails validation earns on
+# `POST /pages` and `PATCH /pages/{slug}`. `detail.errors` lists `{path, message}`.
+PAGE_CONTENT_INVALID_CODE = "page_content_invalid"

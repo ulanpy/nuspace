@@ -7,7 +7,7 @@ import {
   type QueryKey,
 } from "@tanstack/react-query"
 import { toast } from "sonner"
-import { api, unwrap } from "@/api/client"
+import { api, ApiError, unwrap } from "@/api/client"
 import { apiErrorMessage } from "@/api/errors"
 import { qk } from "@/api/query-keys"
 import type { Paginated } from "@/hooks/use-infinite-list"
@@ -905,7 +905,32 @@ export function useToggleSavePage() {
   })
 }
 
-/** Publishes Puck editor design changes (`page_content` + `content_text`). */
+/**
+ * True when a save was refused because the Page moved on since it was loaded:
+ * the `409` whose `detail.code` is `page_revision_conflict`. The other `409` on
+ * this route (a taken slug) carries a plain string and is not a conflict of
+ * this kind.
+ */
+export function isPageRevisionConflict(error: unknown): boolean {
+  if (!(error instanceof ApiError) || error.status !== 409) return false
+  const body = error.detail
+  const detail =
+    typeof body === "object" && body !== null && "detail" in body
+      ? (body as { detail: unknown }).detail
+      : body
+  return (
+    typeof detail === "object" &&
+    detail !== null &&
+    (detail as { code?: unknown }).code === "page_revision_conflict"
+  )
+}
+
+/**
+ * Publishes Puck editor design changes (`page_content` + `content_text`).
+ *
+ * `baseRevision` is the revision the editor loaded; the server refuses the
+ * write with a 409 (see `isPageRevisionConflict`) if the Page has changed since.
+ */
 export function usePublishPage() {
   const queryClient = useQueryClient()
 
@@ -914,15 +939,21 @@ export function usePublishPage() {
       slug,
       pageContent,
       contentText,
+      baseRevision,
     }: {
       slug: string
       pageContent: Record<string, unknown>
       contentText: string
+      baseRevision?: number
     }) =>
       unwrap(
         api.PATCH("/pages/{slug}", {
           params: { path: { slug } },
-          body: { page_content: pageContent, content_text: contentText },
+          body: {
+            page_content: pageContent,
+            content_text: contentText,
+            base_revision: baseRevision,
+          },
         })
       ),
     onSuccess: async () => {

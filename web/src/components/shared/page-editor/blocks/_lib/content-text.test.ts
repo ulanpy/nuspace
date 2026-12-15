@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { readFileSync } from "node:fs"
 import { describe, it } from "node:test"
 
 import { pageContentText, stripHtml } from "./content-text.ts"
@@ -171,4 +172,17 @@ describe("pageContentText", () => {
       "Featured NU Merch Hoodie 12,000 KZT Heavyweight cotton Order now Pickup Block 3 atrium Delivery? On campus only print(42) demo.py Timings Best Worst O(n) O(n^2)"
     )
   })
+})
+
+// Shared with the backend's `test_content_text.py`, so both stay in lockstep.
+const fixtures = JSON.parse(
+  readFileSync(new URL("./content-text.fixtures.json", import.meta.url), "utf8")
+) as { name: string; page_content: unknown; expected: string }[]
+
+describe("pageContentText golden fixtures", () => {
+  for (const fixture of fixtures) {
+    it(fixture.name, () => {
+      assert.equal(pageContentText(fixture.page_content), fixture.expected)
+    })
+  }
 })
