@@ -91,10 +91,13 @@ class AuthService:
         state: str,
         app_base_url: str,
         reauth: bool | None,
+        provider_hint: str | None = None,
     ):
         options: dict = {}
+        if provider_hint:
+            options["kc_idp_hint"] = provider_hint
         if reauth:
-            options["kc_idp_hint"] = "google"
+            options.setdefault("kc_idp_hint", "google")
             options["prompt"] = "login"
             options["max_age"] = 0
         provider = getattr(self.kc_manager.oauth, self.kc_manager.__class__.__name__.lower())

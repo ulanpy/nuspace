@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, Literal
 
 from aiogram import Bot
 from aiogram.utils.deep_linking import create_start_link
@@ -50,6 +50,7 @@ async def login(
     return_to: str | None = None,
     mock_user: str | None = "2",
     reauth: bool | None = None,
+    provider: Literal["google-dev"] | None = None,
 ):
     app_base_url = request_app_base_url(request, config)
     state = await auth_service.ensure_login_state(redis, state, return_to, app_base_url)
@@ -65,7 +66,7 @@ async def login(
         response = RedirectResponse(url="/", status_code=303)
         await auth_service.prepare_reauth(request, response, refresh_token)
 
-    return await auth_service.get_authorize_redirect(request, state, app_base_url, reauth)
+    return await auth_service.get_authorize_redirect(request, state, app_base_url, reauth, provider)
 
 
 @router.get("/auth/callback")
