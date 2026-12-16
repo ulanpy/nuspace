@@ -31,8 +31,15 @@ def test_enterprise_uses_the_project_and_location_with_no_key(client_calls):
 
 
 def test_developer_api_uses_the_key(client_calls):
-    gemini.build_gemini_client(_config(GEMINI_API_KEY="k"))
+    gemini.build_gemini_client(_config(GEMINI_API_KEY="k"), location="europe-central2")
     assert client_calls == [{"api_key": "k"}]
+
+
+def test_enterprise_can_override_location(client_calls):
+    gemini.build_gemini_client(_config(gemini_use_enterprise=True), location="europe-central2")
+    assert client_calls == [
+        {"enterprise": True, "project": "nuspace-project", "location": "europe-central2"}
+    ]
 
 
 def test_developer_api_without_a_key_is_an_error(client_calls):

@@ -65,7 +65,8 @@ class Config(BaseSettings):
     GEMINI_API_KEY: str | None = None
     GEMINI_MODEL: str = "gemini-3-flash-preview"
     GEMINI_LOCATION: str = "global"
-    # Dense search embeddings (768 dimensions), over the same client.
+    # Embeddings need a regional endpoint; Gemini 3 Flash uses global.
+    GEMINI_EMBEDDING_LOCATION: str = "europe-central2"
     GEMINI_EMBEDDING_MODEL: str = "gemini-embedding-001"
     GEMINI_USE_ENTERPRISE: bool | None = None
     # Header mapping for easy reference when setting values

@@ -57,7 +57,7 @@ class GeminiEmbedder:
         from backend.core.configs.config import config
 
         if self._client is None:
-            self._client = build_gemini_client()
+            self._client = build_gemini_client(location=config.GEMINI_EMBEDDING_LOCATION)
         client = self._client
         embed_config = types.EmbedContentConfig(task_type=task, output_dimensionality=DIMENSIONS)
         limit = asyncio.Semaphore(MAX_CONCURRENT_EMBEDDINGS)
