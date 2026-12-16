@@ -15,8 +15,6 @@ import {
   normalizeTitle,
 } from "@/lib/courses/planner/schedule"
 import type { PlannerSearchResult } from "@/lib/courses/planner"
-import type { SyllabusLinks } from "@/lib/courses/planner"
-import { syllabusLink } from "@/lib/courses/planner"
 import { formatTerm } from "@/lib/courses"
 
 interface CourseSearchProps {
@@ -26,7 +24,7 @@ interface CourseSearchProps {
   addedCodes: ReadonlySet<string>
   /** Which saved plan the course is added to. */
   scheduleId: number | null
-  syllabusLinks: SyllabusLinks
+  onOpenSyllabus: (code: string) => void
   onAdded: (id: number) => void
 }
 
@@ -35,7 +33,7 @@ export function CourseSearch({
   termLabel,
   addedCodes,
   scheduleId,
-  syllabusLinks,
+  onOpenSyllabus,
   onAdded,
 }: CourseSearchProps) {
   const [input, setInput] = useState("")
@@ -121,7 +119,7 @@ export function CourseSearch({
                     )}
                     <CourseLinks
                       course={result}
-                      syllabus={syllabusLink(syllabusLinks, result.course_code)}
+                      onOpenSyllabus={onOpenSyllabus}
                     />
                   </div>
 

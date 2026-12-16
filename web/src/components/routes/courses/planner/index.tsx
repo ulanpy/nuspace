@@ -27,6 +27,7 @@ import { PlannerAutoRefresh } from "@/components/routes/courses/planner/componen
 import { PlanSwitcher } from "@/components/routes/courses/planner/components/plan-switcher"
 import { SectionPicker } from "@/components/routes/courses/planner/components/section-picker"
 import { ShortlistCard } from "@/components/routes/courses/planner/components/shortlist-card"
+import { SyllabusDialog } from "@/components/routes/courses/planner/components/syllabus-dialog"
 import {
   ScheduleAgenda,
   WeeklyGrid,
@@ -43,8 +44,6 @@ import {
 import { resolvePlannerLoadState } from "@/lib/courses/planner"
 import type { SectionEvent } from "@/lib/courses/planner/schedule"
 import type { PlannerSchedule } from "@/lib/courses/planner"
-import { useSyllabusLinks } from "@/hooks/use-syllabus-links"
-import { syllabusLink } from "@/lib/courses/planner"
 import {
   EmptyState,
   QueryError,
@@ -135,6 +134,7 @@ function PlannerView({
     typeKey?: string
   } | null>(null)
   const [confirmingReset, setConfirmingReset] = useState(false)
+  const [syllabusCode, setSyllabusCode] = useState<string | null>(null)
   const [notRefreshed, setNotRefreshed] = useState<string[]>([])
   const [collapseEmptyEdges, setCollapseEmptyEdges] = useState(() => {
     if (typeof window === "undefined") return false
@@ -149,7 +149,6 @@ function PlannerView({
   const autoBuild = useAutoBuild({ scheduleId })
   const resetPlanner = useResetPlanner({ scheduleId })
   const restoreSelections = useRestoreSelections({ scheduleId })
-  const syllabusLinks = useSyllabusLinks()
 
   const events = selectedEvents(planner)
   const clashes = findClashes(timedEvents(events))
@@ -262,7 +261,7 @@ function PlannerView({
               termLabel={termLabel}
               addedCodes={addedCodes}
               scheduleId={scheduleId}
-              syllabusLinks={syllabusLinks}
+              onOpenSyllabus={setSyllabusCode}
               onAdded={openPicker}
             />
           </PanelCard>
@@ -332,7 +331,7 @@ function PlannerView({
                   course={course}
                   isActive={activeCourse?.id === course.id}
                   scheduleId={scheduleId}
-                  syllabus={syllabusLink(syllabusLinks, course.course_code)}
+                  onOpenSyllabus={setSyllabusCode}
                   onSelect={() => {
                     onCourseSelect(course.id)
                   }}
@@ -505,6 +504,12 @@ function PlannerView({
           })
         }}
       />
+      {syllabusCode && (
+        <SyllabusDialog
+          code={syllabusCode}
+          onClose={() => setSyllabusCode(null)}
+        />
+      )}
     </PlannerLayout>
   )
 }

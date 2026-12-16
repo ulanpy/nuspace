@@ -1,14 +1,14 @@
 import { useQuery } from "@tanstack/react-query"
 import { ChevronDownIcon } from "lucide-react"
 
-import { api, unwrap } from "@/api/client"
+import { api, ApiError, unwrap } from "@/api/client"
 import { qk } from "@/api/query-keys"
 import { GradeReportCard } from "@/components/routes/courses/components/grade-report-card"
 import { formatTerm } from "@/lib/courses"
 import { sortTermsNewestFirst } from "@/lib/courses/terms"
 import { ExternalLink } from "@/components/shared/external-link"
 import { PageHeader } from "@/components/shared/page/header"
-import { QueryError } from "@/components/shared/query/boundary"
+import { EmptyState, QueryError } from "@/components/shared/query/boundary"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import {
@@ -152,6 +152,13 @@ export function CourseInfoScreen({
             <Skeleton className="h-4 w-4/5 motion-reduce:animate-none" />
           </div>
         </Card>
+      ) : query.isError &&
+        query.error instanceof ApiError &&
+        query.error.status === 404 ? (
+        <EmptyState
+          title="Course information not available"
+          description={`No Course Info entry was found for ${code}.`}
+        />
       ) : query.isError ? (
         <QueryError
           title="Couldn't load this course"
