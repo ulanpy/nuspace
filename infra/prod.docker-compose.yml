@@ -1,7 +1,14 @@
 # Production and staging services share this Compose definition; environment values
 # are supplied by the respective Secret Manager project.
+x-container-logging: &container-logging
+  driver: json-file
+  options:
+    max-size: "100m"
+    max-file: "3"
+
 services:
   postgres:
+    logging: *container-logging
     image: kamikadze24/postgres-walg:latest
     networks:
       - nuros
@@ -34,6 +41,7 @@ services:
       - postgres-data:/var/lib/postgresql/data
 
   backup:
+    logging: *container-logging
     image: kamikadze24/nuspace-backup:latest
     container_name: backup
     init: true
@@ -61,6 +69,7 @@ services:
       - "metadata.google.internal:169.254.169.254"
 
   fastapi:
+    logging: *container-logging
     container_name: fastapi
     image: ${FASTAPI_IMAGE:?Set FASTAPI_IMAGE to the deployment image}
     cap_add:
@@ -90,6 +99,7 @@ services:
       - .env:/.env:ro
 
   migrate:
+    logging: *container-logging
     image: ${FASTAPI_IMAGE:?Set FASTAPI_IMAGE to the deployment image}
     container_name: migrate
     networks:
@@ -111,6 +121,7 @@ services:
     command: alembic upgrade head
 
   nginx:
+    logging: *container-logging
     container_name: nginx
     image: nginx:1.29.1-alpine
     networks:
@@ -133,15 +144,11 @@ services:
       - ../ssl/cloudflare.crt:/etc/ssl/cloudflare/origin.crt
       - ../ssl/cloudflare.key:/etc/ssl/cloudflare/origin.key
       - ./nginx/vpn-index.html:/etc/nginx/vpn-index.html:ro
-      - nginx-logs:/var/log/nginx
     # SSR Alternative: Change depends_on to frontend and remove out volume
     # depends_on:
     #   - frontend
     command: >
       /bin/sh -c "
-        if [ -L /var/log/nginx/access.log ]; then
-          rm /var/log/nginx/access.log && touch /var/log/nginx/access.log;
-        fi &&
         apt update && apt install -y inotify-tools &&
         (while inotifywait -e modify /etc/nginx/nginx.conf; do
           echo 'nginx config changed, copying and reloading Nginx...' &&
@@ -150,6 +157,7 @@ services:
         exec nginx -g 'daemon off;'"
 
   redis:
+    logging: *container-logging
     image: redis:8.2.1-alpine3.22
     networks:
       - nuros
@@ -161,6 +169,7 @@ services:
     command: redis-server --bind 0.0.0.0 --protected-mode no
 
   meilisearch:
+    logging: *container-logging
     image: getmeili/meilisearch:v1.19.1
     networks:
       - nuros
@@ -173,6 +182,7 @@ services:
       - meili-data:/meili_data
 
   rabbitmq:
+    logging: *container-logging
     image: rabbitmq:4.2.1
     container_name: rabbitmq
     networks:
@@ -193,6 +203,7 @@ services:
       retries: 5
 
   loki:
+    logging: *container-logging
     container_name: loki
     image: grafana/loki:3.5.3
     volumes:
@@ -209,6 +220,7 @@ services:
       - nuros
 
   tempo:
+    logging: *container-logging
     container_name: tempo
     image: grafana/tempo:3.0.0
     user: "0"
@@ -221,6 +233,7 @@ services:
       - nuros
 
   pyroscope:
+    logging: *container-logging
     container_name: pyroscope
     image: grafana/pyroscope:2.2.1
     user: "0" # named volume may be created with a different owner
@@ -233,6 +246,7 @@ services:
       - nuros
 
   prometheus:
+    logging: *container-logging
     container_name: prometheus
     image: prom/prometheus:v3.5.0
     volumes:
@@ -250,6 +264,7 @@ services:
 
   # Creates/updates grafana_ro (SELECT-only) from env. Idempotent — safe on fresh VM or restart.
   grafana-db-init:
+    logging: *container-logging
     image: kamikadze24/postgres-walg:latest
     container_name: grafana-db-init
     networks:
@@ -270,6 +285,7 @@ services:
     entrypoint: [ "/bin/bash", "/scripts/ensure-grafana-ro.sh" ]
 
   grafana:
+    logging: *container-logging
     container_name: grafana
     # Grafana 13.1.1, verified locally before this production upgrade.
     image: grafana/grafana:13.1.1
@@ -318,6 +334,7 @@ services:
         condition: service_started
 
   alloy:
+    logging: *container-logging
     container_name: alloy
     image: grafana/alloy:v1.10.1
     # cAdvisor needs host cgroup tree + docker metadata (privileged + /sys mount).
@@ -332,7 +349,7 @@ services:
       - /sys:/host/sys:ro
       - /sys:/sys:ro
       - /dev/disk/:/dev/disk:ro
-      - nginx-logs:/var/log/nginx:ro
+      - alloy-data:/var/lib/alloy/data
     command: run --server.http.listen-addr=0.0.0.0:12345 --server.http.ui-path-prefix=/alloy/ --storage.path=/var/lib/alloy/data /etc/alloy/config.alloy
     restart: unless-stopped
     networks:
@@ -344,6 +361,7 @@ services:
       - pyroscope
 
   wg-easy:
+    logging: *container-logging
     image: ghcr.io/wg-easy/wg-easy:15.3.0
     container_name: wg-easy
     cap_add:
@@ -378,6 +396,7 @@ networks:
           gateway: 172.28.0.1
 
 volumes:
+  alloy-data:
   nginx-logs:
   postgres-data:
   redis-data:

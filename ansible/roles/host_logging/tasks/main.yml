@@ -1,0 +1,17 @@
+---
+- name: Create journald configuration drop-in directory
+  ansible.builtin.file:
+    path: /etc/systemd/journald.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Limit persistent system journal size
+  ansible.builtin.copy:
+    src: nuspace-journald.conf
+    dest: /etc/systemd/journald.conf.d/nuspace.conf
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart systemd journal

@@ -26,6 +26,10 @@
       ansible.builtin.include_role:
         name: repo_sync
 
+    - name: Configure host journal retention
+      ansible.builtin.include_role:
+        name: host_logging
+
     - name: Retrieve secrets and env files
       ansible.builtin.include_role:
         name: secrets
