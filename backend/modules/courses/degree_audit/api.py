@@ -48,7 +48,7 @@ async def audit_from_registrar(
         year=payload.year,
         majors=payload.majors,
         minors=payload.minors,
-        username=payload.username if not config.IS_DEBUG else "bauyrzhan.kizatov",
+        username=(_creds[0]["email"].split("@")[0] if not config.IS_DEBUG else "bauyrzhan.kizatov"),
         password=payload.password,
         student_sub=_creds[1]["sub"],
         uow=uow,
