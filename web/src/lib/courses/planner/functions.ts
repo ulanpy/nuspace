@@ -1,4 +1,5 @@
 import {
+  infiniteQueryOptions,
   queryOptions,
   useMutation,
   useQueryClient,
@@ -67,15 +68,23 @@ export function plannerPlansQueryOptions() {
 export function courseSearchQueryOptions(term: string, courseCode: string) {
   const enabled = term.length > 0 && courseCode.length > 0
 
-  return queryOptions({
+  return infiniteQueryOptions({
     queryKey: qk.courses.catalog({ term, courseCode }),
-    queryFn: () =>
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) =>
       unwrap(
         api.GET("/planner/courses/search", {
-          params: { query: { term_value: term, course_code: courseCode } },
+          params: {
+            query: {
+              term_value: term,
+              course_code: courseCode,
+              page: pageParam,
+            },
+          },
         })
       ),
     enabled,
+    getNextPageParam: (lastPage) => lastPage.cursor ?? undefined,
     // The catalog is republished once a semester; results are stable.
     staleTime: 5 * 60 * 1000,
   })

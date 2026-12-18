@@ -69,7 +69,9 @@ export function extraSyllabusSections(sections: readonly SyllabusSection[]) {
       title.startsWith("Mapping ")
     )
       continue
-    const content = entries.map((entry) => entry.trim()).filter(Boolean)
+    const content = entries
+      .map((entry) => entry.trim())
+      .filter((entry) => entry && !/^course instructor(?:\(s\)|s)?\s*:/i.test(entry))
     if (
       !content.length ||
       (title === "E-Learning" && content.join(" ") === "No")

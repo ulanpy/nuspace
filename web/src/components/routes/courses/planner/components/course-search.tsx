@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { useQuery } from "@tanstack/react-query"
+import { useInfiniteQuery } from "@tanstack/react-query"
 import { Plus } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -42,12 +42,13 @@ export function CourseSearch({
 
   // Normalizing before it reaches the query key means a Cyrillic-layout search
   // and its Latin equivalent share one cache entry instead of two.
-  const query = useQuery(
+  const query = useInfiniteQuery(
     courseSearchQueryOptions(term, normalizeCourseQuery(input))
   )
   const showResults = searchOpen && normalizeCourseQuery(input).length > 0
 
-  const results: PlannerSearchResult[] = query.data?.items ?? []
+  const results: PlannerSearchResult[] =
+    query.data?.pages.flatMap((page) => page.items) ?? []
 
   return (
     <div
@@ -95,7 +96,19 @@ export function CourseSearch({
       )}
 
       {showResults && results.length > 0 && (
-        <ul className="absolute inset-x-0 top-full z-20 mt-2 max-h-96 min-w-0 divide-y divide-border overflow-x-hidden overflow-y-auto rounded-panel border border-border bg-card shadow-lg">
+        <ul
+          className="absolute inset-x-0 top-full z-20 mt-2 max-h-96 min-w-0 divide-y divide-border overflow-x-hidden overflow-y-auto rounded-panel border border-border bg-card shadow-lg"
+          onScroll={(event) => {
+            const list = event.currentTarget
+            if (
+              list.scrollHeight - list.scrollTop - list.clientHeight < 100 &&
+              query.hasNextPage &&
+              !query.isFetchingNextPage &&
+              !query.isFetchNextPageError
+            )
+              void query.fetchNextPage()
+          }}
+        >
           {results.map((result) => {
             const isAdded = addedCodes.has(result.course_code)
             const meta = [
@@ -158,6 +171,22 @@ export function CourseSearch({
               </li>
             )
           })}
+          {query.hasNextPage && (
+            <li className="p-3 text-center">
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={query.isFetchingNextPage}
+                onClick={() => void query.fetchNextPage()}
+              >
+                {query.isFetchingNextPage
+                  ? "Loading…"
+                  : query.isFetchNextPageError
+                    ? "Retry loading"
+                    : "Load more"}
+              </Button>
+            </li>
+          )}
         </ul>
       )}
     </div>

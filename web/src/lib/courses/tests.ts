@@ -16,6 +16,24 @@ import {
 import type { ScheduleItem, StudentSchedule } from "./types"
 
 describe("course syllabus", () => {
+  it("hides the syllabus instructor field without hiding other text", () => {
+    const sections = [
+      {
+        title: "General Course Information",
+        entries: [
+          "Course instructor(s): Jessica Neafie",
+          "School: SSH",
+          "Consult the course instructor before class.",
+        ],
+      },
+    ]
+    assert.deepEqual(extraSyllabusSections(sections)[0].entries, [
+      "School: SSH",
+      "Consult the course instructor before class.",
+    ])
+    assert.equal(sections[0].entries[0], "Course instructor(s): Jessica Neafie")
+  })
+
   it("groups extra syllabus text and leaves grading scales and mappings in the original", () => {
     const groups = extraSyllabusSections([
       { title: "Course Expectations", entries: ["Attend labs."] },
