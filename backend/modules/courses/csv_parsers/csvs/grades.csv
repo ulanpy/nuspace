@@ -3,7 +3,7 @@ PETE 201,Fluid Mechanics and Thermodynamics,1L,41,2.65,0.47,2.67,4.9,51.2,43.9,0
 PETE 301,Numerical Methods for Petroleum Engineers,1L,16,2.83,0.58,3.00,6.2,62.5,31.2,0.0,0.0,0.0,0.0,0.0,0.0,16,FA2024,Ainash Shabdirova
 PETE 302,Reservoir Engineering I with Laboratory works,1L,18,2.69,0.77,2.83,5.6,66.7,22.2,0.0,5.6,0.0,0.0,0.0,0.0,18,FA2024,Peyman Pourafshary
 PETE 302,Reservoir Engineering I with Laboratory works,1L,18,2.69,0.77,2.83,5.6,66.7,22.2,0.0,5.6,0.0,0.0,0.0,0.0,18,FA2024,Azza Hashim Abbas Babikir
-PETE 303,Well Logging and Formation Evaluation,1L,15,2.87,0.45,3.00,6.7,86.7,6.7,0.0,0.0,0.0,0.0,0.0,0.0,15,FA2024,Ali  Shafiei
+PETE 303,Well Logging and Formation Evaluation,1L,15,2.87,0.45,3.00,6.7,86.7,6.7,0.0,0.0,0.0,0.0,0.0,0.0,15,FA2024,Ali Shafiei
 PETE 304,Well Completion and Stimulation,1L,14,3.12,0.61,3.00,28.6,64.3,7.1,0.0,0.0,0.0,0.0,0.0,0.0,14,FA2024,Irawan Sonny
 PETE 405,Enhanced Oil Recovery,1L,20,2.85,0.61,3.00,10.0,70.0,20.0,0.0,0.0,0.0,0.0,0.0,0.0,20,FA2024,Peyman Pourafshary
 PETE 410,Introduction to Data Science and Machine Learning,1L,19,2.53,0.69,2.67,5.3,52.6,42.1,0.0,0.0,0.0,0.0,0.0,0.0,19,FA2024,Ainash Shabdirova
@@ -32,12 +32,12 @@ SMG 200,Resource Economics,2L,25,2.72,0.85,2.67,15.4,42.3,30.8,3.8,3.8,0.0,0.0,0
 SMG 210,Strength of Materials,1L,41,3.28,0.51,3.33,34.1,56.1,9.8,0.0,0.0,0.0,0.0,0.0,0.0,41,FA2024,Amoussou Coffi Adoko
 PETE 202,Transport Phenomena,1L,15,2.82,0.59,3.00,13,53,33,0,0,0,0,0,0,15,SP2024,Peyman Pourafshary
 PETE 203,Drilling Engineering with Laboratories,1L,15,2.71,0.67,2.67,13,40,40,7,0,0,0,0,0,15,SP2024,Irawan Sonny
-PETE 204,Reservoir Rock and Fluid Properties with Lab,1L,18,2.41,0.66,2.50,0,50,33,17,0,0,0,0,0,18,SP2024,Ali  Shafiei
+PETE 204,Reservoir Rock and Fluid Properties with Lab,1L,18,2.41,0.66,2.50,0,50,33,17,0,0,0,0,0,18,SP2024,Ali Shafiei
 PETE 305,Well Test Analysis,1L,16,2.33,0.47,2.33,0,44,56,0,0,0,0,0,0,16,SP2024,Azza Hashim Abbas Babikir
 PETE 306,Reservoir Engineering II,1L,17,3.20,0.47,3.00,35,59,6,0,0,0,0,0,0,17,SP2024,Randy Hazlett
 PETE 307,Production Engineering,1L,21,2.16,1.05,2.00,14,19,43,19,5,0,0,0,0,21,SP2024,Changhong Gao
 PETE 311,Reservoir Simulation,1L,15,3.05,0.52,3.00,20,73,7,0,0,0,0,0,0,15,SP2024,Masoud Riazi
-PETE 404,Petroleum Geomechanics,1L,17,2.08,0.92,2.33,0,29,59,0,12,0,0,0,0,17,SP2024,Ali  Shafiei
+PETE 404,Petroleum Geomechanics,1L,17,2.08,0.92,2.33,0,29,59,0,12,0,0,0,0,17,SP2024,Ali Shafiei
 MINE 201,Mineral Processing,1L,11,2.40,0.77,2.33,18,18,64,0,0,0,0,0,0,11,SP2024,Ata Akcil
 MINE 303,Mine Services and Materials Handling,1L,6,3.00,0.84,3.17,33,33,33,0,0,0,0,0,0,6,SP2024,Amoussou Coffi Adoko
 MINE 304,Resource Estimation,1L,6,2.73,0.65,2.67,14,57,14,0,0,0,0,0,14,7,SP2024,Nasser Madaniesfahani
@@ -555,7 +555,7 @@ PETE 201,Fluid Mechanics and Thermodynamics,1L,26,2.65,0.74,2.83,11,44,37,4,0,0,
 PETE 201,Fluid Mechanics and Thermodynamics,1L,26,2.65,0.74,2.83,11,44,37,4,0,0,0,0,4,27,FA2023,Changhong Gao
 PETE 301,Numerical Methods for Petroleum Engineers,1L,18,2.92,0.57,3.00,17,44,39,0,0,0,0,0,0,18,FA2023,Peyman Pourafshary
 PETE 302,Reservoir Engineering I with Laboratory works,1L,19,2.30,0.71,2.33,0,47,47,0,5,0,0,0,0,19,FA2023,Azza Hashim Abbas Babikir
-PETE 303,Well Logging and Formation Evaluation,1L,20,2.55,0.60,2.67,5,50,40,5,0,0,0,0,0,20,FA2023,Ali  Shafiei
+PETE 303,Well Logging and Formation Evaluation,1L,20,2.55,0.60,2.67,5,50,40,5,0,0,0,0,0,20,FA2023,Ali Shafiei
 PETE 304,Well Completion and Stimulation,1L,20,2.95,0.50,3.00,15,70,15,0,0,0,0,0,0,20,FA2023,Irawan Sonny
 PETE 405,Enhanced Oil Recovery,1L,15,3.04,0.76,3.00,31,44,13,6,0,0,0,0,6,16,FA2023,Peyman Pourafshary
 PETE 408,Gas Engineering,1L,14,2.26,0.47,2.33,0,29,71,0,0,0,0,0,0,14,FA2023,Sotirios Longinos

@@ -54,7 +54,7 @@ def _print_mismatches_stderr(rows: list) -> None:
     for r in rows:
         title = (r.get("course_title") or "")[:72]
         print(
-            f"  {r.get('course_code','')!s} | sec {r.get('section','')!s} | {title}",
+            f"  {r.get('course_code', '')!s} | sec {r.get('section', '')!s} | {title}",
             file=sys.stderr,
         )
 
@@ -143,10 +143,10 @@ def parse_grade_text(text: str):
 
 
 def load_schedule(schedule_csv: Path):
-    with schedule_csv.open(encoding="utf-8") as f:
-        lines = f.read().splitlines()
-        data = lines[2:] if len(lines) > 2 else lines
-        reader = csv.DictReader(data)
+    with schedule_csv.open(encoding="utf-8", newline="") as f:
+        next(f, None)  # term label
+        next(f, None)  # export timestamp
+        reader = csv.DictReader(f)
         sched = []
         for r in reader:
             if not r.get("Course Abbr"):
@@ -156,14 +156,24 @@ def load_schedule(schedule_csv: Path):
                     "Course Abbr": r.get("Course Abbr", "").strip(),
                     "S/T": r.get("S/T", "").strip(),
                     "Course Title": r.get("Course Title", "").strip(),
-                    "Faculty": r.get("Faculty", "").strip(),
+                    "Faculty": " ".join(r.get("Faculty", "").split()),
                 }
             )
     return sched
 
 
 def pick_section_letter(sched_rows, section_num, title):
-    cand = [s for s in sched_rows if s["S/T"].startswith(section_num)]
+    section_num = section_num.strip()
+    cand = (
+        [
+            s
+            for s in sched_rows
+            if (match := re.fullmatch(r"\s*(\d+)\s*[A-Za-z]*\s*", s["S/T"]))
+            and int(match.group(1)) == int(section_num)
+        ]
+        if section_num.isdigit()
+        else []
+    )
     if len(cand) == 1:
         return cand[0]["S/T"], cand[0]["Faculty"], cand[0]["Course Title"]
     title_l = (title or "").lower()
@@ -172,11 +182,9 @@ def pick_section_letter(sched_rows, section_num, title):
         prefer = "Lb"
     elif "seminar" in title_l:
         prefer = "S"
-    for s in cand:
-        if s["S/T"].endswith(prefer):
-            return s["S/T"], s["Faculty"], s["Course Title"]
-    if cand:
-        s = cand[0]
+    preferred = [s for s in cand if s["S/T"].endswith(prefer)]
+    if len(preferred) == 1:
+        s = preferred[0]
         return s["S/T"], s["Faculty"], s["Course Title"]
     return None, None, None
 
