@@ -12,14 +12,21 @@ from backend.modules.auth.dependencies import is_guest
 from backend.modules.media.models import EntityType, Media, MediaFormat
 from backend.modules.media.schemas import MediaResponse
 from backend.modules.pages import schemas
+from backend.modules.pages.blocks.validator import (
+    PageContentValidationError,
+    validate_page_content,
+)
 from backend.modules.pages.constants import (
     MAX_PAGE_IMAGES,
     MAX_PAGES_PER_OWNER,
+    PAGE_CONTENT_INVALID_CODE,
+    PAGE_REVISION_CONFLICT_CODE,
     PageAdminSort,
     PageRole,
     PageSort,
     SavedPageSort,
 )
+from backend.modules.pages.content_text import page_content_text
 from backend.modules.pages.interfaces import MediaAttachmentResolver
 from backend.modules.pages.models.page import Page, PageAdmin, PageVisibility
 from backend.modules.pages.policy import PagePolicy, page_visibility
@@ -55,6 +62,26 @@ class PageService:
         return page, PagePolicy(user=user, is_page_admin=is_page_admin)
 
     @staticmethod
+    def _clean_content(page_content: dict) -> tuple[dict, str]:
+        """The sanitized document and the search text derived from it.
+
+        Raises a 422 listing every problem. Callers run it after their
+        permission checks and before any write or side effect.
+        """
+        try:
+            cleaned = validate_page_content(page_content, mode="editor")
+        except PageContentValidationError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail={
+                    "code": PAGE_CONTENT_INVALID_CODE,
+                    "message": "The page content is not valid. See errors for what to change.",
+                    "errors": exc.to_list(),
+                },
+            ) from exc
+        return cleaned, page_content_text(cleaned)
+
+    @staticmethod
     def _build_admin_link_url(infra: Infra, page: Page, raw_token: str) -> str:
         origin = infra.config.service_origin("my")
         return f"{origin}/p/{page.slug}?admin={raw_token}"
@@ -69,6 +96,12 @@ class PageService:
         owner_sub = user[0].get("sub") if page_data.owner == "me" else page_data.owner
         await self._ensure_user_exists(owner_sub)
 
+        # `content_text` is never taken from the client: it is derived from the
+        # cleaned document, so search can only find text the Page really shows.
+        cleaned, content_text = self._clean_content(page_data.page_content)
+        page_data.page_content = cleaned
+        page_data.content_text = content_text
+
         async with self.uow:
             repo = self.uow.get_repo(PageRepository)
             owned = await repo.count_owned_pages(owner_sub)
@@ -76,13 +109,47 @@ class PageService:
                 raise HTTPException(
                     status_code=status.HTTP_409_CONFLICT,
                     detail=(
-                        f"This account already owns the maximum of " f"{MAX_PAGES_PER_OWNER} pages."
+                        f"This account already owns the maximum of {MAX_PAGES_PER_OWNER} pages."
                     ),
                 )
             page_data.owner = owner_sub
             page: Page = await repo.add_page(page_data)
         await repo.upsert_search(infra.meilisearch_client, page)
         return await self._build_page_response(page, infra, user)
+
+    def _with_clean_content(self, new_data: schemas.PageUpdateRequest) -> schemas.PageUpdateRequest:
+        """`new_data` with `page_content` cleaned and `content_text` derived from it.
+
+        A `content_text` sent without `page_content` is dropped, as is a null
+        `page_content` (the column is not nullable).
+        """
+        new_data = new_data.model_copy()
+        fields_set = new_data.model_fields_set
+        fields_set.discard("content_text")
+        if new_data.page_content is None:
+            fields_set.discard("page_content")
+            return new_data
+        if "page_content" in fields_set:
+            cleaned, content_text = self._clean_content(new_data.page_content)
+            new_data.page_content = cleaned
+            new_data.content_text = content_text
+            fields_set.add("content_text")
+        return new_data
+
+    @staticmethod
+    async def _revision_conflict(repo: PageRepository, page_id: int) -> HTTPException:
+        """The 409 for a stale `base_revision` (a 404 if the Page is gone)."""
+        current = await repo.get_revision(page_id)
+        if current is None:
+            return HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Page not found")
+        return HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": PAGE_REVISION_CONFLICT_CODE,
+                "message": "This Page was changed elsewhere. Reload to see the latest version.",
+                "current_revision": current,
+            },
+        )
 
     async def update_page(
         self,
@@ -101,7 +168,15 @@ class PageService:
             await PagePolicy(user=user, is_page_admin=is_page_admin).check_permission(
                 action=ResourceAction.UPDATE, page=page, page_data=new_data
             )
-            page = await repo.update_page(page=page, new_data=new_data)
+            new_data = self._with_clean_content(new_data)
+            updated = await repo.update_page(
+                page=page, new_data=new_data, base_revision=new_data.base_revision
+            )
+            if updated is None:
+                # Raised inside the unit of work, before the index upsert and the
+                # media deletion below: a rejected write has no side effects.
+                raise await self._revision_conflict(repo, page.id)
+            page = updated
         await repo.upsert_search(infra.meilisearch_client, page)
 
         if media_ids_to_delete:
@@ -413,10 +488,10 @@ class PageService:
         votes_by_page: dict[int, Literal[-1, 1]],
         saved_ids: set[int],
     ) -> schemas.ListPage:
-        media_results: List[List[MediaResponse]] = (
-            await self.media_attachment_resolver.map_to_resources(
-                media_objects=media_objs, resources=pages
-            )
+        media_results: List[
+            List[MediaResponse]
+        ] = await self.media_attachment_resolver.map_to_resources(
+            media_objects=media_objs, resources=pages
         )
 
         page_responses: List[schemas.PageResponse] = [
@@ -541,10 +616,10 @@ class PageService:
                 page_ids=[page.id],
                 media_formats=[MediaFormat.profile, MediaFormat.banner],
             )
-        media_results: List[List[MediaResponse]] = (
-            await self.media_attachment_resolver.map_to_resources(
-                media_objects=media_objs, resources=[page]
-            )
+        media_results: List[
+            List[MediaResponse]
+        ] = await self.media_attachment_resolver.map_to_resources(
+            media_objects=media_objs, resources=[page]
         )
 
         admin_page_ids = {page.id} if user_is_admin else set()
