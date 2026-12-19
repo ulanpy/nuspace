@@ -34,6 +34,60 @@ NON_APPLICABLE_GRADES = {"AU", "AW", "I", "IP", "W"}
 _POOL_SEP = " |POOL| "
 
 
+def expand_special_token(token: str, special_map: Dict[str, List[str]]) -> Tuple[List[str], bool]:
+    """Expand one token against the special pools (same rules as load_requirements)."""
+    token = (token or "").strip()
+    if not token:
+        return [], False
+    key = token.upper()
+    if key in special_map:
+        return special_map[key], True
+    if " " in token:
+        prefix, remainder = token.split(" ", 1)
+        pref_up = prefix.upper()
+        remainder = remainder.strip().upper()
+        if pref_up in special_map and remainder:
+            expanded = [f"{val} {remainder}".strip() for val in special_map[pref_up]]
+            return expanded, True
+    return [token], False
+
+
+def encode_option_cell(cell: str, special_map: Dict[str, List[str]]) -> str:
+    """Expand an option cell (possibly comma-separated tokens) into one pattern."""
+    parts = [p.strip() for p in (cell or "").split(",") if p.strip()]
+    encoded_parts: List[str] = []
+    for part in parts:
+        expanded, is_pool = expand_special_token(part, special_map)
+        if not expanded:
+            continue
+        encoded_parts.append(_POOL_SEP.join(expanded) if is_pool else expanded[0])
+    return ", ".join(encoded_parts)
+
+
+def encode_must_have_cell(cell: str, special_map: Dict[str, List[str]]) -> List[str]:
+    """Expand a must-have cell into a list of encoded patterns."""
+    parts = [p.strip() for p in (cell or "").split(",") if p.strip()]
+    result: List[str] = []
+    for part in parts:
+        expanded, is_pool = expand_special_token(part, special_map)
+        if not expanded:
+            continue
+        result.append(_POOL_SEP.join(expanded) if is_pool else expanded[0])
+    return result
+
+
+def expand_except_cell(cell: str, special_map: Dict[str, List[str]]) -> List[str]:
+    """Expand an except cell into its individual excluded course patterns."""
+    excepts: List[str] = []
+    parts = [p.strip() for p in (cell or "").split(",") if p.strip()]
+    for part in parts:
+        expanded, _ = expand_special_token(part, special_map)
+        for val in expanded:
+            if val:
+                excepts.append(val.strip())
+    return excepts
+
+
 @dataclass
 class Requirement:
     course_id: str
@@ -377,7 +431,9 @@ def load_requirements(
     with path.open(newline="", encoding="utf-8-sig") as f:
         reader = csv.DictReader(f)
         for raw in reader:
-            lowered = {k.lower(): v for k, v in raw.items()}
+            # Some CSVs carry trailing commas in a data row, which csv.DictReader
+            # stashes under a None key (restkey). Drop it before lowercasing.
+            lowered = {k.lower(): v for k, v in raw.items() if k is not None}
             course_code = (lowered.get("course_code") or "").strip()
             if not course_code:
                 continue

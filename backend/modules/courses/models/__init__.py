@@ -1,5 +1,11 @@
 from backend.modules.courses.models.course_info import CourseInfo, CourseInfoChunk, CourseInfoCode
-from backend.modules.courses.models.degree_audit import DegreeAuditResult
+from backend.modules.courses.models.degree_audit import (
+    DegreeAuditProgram,
+    DegreeAuditResult,
+    DegreeAuditYear,
+    DegreeRequirement,
+    DegreeSpecialRequirement,
+)
 from backend.modules.courses.models.grade_report import (
     Course,
     CourseItem,
@@ -20,7 +26,11 @@ __all__ = [
     "CourseInfoCode",
     "CourseItem",
     "CourseTemplate",
+    "DegreeAuditProgram",
     "DegreeAuditResult",
+    "DegreeRequirement",
+    "DegreeSpecialRequirement",
+    "DegreeAuditYear",
     "GradeReport",
     "PlannerSchedule",
     "PlannerScheduleCourse",
