@@ -1,3 +1,4 @@
+from backend.modules.courses.degree_audit.degree_audit import list_transfer_credit_lines
 from backend.modules.courses.degree_audit.transcript_parser import parse_transcript_lines
 
 
@@ -88,4 +89,36 @@ def test_registrar_layout_with_wrapped_codes_and_transfer_credit() -> None:
             3.0,
         ),
         ("AIC 2004", "Postcolonial Literature: Themes and Tropes", "TC", 0.0),
+    ]
+
+
+def test_numeric_transfer_codes_are_parsed() -> None:
+    transcript = parse_transcript_lines(
+        [
+            "Spring 2026",
+            "Transferred courses from The Free University of Berlin, Germany",
+            "Course Code Course Title Grade Credits",
+            "ECTS",
+            "Grade",
+            "points",
+            "T - 10121201 Econometrics I TC 6 n/a",
+            "T - 23125 Environmental Biology TC 6 n/a",
+            "T - 23125c Directed Study in Biology TC 6 n/a",
+            "Semester GPA: 0.0 Credits Enrolled: 18 Credits Earned: 18",
+            "Overall",
+            "GPA: 3.35 Credits Enrolled: 224 Credits Earned: 216",
+        ]
+    )
+
+    semester = transcript.semesters[0]
+    assert semester.name == "Spring 2026"
+    assert [(c.code, c.title, c.grade, c.credits) for c in semester.courses] == [
+        ("10121201", "Econometrics I", "TC", 6.0),
+        ("23125", "Environmental Biology", "TC", 6.0),
+        ("23125c", "Directed Study in Biology", "TC", 6.0),
+    ]
+    assert list_transfer_credit_lines(transcript) == [
+        ("10121201", "Econometrics I", 6.0),
+        ("23125", "Environmental Biology", 6.0),
+        ("23125c", "Directed Study in Biology", 6.0),
     ]
