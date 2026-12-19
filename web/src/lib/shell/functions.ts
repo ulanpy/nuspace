@@ -27,13 +27,19 @@ export function launcherItems(
 
 /**
  * The rail rows a visitor may see. A row marked `requiresSession` is yours
- * alone, so a signed-out visitor keeps only the rows open to everyone.
+ * alone, a row marked `adminOnly` is an admin tool: a signed-out visitor keeps
+ * only the rows open to everyone, and a non-admin loses the admin rows too.
  */
-export function visibleSections<T extends { requiresSession?: boolean }>(
+export function visibleSections<
+  T extends { requiresSession?: boolean; adminOnly?: boolean },
+>(
   sections: readonly T[] | undefined,
-  signedIn: boolean
+  signedIn: boolean,
+  isAdmin = false
 ): readonly T[] | undefined {
-  return signedIn
-    ? sections
-    : sections?.filter((section) => !section.requiresSession)
+  return sections?.filter((section) => {
+    if (section.requiresSession && !signedIn) return false
+    if (section.adminOnly && !isAdmin) return false
+    return true
+  })
 }

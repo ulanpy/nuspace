@@ -37,7 +37,11 @@ export function SiteLayout() {
   // renders. A row that is about the signed-in person drops out without one.
   const { data: session } = useQuery(sessionQueryOptions)
   const user = session?.user ?? null
-  const sections = visibleSections(shell.sections, Boolean(session))
+  const sections = visibleSections(
+    shell.sections,
+    Boolean(session),
+    user?.role === "admin"
+  )
   const searchQuery = useSearch({
     strict: false,
     select: (search) => (typeof search.q === "string" ? search.q.trim() : ""),

@@ -101,7 +101,7 @@ export const ROUTE_TABLE: readonly RouteTableRow[] = [
   {
     service: "courses",
     mount: "/courses",
-    routes: ["/", "/stats", "/planner", "/audit", "/audit/guide"],
+    routes: ["/", "/stats", "/planner", "/audit", "/audit/guide", "/admin/degree-audit"],
   },
   {
     // Unified My Nuspace host: `/` redirects signed-in Members to `/u/<handle>`

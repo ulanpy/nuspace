@@ -60,4 +60,16 @@ describe("rail visibility", () => {
   it("passes a host with no sections through", () => {
     assert.equal(visibleSections(undefined, false), undefined)
   })
+
+  it("shows an admin-only section to an admin alone", () => {
+    const rows = [
+      { label: "People" },
+      { label: "Admin tools", adminOnly: true },
+    ]
+    assert.deepEqual(labels(visibleSections(rows, true)), ["People"])
+    assert.deepEqual(labels(visibleSections(rows, true, true)), [
+      "People",
+      "Admin tools",
+    ])
+  })
 })
