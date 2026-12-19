@@ -17,6 +17,7 @@ from backend.modules.courses.degree_audit.degree_audit import (
     format_credit,
     list_transfer_credit_lines,
 )
+from backend.modules.courses.degree_audit.repository import DegreeAuditRepository
 from backend.modules.courses.degree_audit.schemas import (
     AuditProgramResult,
     AuditRequirementResult,
@@ -45,9 +46,6 @@ from backend.modules.courses.models.degree_audit import (
     DegreeAuditProgram as DegreeAuditProgramRow,
 )
 from backend.modules.courses.models.degree_audit import (
-    DegreeAuditResult,
-)
-from backend.modules.courses.models.degree_audit import (
     DegreeAuditYear as DegreeAuditYearRow,
 )
 from backend.modules.courses.models.degree_audit import (
@@ -59,8 +57,6 @@ from backend.modules.courses.models.degree_audit import (
 from backend.modules.courses.registrar.clients.registrar_client import RegistrarClient
 from backend.modules.courses.registrar.errors import RegistrarUnavailableError
 from fastapi import HTTPException, status
-from sqlalchemy import delete, select
-from sqlalchemy.ext.asyncio import AsyncSession
 
 
 class DegreeAuditService:
@@ -68,6 +64,10 @@ class DegreeAuditService:
     Service wrapper for degree audit logic. Requirements are read from Postgres
     (seeded from the CSV files by migration) and transcripts are pulled from the
     registrar or an uploaded PDF.
+
+    SQL and CRUD live in ``DegreeAuditRepository``; the service owns the
+    recalculation rules, the audit orchestration and the ``uow`` transaction
+    boundary.
     """
 
     def __init__(self, client_factory=RegistrarClient) -> None:
@@ -77,29 +77,9 @@ class DegreeAuditService:
 
     async def list_catalog(self, uow: UnitOfWork) -> CatalogResponse:
         async with uow:
-            session = uow.require_session()
-            year_rows = (
-                (
-                    await session.execute(
-                        select(DegreeAuditYearRow.year).order_by(DegreeAuditYearRow.year)
-                    )
-                )
-                .scalars()
-                .all()
-            )
-            program_rows = (
-                await session.execute(
-                    select(
-                        DegreeAuditProgramRow.program_type,
-                        DegreeAuditProgramRow.program_name,
-                        DegreeAuditProgramRow.year,
-                    ).order_by(
-                        DegreeAuditProgramRow.program_type,
-                        DegreeAuditProgramRow.year,
-                        DegreeAuditProgramRow.program_name,
-                    )
-                )
-            ).all()
+            repo = uow.get_repo(DegreeAuditRepository)
+            year_rows = await repo.list_year_values()
+            program_rows = await repo.list_program_refs()
 
         majors_by_year: Dict[str, List[str]] = {}
         minors: List[str] = []
@@ -127,8 +107,9 @@ class DegreeAuditService:
         program_type = "minor" if type == "minor" else "major"
         program_year = None if program_type == "minor" else year
         async with uow:
+            repo = uow.get_repo(DegreeAuditRepository)
             reqs = await self._load(
-                uow.require_session(),
+                repo,
                 program_type=program_type,
                 program_name=name,
                 year=program_year,
@@ -137,38 +118,20 @@ class DegreeAuditService:
 
     async def _load(
         self,
-        session: AsyncSession,
+        repo: DegreeAuditRepository,
         *,
         program_type: str,
         program_name: str,
         year: str | None,
     ) -> List[Requirement]:
-        stmt = (
-            select(DegreeRequirementRow)
-            .where(
-                DegreeRequirementRow.program_type == program_type,
-                DegreeRequirementRow.program_name == program_name,
-                DegreeRequirementRow.year == year,
-            )
-            .order_by(DegreeRequirementRow.position)
+        rows = await repo.list_requirements(
+            program_type=program_type, program_name=program_name, year=year
         )
-        rows = (await session.execute(stmt)).scalars().all()
-        special_map = await self._load_special_map(session)
+        special_map = self._special_map(await repo.list_global_specials())
         return [self._row_to_requirement(row, special_map) for row in rows]
 
-    async def _load_special_map(self, session: AsyncSession) -> Dict[str, List[str]]:
-        """Global special pools (year NULL) as key -> values."""
-        rows = (
-            (
-                await session.execute(
-                    select(DegreeSpecialRequirementRow).where(
-                        DegreeSpecialRequirementRow.year.is_(None)
-                    )
-                )
-            )
-            .scalars()
-            .all()
-        )
+    @staticmethod
+    def _special_map(rows: List[DegreeSpecialRequirementRow]) -> Dict[str, List[str]]:
         return {row.key.upper(): list(row.values or []) for row in rows}
 
     @staticmethod
@@ -264,8 +227,9 @@ class DegreeAuditService:
         transcript = await self._fetch_transcript_from_registrar(username, password)
         work, unmapped_tc = self._transcript_with_tc_mappings(transcript, tc_mappings or [])
         async with uow:
+            repo = uow.get_repo(DegreeAuditRepository)
             response = await self._run_audits(
-                work, year=year, majors=majors, minors=minors, session=uow.require_session()
+                work, year=year, majors=majors, minors=minors, repo=repo
             )
         response.unmapped_tc_courses = unmapped_tc
         await self._save_result(
@@ -298,8 +262,9 @@ class DegreeAuditService:
             )
         work, unmapped_tc = self._transcript_with_tc_mappings(transcript, tc_mappings or [])
         async with uow:
+            repo = uow.get_repo(DegreeAuditRepository)
             response = await self._run_audits(
-                work, year=year, majors=majors, minors=minors, session=uow.require_session()
+                work, year=year, majors=majors, minors=minors, repo=repo
             )
         response.unmapped_tc_courses = unmapped_tc
         await self._save_result(
@@ -359,14 +324,14 @@ class DegreeAuditService:
         year: str,
         majors: List[str],
         minors: List[str],
-        session: AsyncSession,
+        repo: DegreeAuditRepository,
     ) -> AuditResponse:
         audits = []
         csv_b64 = None
 
         for major in majors:
             requirements = await self._load(
-                session, program_type="major", program_name=major, year=year
+                repo, program_type="major", program_name=major, year=year
             )
             audit_results = audit_transcript(transcript, requirements, expected_major=major)
             summary_raw = compute_credit_summary(transcript, requirements, audit_results)
@@ -403,7 +368,7 @@ class DegreeAuditService:
 
         for minor in minors:
             requirements = await self._load(
-                session, program_type="minor", program_name=minor, year=None
+                repo, program_type="minor", program_name=minor, year=None
             )
             audit_results = audit_transcript(transcript, requirements, expected_major=minor)
             summary_raw = compute_credit_summary(transcript, requirements, audit_results)
@@ -453,29 +418,20 @@ class DegreeAuditService:
         response: AuditResponse,
     ) -> None:
         major_key = json.dumps({"majors": majors, "minors": minors}, sort_keys=True)
-        existing_stmt = select(DegreeAuditResult).where(
-            DegreeAuditResult.student_sub == student_sub,
-            DegreeAuditResult.admission_year == year,
-            DegreeAuditResult.major == major_key,
+        payload = dict(
+            results=[r.model_dump() for r in response.audits],
+            summary=None,
+            warnings=[],
+            csv_base64=response.csv_base64,
         )
         async with uow:
-            session = uow.require_session()
-            result = await session.execute(existing_stmt)
-            row: DegreeAuditResult | None = result.scalars().first()
-            payload = dict(
+            repo = uow.get_repo(DegreeAuditRepository)
+            await repo.upsert_audit_result(
                 student_sub=student_sub,
                 admission_year=year,
                 major=major_key,
-                results=[r.model_dump() for r in response.audits],
-                summary=None,
-                warnings=[],
-                csv_base64=response.csv_base64,
+                payload=payload,
             )
-            if row:
-                for k, v in payload.items():
-                    setattr(row, k, v)
-            else:
-                session.add(DegreeAuditResult(**payload))
 
     async def get_cached_result(
         self,
@@ -485,15 +441,9 @@ class DegreeAuditService:
         year: Optional[str] = None,
         major: Optional[str] = None,
     ) -> Optional[AuditResponse]:
-        stmt = select(DegreeAuditResult).where(DegreeAuditResult.student_sub == student_sub)
-        if year:
-            stmt = stmt.where(DegreeAuditResult.admission_year == year)
-        if major:
-            stmt = stmt.where(DegreeAuditResult.major == major)
-        stmt = stmt.order_by(DegreeAuditResult.updated_at.desc())
         async with uow:
-            result = await uow.require_session().execute(stmt)
-            row: DegreeAuditResult | None = result.scalars().first()
+            repo = uow.get_repo(DegreeAuditRepository)
+            row = await repo.latest_audit_result(student_sub=student_sub, year=year, major=major)
         if not row:
             return None
 
@@ -544,21 +494,16 @@ class DegreeAuditService:
         year: Optional[str] = None,
     ) -> List[DegreeRequirementAdmin]:
         async with uow:
-            session = uow.require_session()
-            stmt = select(DegreeRequirementRow).where(
-                DegreeRequirementRow.program_type == program_type
+            repo = uow.get_repo(DegreeAuditRepository)
+            rows = await repo.list_requirements_filtered(
+                program_type=program_type, program_name=program_name, year=year
             )
-            if program_name:
-                stmt = stmt.where(DegreeRequirementRow.program_name == program_name)
-            if year is not None:
-                stmt = stmt.where(DegreeRequirementRow.year == year)
-            stmt = stmt.order_by(DegreeRequirementRow.program_name, DegreeRequirementRow.position)
-            rows = (await session.execute(stmt)).scalars().all()
         return [self._req_row_to_admin(row) for row in rows]
 
     async def admin_get_requirement(self, uow: UnitOfWork, *, id: int) -> DegreeRequirementAdmin:
         async with uow:
-            row = await uow.require_session().get(DegreeRequirementRow, id)
+            repo = uow.get_repo(DegreeAuditRepository)
+            row = await repo.get_requirement(id)
         if row is None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND, detail="requirement_not_found"
@@ -569,16 +514,16 @@ class DegreeAuditService:
         self, uow: UnitOfWork, *, payload: DegreeRequirementUpsert, id: Optional[int] = None
     ) -> DegreeRequirementAdmin:
         async with uow:
-            session = uow.require_session()
+            repo = uow.get_repo(DegreeAuditRepository)
             if id is not None:
-                row = await session.get(DegreeRequirementRow, id)
+                row = await repo.get_requirement(id)
                 if row is None:
                     raise HTTPException(
                         status_code=status.HTTP_404_NOT_FOUND, detail="requirement_not_found"
                     )
             else:
                 row = DegreeRequirementRow()
-                session.add(row)
+                await repo.add_requirement(row)
             raw_keys = ("raw_options", "raw_must_haves", "raw_excepts")
             for key, value in payload.model_dump().items():
                 # A missing raw field (older caller) must not erase the stored
@@ -590,23 +535,23 @@ class DegreeAuditService:
             if any(getattr(payload, key) is not None for key in raw_keys):
                 # Re-derive the expanded fields from the raw cells so editing a
                 # requirement (and later editing a special pool) stays in sync.
-                special_map = await self._load_special_map(session)
+                special_map = self._special_map(await repo.list_global_specials())
                 self._expand_row_from_raw(row, special_map)
 
-            await session.flush()
-            await session.refresh(row)
+            await repo.flush()
+            await repo.refresh(row)
             admin = self._req_row_to_admin(row)
         return admin
 
     async def admin_delete_requirement(self, uow: UnitOfWork, *, id: int) -> None:
         async with uow:
-            session = uow.require_session()
-            row = await session.get(DegreeRequirementRow, id)
+            repo = uow.get_repo(DegreeAuditRepository)
+            row = await repo.get_requirement(id)
             if row is None:
                 raise HTTPException(
                     status_code=status.HTTP_404_NOT_FOUND, detail="requirement_not_found"
                 )
-            await session.delete(row)
+            await repo.delete_requirement(row)
 
     @staticmethod
     def _req_row_to_admin(row: DegreeRequirementRow) -> DegreeRequirementAdmin:
@@ -635,22 +580,14 @@ class DegreeAuditService:
 
     async def admin_list_special(self, uow: UnitOfWork) -> List[DegreeSpecialRequirementAdmin]:
         async with uow:
-            rows = (
-                (
-                    await uow.require_session().execute(
-                        select(DegreeSpecialRequirementRow).order_by(
-                            DegreeSpecialRequirementRow.key
-                        )
-                    )
-                )
-                .scalars()
-                .all()
-            )
+            repo = uow.get_repo(DegreeAuditRepository)
+            rows = await repo.list_specials()
         return [self._special_row_to_admin(row) for row in rows]
 
     async def admin_get_special(self, uow: UnitOfWork, *, id: int) -> DegreeSpecialRequirementAdmin:
         async with uow:
-            row = await uow.require_session().get(DegreeSpecialRequirementRow, id)
+            repo = uow.get_repo(DegreeAuditRepository)
+            row = await repo.get_special(id)
         if row is None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND, detail="special_requirement_not_found"
@@ -661,9 +598,9 @@ class DegreeAuditService:
         self, uow: UnitOfWork, *, payload: DegreeSpecialRequirementUpsert, id: Optional[int] = None
     ) -> DegreeSpecialRequirementAdmin:
         async with uow:
-            session = uow.require_session()
+            repo = uow.get_repo(DegreeAuditRepository)
             if id is not None:
-                row = await session.get(DegreeSpecialRequirementRow, id)
+                row = await repo.get_special(id)
                 if row is None:
                     raise HTTPException(
                         status_code=status.HTTP_404_NOT_FOUND,
@@ -671,34 +608,31 @@ class DegreeAuditService:
                     )
             else:
                 row = DegreeSpecialRequirementRow()
-                session.add(row)
+                await repo.add_special(row)
             row.key = payload.key
             row.year = payload.year
             row.values = payload.values
-            await session.flush()
+            await repo.flush()
             if id is not None:
                 # Pool members changed: re-expand every requirement's stored
                 # expanded fields from its raw cells so admin reads stay in sync.
-                special_map = await self._load_special_map(session)
-                requirement_rows = (
-                    (await session.execute(select(DegreeRequirementRow))).scalars().all()
-                )
-                for requirement in requirement_rows:
+                special_map = self._special_map(await repo.list_global_specials())
+                for requirement in await repo.list_all_requirements():
                     self._expand_row_from_raw(requirement, special_map)
-            await session.flush()
-            await session.refresh(row)
+            await repo.flush()
+            await repo.refresh(row)
             admin = self._special_row_to_admin(row)
         return admin
 
     async def admin_delete_special(self, uow: UnitOfWork, *, id: int) -> None:
         async with uow:
-            session = uow.require_session()
-            row = await session.get(DegreeSpecialRequirementRow, id)
+            repo = uow.get_repo(DegreeAuditRepository)
+            row = await repo.get_special(id)
             if row is None:
                 raise HTTPException(
                     status_code=status.HTTP_404_NOT_FOUND, detail="special_requirement_not_found"
                 )
-            await session.delete(row)
+            await repo.delete_special(row)
 
     @staticmethod
     def _special_row_to_admin(row: DegreeSpecialRequirementRow) -> DegreeSpecialRequirementAdmin:
@@ -713,43 +647,24 @@ class DegreeAuditService:
 
     async def admin_list_years(self, uow: UnitOfWork) -> List[str]:
         async with uow:
-            years = (
-                (
-                    await uow.require_session().execute(
-                        select(DegreeAuditYearRow.year).order_by(DegreeAuditYearRow.year)
-                    )
-                )
-                .scalars()
-                .all()
-            )
+            repo = uow.get_repo(DegreeAuditRepository)
+            years = await repo.list_year_values()
         return list(years)
 
     async def admin_create_year(self, uow: UnitOfWork, *, payload: YearUpsert) -> YearCreateResult:
         async with uow:
-            session = uow.require_session()
-            if await session.get(DegreeAuditYearRow, payload.year) is not None:
+            repo = uow.get_repo(DegreeAuditRepository)
+            if await repo.get_year(payload.year) is not None:
                 raise HTTPException(
                     status_code=status.HTTP_409_CONFLICT, detail="year_already_exists"
                 )
-            session.add(DegreeAuditYearRow(year=payload.year))
+            await repo.add_year(DegreeAuditYearRow(year=payload.year))
 
             copied_programs = 0
             copied_requirements = 0
             if payload.copy_from:
-                source_programs = (
-                    (
-                        await session.execute(
-                            select(DegreeAuditProgramRow).where(
-                                DegreeAuditProgramRow.program_type == "major",
-                                DegreeAuditProgramRow.year == payload.copy_from,
-                            )
-                        )
-                    )
-                    .scalars()
-                    .all()
-                )
-                for source in source_programs:
-                    session.add(
+                for source in await repo.list_major_programs(payload.copy_from):
+                    await repo.add_program(
                         DegreeAuditProgramRow(
                             program_type="major",
                             program_name=source.program_name,
@@ -758,27 +673,11 @@ class DegreeAuditService:
                     )
                     copied_programs += 1
 
-                source_requirements = (
-                    (
-                        await session.execute(
-                            select(DegreeRequirementRow)
-                            .where(
-                                DegreeRequirementRow.program_type == "major",
-                                DegreeRequirementRow.year == payload.copy_from,
-                            )
-                            .order_by(
-                                DegreeRequirementRow.program_name, DegreeRequirementRow.position
-                            )
-                        )
-                    )
-                    .scalars()
-                    .all()
-                )
-                for source in source_requirements:
-                    session.add(self._clone_requirement(source, year=payload.year))
+                for source in await repo.list_major_requirements(payload.copy_from):
+                    await repo.add_requirement(self._clone_requirement(source, year=payload.year))
                     copied_requirements += 1
 
-            await session.flush()
+            await repo.flush()
         return YearCreateResult(
             year=payload.year,
             copied_programs=copied_programs,
@@ -787,20 +686,8 @@ class DegreeAuditService:
 
     async def admin_delete_year(self, uow: UnitOfWork, *, year: str) -> None:
         async with uow:
-            session = uow.require_session()
-            await session.execute(
-                delete(DegreeRequirementRow).where(
-                    DegreeRequirementRow.program_type == "major",
-                    DegreeRequirementRow.year == year,
-                )
-            )
-            await session.execute(
-                delete(DegreeAuditProgramRow).where(
-                    DegreeAuditProgramRow.program_type == "major",
-                    DegreeAuditProgramRow.year == year,
-                )
-            )
-            await session.execute(delete(DegreeAuditYearRow).where(DegreeAuditYearRow.year == year))
+            repo = uow.get_repo(DegreeAuditRepository)
+            await repo.delete_year(year)
 
     async def admin_list_programs(
         self,
@@ -810,18 +697,8 @@ class DegreeAuditService:
         year: Optional[str] = None,
     ) -> List[DegreeAuditProgramAdmin]:
         async with uow:
-            session = uow.require_session()
-            stmt = select(DegreeAuditProgramRow)
-            if program_type:
-                stmt = stmt.where(DegreeAuditProgramRow.program_type == program_type)
-            if year is not None:
-                stmt = stmt.where(DegreeAuditProgramRow.year == year)
-            stmt = stmt.order_by(
-                DegreeAuditProgramRow.program_type,
-                DegreeAuditProgramRow.year,
-                DegreeAuditProgramRow.program_name,
-            )
-            rows = (await session.execute(stmt)).scalars().all()
+            repo = uow.get_repo(DegreeAuditRepository)
+            rows = await repo.list_programs(program_type=program_type, year=year)
         return [self._program_row_to_admin(row) for row in rows]
 
     async def admin_create_program(
@@ -830,19 +707,11 @@ class DegreeAuditService:
         program_type = payload.program_type
         program_year = payload.year if program_type == "major" else None
         async with uow:
-            session = uow.require_session()
-            existing = (
-                (
-                    await session.execute(
-                        select(DegreeAuditProgramRow).where(
-                            DegreeAuditProgramRow.program_type == program_type,
-                            DegreeAuditProgramRow.program_name == payload.program_name,
-                            DegreeAuditProgramRow.year == program_year,
-                        )
-                    )
-                )
-                .scalars()
-                .first()
+            repo = uow.get_repo(DegreeAuditRepository)
+            existing = await repo.find_program(
+                program_type=program_type,
+                program_name=payload.program_name,
+                year=program_year,
             )
             if existing is not None:
                 raise HTTPException(
@@ -854,35 +723,24 @@ class DegreeAuditService:
                 program_name=payload.program_name,
                 year=program_year,
             )
-            session.add(program)
+            await repo.add_program(program)
 
             copied = 0
             if payload.copy_from_program:
-                source_requirements = (
-                    (
-                        await session.execute(
-                            select(DegreeRequirementRow)
-                            .where(
-                                DegreeRequirementRow.program_type == program_type,
-                                DegreeRequirementRow.program_name == payload.copy_from_program,
-                                DegreeRequirementRow.year == payload.copy_from_year,
-                            )
-                            .order_by(DegreeRequirementRow.position)
-                        )
-                    )
-                    .scalars()
-                    .all()
-                )
-                for source in source_requirements:
-                    session.add(
+                for source in await repo.list_requirements(
+                    program_type=program_type,
+                    program_name=payload.copy_from_program,
+                    year=payload.copy_from_year,
+                ):
+                    await repo.add_requirement(
                         self._clone_requirement(
                             source, program_name=payload.program_name, year=program_year
                         )
                     )
                     copied += 1
 
-            await session.flush()
-            await session.refresh(program)
+            await repo.flush()
+            await repo.refresh(program)
             program_id = program.id
         return ProgramCreateResult(
             id=program_id,
@@ -894,20 +752,13 @@ class DegreeAuditService:
 
     async def admin_delete_program(self, uow: UnitOfWork, *, id: int) -> None:
         async with uow:
-            session = uow.require_session()
-            program = await session.get(DegreeAuditProgramRow, id)
+            repo = uow.get_repo(DegreeAuditRepository)
+            program = await repo.get_program(id)
             if program is None:
                 raise HTTPException(
                     status_code=status.HTTP_404_NOT_FOUND, detail="program_not_found"
                 )
-            await session.execute(
-                delete(DegreeRequirementRow).where(
-                    DegreeRequirementRow.program_type == program.program_type,
-                    DegreeRequirementRow.program_name == program.program_name,
-                    DegreeRequirementRow.year == program.year,
-                )
-            )
-            await session.delete(program)
+            await repo.delete_program(program)
 
     @staticmethod
     def _program_row_to_admin(row: DegreeAuditProgramRow) -> DegreeAuditProgramAdmin:
