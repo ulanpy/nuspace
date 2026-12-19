@@ -3,13 +3,14 @@ import {
   CalendarDaysIcon,
   GraduationCapIcon,
   LibraryIcon,
+  ShieldCheckIcon,
 } from "lucide-react"
 
 import type { RailSection } from "@/components/layouts/site"
 
 /**
  * The `courses` host's rail: `My courses`, `Course catalog`, `Schedule builder`,
- * `Degree audit`.
+ * `Degree audit`, plus the admin-only `Degree audit admin` entry.
  */
 export const COURSES_SECTIONS: readonly RailSection[] = [
   {
@@ -36,5 +37,13 @@ export const COURSES_SECTIONS: readonly RailSection[] = [
     to: "/courses/audit",
     label: "Degree audit",
     icon: GraduationCapIcon,
+  },
+  {
+    id: "degree-audit-admin",
+    to: "/courses/admin/degree-audit",
+    label: "Degree audit admin",
+    icon: ShieldCheckIcon,
+    adminOnly: true,
+    dividerBefore: true,
   },
 ]

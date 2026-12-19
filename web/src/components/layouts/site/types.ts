@@ -31,6 +31,8 @@ interface RailSectionBase {
   newTab?: boolean
   /** Hidden from a signed-out visitor: the row is about the signed-in person. */
   requiresSession?: boolean
+  /** Hidden from everyone except an admin: the row is an admin tool. */
+  adminOnly?: boolean
 }
 
 /**
