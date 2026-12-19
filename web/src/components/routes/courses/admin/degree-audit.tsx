@@ -857,7 +857,8 @@ function RequirementDialog({
           </Field>
           <Field className="col-span-2">
             <FieldLabel>
-              Options (pool key or course code, one per line)
+              Options (course code, pool key, or wildcard e.g. ANY X99 — one per
+              line)
             </FieldLabel>
             <Textarea
               value={rawOptions}
