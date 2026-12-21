@@ -83,3 +83,7 @@ backend/modules/courses/csv_parsers/pdfs/*.pdf
 .pnpm-store/
 DESIGN.md
 PRODUCT.md
+
+# Local gcloud/scratch artifacts (never commit credentials)
+.gcloud-tmp/
+.tmp/

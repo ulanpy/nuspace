@@ -320,7 +320,6 @@ export function cachedAuditQueryOptions(
 ) {
   return queryOptions({
     queryKey: [...qk.courses.degreeAudit(), "result", year, majors, minors] as const,
-    enabled: Boolean(year) && majors.length > 0,
     queryFn: async () => {
       const params = new URLSearchParams()
       if (year) params.set("year", year)
