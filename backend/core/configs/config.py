@@ -110,17 +110,25 @@ class Config(BaseSettings):
         env_file_encoding = "utf-8"
         extra = "allow"
 
+    def _cookie_name(self, base: str) -> str:
+        # Production and staging share the .nuspace.kz parent domain (so one
+        # sign-in works across all service hosts), but must not share cookie
+        # slots. Namespace staging's cookies so a production session cannot be
+        # sent to staging (and vice versa) with the wrong signing/realm.
+        name = base if not self.IS_DEBUG else base.removeprefix("_")
+        return f"{name}_staging" if self.ENVIRONMENT == "staging" else name
+
     @cached_property
     def COOKIE_ACCESS_NAME(self) -> str:
-        return self._COOKIE_ACCESS_NAME if not self.IS_DEBUG else "access_token"
+        return self._cookie_name(self._COOKIE_ACCESS_NAME)
 
     @cached_property
     def COOKIE_REFRESH_NAME(self) -> str:
-        return self._COOKIE_REFRESH_NAME if not self.IS_DEBUG else "refresh_token"
+        return self._cookie_name(self._COOKIE_REFRESH_NAME)
 
     @cached_property
     def COOKIE_APP_NAME(self) -> str:
-        return self._COOKIE_APP_NAME if not self.IS_DEBUG else "app_token"
+        return self._cookie_name(self._COOKIE_APP_NAME)
 
     @cached_property
     def SIGNING_SERVICE_ACCOUNT_INFO(self) -> dict | None:
