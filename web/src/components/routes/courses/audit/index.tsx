@@ -163,7 +163,6 @@ export function DegreeAuditScreen({
   const [usePdf, setUsePdf] = useState(false)
   const [auditError, setAuditError] = useState<unknown>(null)
   const [latestResult, setLatestResult] = useState<AuditResponse | null>(null)
-  const [jobStatus, setJobStatus] = useState<DegreeAuditJob | null>(null)
   const [mappingRows, setMappingRows] = useState<TransferCreditMappingRow[]>([])
   const [mappingOpen, setMappingOpen] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
@@ -172,8 +171,14 @@ export function DegreeAuditScreen({
   const catalog = useQuery(auditCatalogQueryOptions())
   const cached = useQuery(cachedAuditQueryOptions(year, majors, minors))
 
-  const registrarAudit = useRegistrarAudit(setJobStatus)
-  const transcriptAudit = useTranscriptAudit(setJobStatus)
+  const handleJobStatus = useCallback((job: DegreeAuditJob) => {
+    if (job.status === "queued" || job.status === "running") {
+      setAuditOpen(false)
+    }
+  }, [])
+
+  const registrarAudit = useRegistrarAudit(handleJobStatus)
+  const transcriptAudit = useTranscriptAudit(handleJobStatus)
   const resetRegistrarAudit = registrarAudit.reset
   const resetTranscriptAudit = transcriptAudit.reset
 
@@ -182,7 +187,6 @@ export function DegreeAuditScreen({
     // those variables include the password or transcript File.
     resetRegistrarAudit()
     resetTranscriptAudit()
-    setJobStatus(null)
   }, [resetRegistrarAudit, resetTranscriptAudit])
   const resetSensitiveMutationStateRef = useRef(resetSensitiveMutationState)
   useEffect(() => {
@@ -408,9 +412,19 @@ export function DegreeAuditScreen({
         </p>
       )}
 
+      {isPending && (
+        <output className="flex items-center gap-2 rounded-panel border border-border bg-muted/40 p-3 text-body">
+          <Loader2 className="size-4 shrink-0 animate-spin" aria-hidden />
+          <span>
+            Processing your audit in the background. You can close this page —
+            the result will be saved.
+          </span>
+        </output>
+      )}
+
       {result ? (
         <AuditResult audit={result} />
-      ) : (
+      ) : !isPending ? (
         <EmptyState
           icon={GraduationCap}
           title="No audit run yet"
@@ -427,7 +441,7 @@ export function DegreeAuditScreen({
             </Button>
           }
         />
-      )}
+      ) : null}
 
       <Accordion defaultValue={[]} className="border-t border-border pt-2">
         <AccordionItem value="disclaimer" className="border-0">
@@ -652,12 +666,6 @@ export function DegreeAuditScreen({
                   </form>
                 )}
 
-                <AuditJobProgress
-                  key={jobStatus?.id ?? "idle"}
-                  job={jobStatus}
-                  active={isPending}
-                />
-
                 {auditError !== null && (
                   <p className="text-body text-destructive" role="alert">
                     {registrarErrorMessage(auditError, "running the audit")}
@@ -681,43 +689,6 @@ export function DegreeAuditScreen({
         }}
       />
     </Page>
-  )
-}
-
-function AuditJobProgress({
-  job,
-  active,
-}: {
-  job: DegreeAuditJob | null
-  active: boolean
-}) {
-  const [now, setNow] = useState(() => Date.now())
-
-  useEffect(() => {
-    if (!active || !job) return () => undefined
-    const interval = window.setInterval(() => setNow(Date.now()), 1000)
-    return () => {
-      window.clearInterval(interval)
-    }
-  }, [active, job])
-
-  if (!active || !job || (job.status !== "queued" && job.status !== "running")) {
-    return null
-  }
-
-  const elapsedSeconds = Math.max(
-    0,
-    Math.floor((now - Date.parse(job.created_at)) / 1000)
-  )
-  const minutes = String(Math.floor(elapsedSeconds / 60)).padStart(2, "0")
-  const seconds = String(elapsedSeconds % 60).padStart(2, "0")
-
-  return (
-    <output className="block text-caption text-muted-foreground">
-      {job.status === "queued" ? "Audit queued" : "Running audit"} · {minutes}:
-      {seconds}. Usually this takes 10–30 seconds. You can close this page — the
-      result will be saved.
-    </output>
   )
 }
 
