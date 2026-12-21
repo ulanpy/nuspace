@@ -34,6 +34,60 @@ NON_APPLICABLE_GRADES = {"AU", "AW", "I", "IP", "W"}
 _POOL_SEP = " |POOL| "
 
 
+def expand_special_token(token: str, special_map: Dict[str, List[str]]) -> Tuple[List[str], bool]:
+    """Expand one token against the special pools (same rules as load_requirements)."""
+    token = (token or "").strip()
+    if not token:
+        return [], False
+    key = token.upper()
+    if key in special_map:
+        return special_map[key], True
+    if " " in token:
+        prefix, remainder = token.split(" ", 1)
+        pref_up = prefix.upper()
+        remainder = remainder.strip().upper()
+        if pref_up in special_map and remainder:
+            expanded = [f"{val} {remainder}".strip() for val in special_map[pref_up]]
+            return expanded, True
+    return [token], False
+
+
+def encode_option_cell(cell: str, special_map: Dict[str, List[str]]) -> str:
+    """Expand an option cell (possibly comma-separated tokens) into one pattern."""
+    parts = [p.strip() for p in (cell or "").split(",") if p.strip()]
+    encoded_parts: List[str] = []
+    for part in parts:
+        expanded, is_pool = expand_special_token(part, special_map)
+        if not expanded:
+            continue
+        encoded_parts.append(_POOL_SEP.join(expanded) if is_pool else expanded[0])
+    return ", ".join(encoded_parts)
+
+
+def encode_must_have_cell(cell: str, special_map: Dict[str, List[str]]) -> List[str]:
+    """Expand a must-have cell into a list of encoded patterns."""
+    parts = [p.strip() for p in (cell or "").split(",") if p.strip()]
+    result: List[str] = []
+    for part in parts:
+        expanded, is_pool = expand_special_token(part, special_map)
+        if not expanded:
+            continue
+        result.append(_POOL_SEP.join(expanded) if is_pool else expanded[0])
+    return result
+
+
+def expand_except_cell(cell: str, special_map: Dict[str, List[str]]) -> List[str]:
+    """Expand an except cell into its individual excluded course patterns."""
+    excepts: List[str] = []
+    parts = [p.strip() for p in (cell or "").split(",") if p.strip()]
+    for part in parts:
+        expanded, _ = expand_special_token(part, special_map)
+        for val in expanded:
+            if val:
+                excepts.append(val.strip())
+    return excepts
+
+
 @dataclass
 class Requirement:
     course_id: str
@@ -377,7 +431,9 @@ def load_requirements(
     with path.open(newline="", encoding="utf-8-sig") as f:
         reader = csv.DictReader(f)
         for raw in reader:
-            lowered = {k.lower(): v for k, v in raw.items()}
+            # Some CSVs carry trailing commas in a data row, which csv.DictReader
+            # stashes under a None key (restkey). Drop it before lowercasing.
+            lowered = {k.lower(): v for k, v in raw.items() if k is not None}
             course_code = (lowered.get("course_code") or "").strip()
             if not course_code:
                 continue
@@ -440,9 +496,9 @@ def load_requirements(
 def _normalized_code(code: str) -> str:
     cleaned = re.sub(r"\s+", " ", code.strip().upper())
     # Allow trailing dash/slash suffix like "NUR 213/C" by flattening to "NUR 213C".
-    cleaned = re.sub(r"([0-9X]{3})\s*[-/]\s*([A-Z])$", r"\1\2", cleaned)
+    cleaned = re.sub(r"([0-9X]+)\s*[-/]\s*([A-Z])$", r"\1\2", cleaned)
     # Canonicalize simple codes to "DEPT 123" so matching is consistent with user input.
-    m = re.fullmatch(r"([A-Z]+)\s*([0-9X]{3})([A-Z]*)", cleaned)
+    m = re.fullmatch(r"([A-Z]+)\s*([0-9X]+)([A-Z]*)", cleaned)
     if m:
         suffix = m.group(3)
         return f"{m.group(1)} {m.group(2)}{suffix}".strip()
@@ -451,15 +507,15 @@ def _normalized_code(code: str) -> str:
 
 def _parse_course_parts(code: str) -> Tuple[Optional[str], Optional[str], Optional[str]]:
     """Return (dept, number, suffix) or (None, None, None) if it doesn't look like a code."""
-    m = re.match(r"^([A-Z]+)\s*([0-9X]{3})\s*([A-Z]*)$", _normalized_code(code))
+    m = re.match(r"^([A-Z]+)\s*([0-9X]+)\s*([A-Z]*)$", _normalized_code(code))
     if not m:
         return None, None, None
     return m.group(1), m.group(2), m.group(3)
 
 
 def _parse_range_pattern(pattern: str) -> Optional[Tuple[str, str, str]]:
-    """Parse patterns like 'ANT X00-ANT X29' -> (dept, start_num, end_num)."""
-    m = re.match(r"^\s*([A-Z]+)\s*([0-9X]{3})\s*-\s*([A-Z]+)\s*([0-9X]{3})\s*$", pattern.upper())
+    """Parse patterns like 'ANT X00-ANT X29' or 'ANY 100-ANY 299'."""
+    m = re.match(r"^\s*([A-Z]+)\s*([0-9X]+)\s*-\s*([A-Z]+)\s*([0-9X]+)\s*$", pattern.upper())
     if not m:
         return None
     if m.group(1) != m.group(3):
@@ -488,9 +544,9 @@ def _is_pool_pattern(pattern: str) -> bool:
 
 
 def _is_wildcard_pattern(pat: str) -> bool:
-    """True for patterns with XX/XXX wildcards like BIOL 3XX."""
-    up = pat.strip().upper()
-    return "XX" in up or "XXX" in up
+    """True for a number with an X wildcard anywhere: BIOL 3XX, ANY X99, CSCI 1X5."""
+    _, num, _ = _parse_course_parts(pat)
+    return bool(num and "X" in num)
 
 
 def _is_bucket_pattern(pat: str) -> bool:
@@ -513,6 +569,12 @@ def _is_excluded_course(course_code: str, excluded_patterns: Sequence[str]) -> b
 
 
 def course_matches_pattern(course_code: str, pattern: str) -> bool:
+    """Match a course code against a requirement pattern.
+
+    A pattern is ``DEPT NUM[SUFFIX]`` where DEPT may be ``ANY`` and NUM is any
+    mix of digits and ``X`` wildcards (``X99``, ``XX9``, ``1X5``, any length),
+    or a numeric range ``DEPT start-DEPT end`` (both sides may use ``ANY``).
+    """
     # Pool patterns: match if the course matches any member of the pool.
     members = _pool_members(pattern)
     if members:
@@ -525,7 +587,11 @@ def course_matches_pattern(course_code: str, pattern: str) -> bool:
         end_max = int(end_num.replace("X", "9"))
         for part in course_code.split("/"):
             course_dept, course_num, _ = _parse_course_parts(part.strip())
-            if course_dept != dept or not course_num or not course_num.isdigit():
+            if not course_num or not course_num.isdigit():
+                continue
+            if dept != "ANY" and course_dept != dept:
+                continue
+            if len(course_num) != len(start_num) or len(course_num) != len(end_num):
                 continue
             num_val = int(course_num)
             if start_min <= num_val <= end_max:
@@ -535,8 +601,6 @@ def course_matches_pattern(course_code: str, pattern: str) -> bool:
     pat_dept, pat_num, pat_suffix = _parse_course_parts(pattern)
     if not pat_dept or not pat_num:
         return False
-    if pat_dept == "ANY":
-        return True
 
     num_regex = "".join(r"\d" if ch == "X" else ch for ch in pat_num)
 
@@ -544,7 +608,7 @@ def course_matches_pattern(course_code: str, pattern: str) -> bool:
         course_dept, course_num, course_suffix = _parse_course_parts(part.strip())
         if not course_dept or not course_num:
             continue
-        if course_dept != pat_dept:
+        if pat_dept != "ANY" and course_dept != pat_dept:
             continue
         if not re.fullmatch(num_regex, course_num):
             continue

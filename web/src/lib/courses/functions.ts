@@ -7,6 +7,7 @@ import {
 import { api, unwrap, ApiError } from "@/api/client"
 import { qk } from "@/api/query-keys"
 import type {
+  AuditResponse,
   CourseItemDraft,
   RegisteredCourse,
   TemplateUpdate,
@@ -312,15 +313,22 @@ export function auditCatalogQueryOptions() {
  * result is cached server-side and shown on arrival rather than making the
  * student re-enter their password to see what they already computed.
  */
-export function cachedAuditQueryOptions(year?: string, major?: string) {
+export function cachedAuditQueryOptions(
+  year?: string,
+  majors: string[] = [],
+  minors: string[] = []
+) {
   return queryOptions({
-    queryKey: [...qk.courses.degreeAudit(), "result", year, major] as const,
-    queryFn: () =>
-      unwrap(
-        api.GET("/degree-audit/result", {
-          params: { query: { year: year ?? null, major: major ?? null } },
-        })
-      ),
+    queryKey: [...qk.courses.degreeAudit(), "result", year, majors, minors] as const,
+    queryFn: async () => {
+      const params = new URLSearchParams()
+      if (year) params.set("year", year)
+      for (const major of majors) params.append("majors", major)
+      for (const minor of minors) params.append("minors", minor)
+      return await degreeAuditRequest<AuditResponse | null>(
+        `/degree-audit/result?${params.toString()}`
+      )
+    },
   })
 }
 
@@ -348,7 +356,101 @@ export interface AuditSelection {
   minors: string[]
 }
 
-export function useRegistrarAudit() {
+export type DegreeAuditJobStatus = "queued" | "running" | "succeeded" | "failed"
+
+export interface DegreeAuditJob {
+  id: string
+  status: DegreeAuditJobStatus
+  source: string
+  created_at: string
+  started_at?: string | null
+  finished_at?: string | null
+  error?: string | null
+}
+
+const JOB_POLL_MAX_MS = 15 * 60 * 1000
+const JOB_POLL_INITIAL_MS = 1000
+const JOB_POLL_MAX_DELAY_MS = 3000
+
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+async function degreeAuditRequest<T>(
+  path: string,
+  init?: RequestInit
+): Promise<T> {
+  const headers = new Headers(init?.headers)
+  if (init?.body && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json")
+  }
+  const response = await fetch(`/api${path}`, {
+    ...init,
+    credentials: "include",
+    headers,
+  })
+  let body: unknown = null
+  try {
+    body = await response.json()
+  } catch {
+    body = null
+  }
+  if (!response.ok) throw new ApiError(response.status, body)
+  // Fetch responses are validated by the caller's shape / backend contract.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+  return body as T
+}
+
+function jobFailure(job: DegreeAuditJob): ApiError {
+  const code = job.error ?? "degree_audit_job_failed"
+  if (code === "invalid_transcript_pdf") return new ApiError(422, code)
+  if (code === "job_timeout") return new ApiError(504, code)
+  if (code === "enqueue_failed") return new ApiError(503, code)
+  if (code === "input_unavailable" || code === "invalid_job_input") {
+    return new ApiError(500, code)
+  }
+  return new ApiError(502, code)
+}
+
+async function waitForDegreeAuditJob(
+  jobId: string,
+  onJobStatus?: (job: DegreeAuditJob) => void
+): Promise<AuditResponse> {
+  const startedAt = Date.now()
+  let delay = JOB_POLL_INITIAL_MS
+  while (Date.now() - startedAt < JOB_POLL_MAX_MS) {
+    const job = await degreeAuditRequest<DegreeAuditJob>(
+      `/degree-audit/jobs/${encodeURIComponent(jobId)}`
+    )
+    onJobStatus?.(job)
+    if (job.status === "succeeded") {
+      return await degreeAuditRequest<AuditResponse>(
+        `/degree-audit/jobs/${encodeURIComponent(jobId)}/result`
+      )
+    }
+    if (job.status === "failed") throw jobFailure(job)
+    await sleep(delay)
+    delay = Math.min(delay + 500, JOB_POLL_MAX_DELAY_MS)
+  }
+  throw new ApiError(504, "degree_audit_job_timed_out")
+}
+
+async function submitDegreeAuditJob(
+  path: string,
+  body: Record<string, unknown>,
+  onJobStatus?: (job: DegreeAuditJob) => void
+): Promise<AuditResponse> {
+  const job = await degreeAuditRequest<DegreeAuditJob>(path, {
+    method: "POST",
+    body: JSON.stringify(body),
+  })
+  onJobStatus?.(job)
+  return waitForDegreeAuditJob(job.id, onJobStatus)
+}
+
+export function useRegistrarAudit(
+  onJobStatus?: (job: DegreeAuditJob) => void
+) {
   const client = useQueryClient()
 
   return useMutation({
@@ -364,24 +466,25 @@ export function useRegistrarAudit() {
       password: string
       tcMappings?: TransferCreditMapping[]
     }) =>
-      unwrap(
-        api.POST("/degree-audit/audit/registrar", {
-          // `username` is required by the schema but the backend derives it;
-          // sending the empty string keeps the contract without inventing one.
-          body: {
-            ...selection,
-            username: "",
-            password,
-            tc_mappings: tcMappings,
-          },
-        })
+      submitDegreeAuditJob(
+        "/degree-audit/jobs/registrar",
+        {
+          ...selection,
+          // `username` is required by the schema but the backend derives it.
+          username: "",
+          password,
+          tc_mappings: tcMappings,
+        },
+        onJobStatus
       ),
     onSuccess: () =>
       client.invalidateQueries({ queryKey: qk.courses.degreeAudit() }),
   })
 }
 
-export function useTranscriptAudit() {
+export function useTranscriptAudit(
+  onJobStatus?: (job: DegreeAuditJob) => void
+) {
   const client = useQueryClient()
 
   return useMutation({
@@ -395,14 +498,14 @@ export function useTranscriptAudit() {
       file: File
       tcMappings?: TransferCreditMapping[]
     }) =>
-      unwrap(
-        api.POST("/degree-audit/audit/pdf", {
-          body: {
-            ...selection,
-            pdf_file: await toBase64(file),
-            tc_mappings: tcMappings,
-          },
-        })
+      submitDegreeAuditJob(
+        "/degree-audit/jobs/pdf",
+        {
+          ...selection,
+          pdf_file: await toBase64(file),
+          tc_mappings: tcMappings,
+        },
+        onJobStatus
       ),
     onSuccess: () =>
       client.invalidateQueries({ queryKey: qk.courses.degreeAudit() }),
@@ -453,6 +556,14 @@ export function registrarErrorMessage(error: unknown, action: string): string {
 
   if (error.status === 401 || error.status === 403) {
     return "The registrar rejected that username or password. Check them and try again."
+  }
+
+  const detail = typeof error.detail === "string" ? error.detail : null
+  if (detail === "invalid_transcript_pdf") {
+    return "That file couldn't be read as an unofficial transcript PDF. Download a fresh one and try again."
+  }
+  if (detail === "job_timeout") {
+    return `The audit took longer than expected while ${action}. Try again in a few minutes.`
   }
 
   if (error.status === 502 || error.status === 504) {

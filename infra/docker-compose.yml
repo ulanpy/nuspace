@@ -82,7 +82,6 @@ services:
       - ../frontend/dist:/var/www/my-app/dist # Make sure this folder exists in production builds
       # Route-table include and 404 pages; `pnpm dev` in `web` regenerates them.
       - ../web/nginx:/etc/nginx/nuspace:ro
-      - nginx-logs:/var/log/nginx
     depends_on:
       fastapi:
         condition: service_healthy
@@ -92,9 +91,6 @@ services:
         "/bin/sh",
         "-c",
         "
-        if [ -L /var/log/nginx/access.log ]; then
-          rm /var/log/nginx/access.log && touch /var/log/nginx/access.log;
-        fi &&
         apk -u add inotify-tools &&
         (while inotifywait -e modify /etc/nginx/nginx.conf /etc/nginx/nuspace/hosts.conf; do
         echo 'nginx config changed, copying and reloading Nginx...' &&
@@ -369,7 +365,7 @@ services:
       - /sys:/host/sys:ro
       - /sys:/sys:ro
       - /dev/disk/:/dev/disk:ro
-      - nginx-logs:/var/log/nginx:ro
+      - alloy-data:/var/lib/alloy/data
     command: run --server.http.listen-addr=0.0.0.0:12345 --storage.path=/var/lib/alloy/data /etc/alloy/config.alloy
     restart: unless-stopped
     ports:
@@ -394,6 +390,7 @@ networks:
       com.docker.network.driver.mtu: "1460"
 
 volumes:
+  alloy-data:
   nginx-logs:
   postgres-data:
   redis-data:

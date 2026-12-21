@@ -83,7 +83,7 @@ discovery.docker "linux" {
 }
 
 // Keep FastAPI container logs for application errors, tracebacks and business
-// events. HTTP access logs are tailed separately from Nginx's buffered file.
+// events. Nginx access and error logs are collected separately below.
 discovery.relabel "fastapi_logs" {
 	targets = discovery.docker.linux.targets
 
@@ -147,21 +147,25 @@ loki.process "fastapi_json" {
 	forward_to = [loki.write.loki_write.receiver]
 }
 
-local.file_match "nginx_access" {
-	path_targets = [{
-		__path__     = "/var/log/nginx/access.log",
-		service_name = "nginx",
-		platform     = "docker",
-	}]
+discovery.relabel "nginx_logs" {
+	targets = discovery.docker.linux.targets
+	rule {
+		source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+		regex         = "nginx"
+		action        = "keep"
+	}
 }
 
-loki.source.file "nginx_access" {
-	targets    = local.file_match.nginx_access.targets
+loki.source.docker "nginx" {
+	host       = "unix:///var/run/docker.sock"
+	targets    = discovery.relabel.nginx_logs.output
+	labels     = { platform = "docker", service_name = "nginx" }
 	forward_to = [loki.process.nginx_access_json.receiver]
 }
 
 // Nginx writes one JSON object per completed request. Promote only bounded
 // fields; user_sub, route, raw_path and request_id stay in the log body.
+// Nginx stderr lines are plain text and pass through unchanged.
 loki.process "nginx_access_json" {
 	stage.json {
 		expressions = {

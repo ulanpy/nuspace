@@ -19,7 +19,7 @@ export function ShortlistCard({
   course,
   isActive,
   scheduleId,
-  syllabus,
+  onOpenSyllabus,
   onSelect,
   notRefreshed = false,
 }: {
@@ -27,7 +27,7 @@ export function ShortlistCard({
   isActive: boolean
   /** Which saved plan the course belongs to, so the refetch hits the right one. */
   scheduleId: number | null
-  syllabus: string | undefined
+  onOpenSyllabus: (code: string) => void
   onSelect: () => void
   notRefreshed?: boolean
 }) {
@@ -99,7 +99,7 @@ export function ShortlistCard({
           </p>
         </div>
       )}
-      <CourseLinks course={course} syllabus={syllabus} />
+      <CourseLinks course={course} onOpenSyllabus={onOpenSyllabus} />
     </div>
   )
 }

@@ -28,7 +28,11 @@ import {
   transferCreditMappingRows,
 } from "@/lib/courses/audit"
 import { registrarErrorMessage } from "@/lib/courses"
-import type { AuditResponse, TransferCreditMapping } from "@/lib/courses"
+import type {
+  AuditResponse,
+  DegreeAuditJob,
+  TransferCreditMapping,
+} from "@/lib/courses"
 import type { TransferCreditMappingRow } from "@/lib/courses/audit"
 import { Page } from "@/components/shared/page"
 import { EmptyState, QueryBoundary } from "@/components/shared/query/boundary"
@@ -165,10 +169,16 @@ export function DegreeAuditScreen({
   const pendingAudit = useRef<PendingAuditInput | null>(null)
 
   const catalog = useQuery(auditCatalogQueryOptions())
-  const cached = useQuery(cachedAuditQueryOptions(year, majors[0]))
+  const cached = useQuery(cachedAuditQueryOptions(year, majors, minors))
 
-  const registrarAudit = useRegistrarAudit()
-  const transcriptAudit = useTranscriptAudit()
+  const handleJobStatus = useCallback((job: DegreeAuditJob) => {
+    if (job.status === "queued" || job.status === "running") {
+      setAuditOpen(false)
+    }
+  }, [])
+
+  const registrarAudit = useRegistrarAudit(handleJobStatus)
+  const transcriptAudit = useTranscriptAudit(handleJobStatus)
   const resetRegistrarAudit = registrarAudit.reset
   const resetTranscriptAudit = transcriptAudit.reset
 
@@ -402,9 +412,19 @@ export function DegreeAuditScreen({
         </p>
       )}
 
+      {isPending && (
+        <output className="flex items-center gap-2 rounded-panel border border-border bg-muted/40 p-3 text-body">
+          <Loader2 className="size-4 shrink-0 animate-spin" aria-hidden />
+          <span>
+            Processing your audit in the background. You can close this page —
+            the result will be saved.
+          </span>
+        </output>
+      )}
+
       {result ? (
         <AuditResult audit={result} />
-      ) : (
+      ) : !isPending ? (
         <EmptyState
           icon={GraduationCap}
           title="No audit run yet"
@@ -421,7 +441,7 @@ export function DegreeAuditScreen({
             </Button>
           }
         />
-      )}
+      ) : null}
 
       <Accordion defaultValue={[]} className="border-t border-border pt-2">
         <AccordionItem value="disclaimer" className="border-0">

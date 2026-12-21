@@ -21,6 +21,7 @@ import { Route as PublicAboutIndexRouteImport } from './routes/_public/about/ind
 import { Route as PublicPrivacyIndexRouteImport } from './routes/_public/privacy/index'
 import { Route as PublicTermsIndexRouteImport } from './routes/_public/terms/index'
 import { Route as AppAccountMyIndexRouteImport } from './routes/_app/_account/my/index'
+import { Route as AppCoursesAdminDegreeAuditRouteImport } from './routes/_app/courses/admin/degree-audit'
 import { Route as AppCoursesAuditIndexRouteImport } from './routes/_app/courses/audit/index'
 import { Route as AppCoursesPlannerIndexRouteImport } from './routes/_app/courses/planner/index'
 import { Route as AppCoursesStatsIndexRouteImport } from './routes/_app/courses/stats/index'
@@ -93,6 +94,12 @@ const AppAccountMyIndexRoute = AppAccountMyIndexRouteImport.update({
   path: '/my/',
   getParentRoute: () => AppAccountRouteRoute,
 } as any)
+const AppCoursesAdminDegreeAuditRoute =
+  AppCoursesAdminDegreeAuditRouteImport.update({
+    id: '/admin/degree-audit',
+    path: '/admin/degree-audit',
+    getParentRoute: () => AppCoursesRouteRoute,
+  } as any)
 const AppCoursesAuditIndexRoute = AppCoursesAuditIndexRouteImport.update({
   id: '/audit/',
   path: '/audit/',
@@ -178,6 +185,7 @@ export interface FileRoutesByFullPath {
   '/about/': typeof PublicAboutIndexRoute
   '/privacy/': typeof PublicPrivacyIndexRoute
   '/terms/': typeof PublicTermsIndexRoute
+  '/courses/admin/degree-audit': typeof AppCoursesAdminDegreeAuditRoute
   '/my/': typeof AppAccountMyIndexRoute
   '/courses/audit/': typeof AppCoursesAuditIndexRoute
   '/courses/planner/': typeof AppCoursesPlannerIndexRoute
@@ -201,6 +209,7 @@ export interface FileRoutesByTo {
   '/about': typeof PublicAboutIndexRoute
   '/privacy': typeof PublicPrivacyIndexRoute
   '/terms': typeof PublicTermsIndexRoute
+  '/courses/admin/degree-audit': typeof AppCoursesAdminDegreeAuditRoute
   '/my': typeof AppAccountMyIndexRoute
   '/courses/audit': typeof AppCoursesAuditIndexRoute
   '/courses/planner': typeof AppCoursesPlannerIndexRoute
@@ -230,6 +239,7 @@ export interface FileRoutesById {
   '/_public/about/': typeof PublicAboutIndexRoute
   '/_public/privacy/': typeof PublicPrivacyIndexRoute
   '/_public/terms/': typeof PublicTermsIndexRoute
+  '/_app/courses/admin/degree-audit': typeof AppCoursesAdminDegreeAuditRoute
   '/_app/_account/my/': typeof AppAccountMyIndexRoute
   '/_app/courses/audit/': typeof AppCoursesAuditIndexRoute
   '/_app/courses/planner/': typeof AppCoursesPlannerIndexRoute
@@ -257,6 +267,7 @@ export interface FileRouteTypes {
     | '/about/'
     | '/privacy/'
     | '/terms/'
+    | '/courses/admin/degree-audit'
     | '/my/'
     | '/courses/audit/'
     | '/courses/planner/'
@@ -280,6 +291,7 @@ export interface FileRouteTypes {
     | '/about'
     | '/privacy'
     | '/terms'
+    | '/courses/admin/degree-audit'
     | '/my'
     | '/courses/audit'
     | '/courses/planner'
@@ -308,6 +320,7 @@ export interface FileRouteTypes {
     | '/_public/about/'
     | '/_public/privacy/'
     | '/_public/terms/'
+    | '/_app/courses/admin/degree-audit'
     | '/_app/_account/my/'
     | '/_app/courses/audit/'
     | '/_app/courses/planner/'
@@ -415,6 +428,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/my/'
       preLoaderRoute: typeof AppAccountMyIndexRouteImport
       parentRoute: typeof AppAccountRouteRoute
+    }
+    '/_app/courses/admin/degree-audit': {
+      id: '/_app/courses/admin/degree-audit'
+      path: '/admin/degree-audit'
+      fullPath: '/courses/admin/degree-audit'
+      preLoaderRoute: typeof AppCoursesAdminDegreeAuditRouteImport
+      parentRoute: typeof AppCoursesRouteRoute
     }
     '/_app/courses/audit/': {
       id: '/_app/courses/audit/'
@@ -549,6 +569,7 @@ const AppAccountRouteRouteWithChildren = AppAccountRouteRoute._addFileChildren(
 
 interface AppCoursesRouteRouteChildren {
   AppCoursesIndexRoute: typeof AppCoursesIndexRoute
+  AppCoursesAdminDegreeAuditRoute: typeof AppCoursesAdminDegreeAuditRoute
   AppCoursesAuditIndexRoute: typeof AppCoursesAuditIndexRoute
   AppCoursesPlannerIndexRoute: typeof AppCoursesPlannerIndexRoute
   AppCoursesStatsIndexRoute: typeof AppCoursesStatsIndexRoute
@@ -557,6 +578,7 @@ interface AppCoursesRouteRouteChildren {
 
 const AppCoursesRouteRouteChildren: AppCoursesRouteRouteChildren = {
   AppCoursesIndexRoute: AppCoursesIndexRoute,
+  AppCoursesAdminDegreeAuditRoute: AppCoursesAdminDegreeAuditRoute,
   AppCoursesAuditIndexRoute: AppCoursesAuditIndexRoute,
   AppCoursesPlannerIndexRoute: AppCoursesPlannerIndexRoute,
   AppCoursesStatsIndexRoute: AppCoursesStatsIndexRoute,

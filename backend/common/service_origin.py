@@ -68,8 +68,9 @@ def cookie_domain(environment: Environment) -> str | None:
     """`Domain` of the session cookies, so one sign-in covers every host.
 
     production and staging: `.nuspace.kz`. Staging's hosts (`stage.` and
-    `*_staging.`) sit under the same parent, so staging and production share one
-    cookie slot and signing into one signs out of the other (accepted, #397).
+    `*_staging.`) sit under the same parent, so both environments use the same
+    parent domain; staging cookie names are namespaced in ``Config`` so the two
+    environments do not share a cookie slot.
     dev: None (host-only). Browsers reject `Domain=.localhost`.
     """
     if environment == "dev":

@@ -69,14 +69,14 @@ async def test_statistics_tool_uses_filtered_grade_reports(
     requested_term = await stats(term="FA2025", by_instructor=True)
     assert requested_term.rows[0][1]["average_gpa"]["value"] == 3.01
     assert {
-        "faculty": "CatalinaTroshev",
+        "faculty": "Catalina Troshev",
         "average_gpa": 3.09,
         "grades": 153,
     } in requested_term.rows[0][1]["instructors"]
 
     faculty = await stats(faculty="Catalina Troshev")
     assert faculty.rows[0][1]["average_gpa"]["grades"] == 153
-    assert parse_qs(urlsplit(faculty.rows[0][0].url).query)["faculty"] == ["CatalinaTroshev"]
+    assert parse_qs(urlsplit(faculty.rows[0][0].url).query)["faculty"] == ["Catalina Troshev"]
 
     section = await stats(section="2L", term="SP2026")
     (report,) = section.rows[0][1]["reports"]

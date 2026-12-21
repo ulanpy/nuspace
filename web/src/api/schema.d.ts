@@ -1738,6 +1738,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/degree-audit/jobs/registrar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Queue degree audit using registrar transcript */
+        post: operations["create_registrar_audit_job_degree_audit_jobs_registrar_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/degree-audit/jobs/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Queue degree audit using an uploaded transcript PDF */
+        post: operations["create_pdf_audit_job_degree_audit_jobs_pdf_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/degree-audit/jobs/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get asynchronous degree audit job status */
+        get: operations["get_degree_audit_job_degree_audit_jobs__job_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/degree-audit/jobs/{job_id}/result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the result of a completed asynchronous degree audit job */
+        get: operations["get_degree_audit_job_result_degree_audit_jobs__job_id__result_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/degree-audit/requirements": {
         parameters: {
             query?: never;
@@ -1767,6 +1835,149 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/degree-audit/admin/requirements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin: list degree-audit requirements */
+        get: operations["admin_list_requirements_degree_audit_admin_requirements_get"];
+        put?: never;
+        /** Admin: create a degree-audit requirement */
+        post: operations["admin_create_requirement_degree_audit_admin_requirements_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/degree-audit/admin/requirements/{requirement_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin: get one degree-audit requirement */
+        get: operations["admin_get_requirement_degree_audit_admin_requirements__requirement_id__get"];
+        /** Admin: update a degree-audit requirement */
+        put: operations["admin_update_requirement_degree_audit_admin_requirements__requirement_id__put"];
+        post?: never;
+        /** Admin: delete a degree-audit requirement */
+        delete: operations["admin_delete_requirement_degree_audit_admin_requirements__requirement_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/degree-audit/admin/special": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin: list special requirement pools */
+        get: operations["admin_list_special_degree_audit_admin_special_get"];
+        put?: never;
+        /** Admin: create a special requirement pool */
+        post: operations["admin_create_special_degree_audit_admin_special_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/degree-audit/admin/special/{special_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Admin: update a special requirement pool */
+        put: operations["admin_update_special_degree_audit_admin_special__special_id__put"];
+        post?: never;
+        /** Admin: delete a special requirement pool */
+        delete: operations["admin_delete_special_degree_audit_admin_special__special_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/degree-audit/admin/years": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin: list admission years */
+        get: operations["admin_list_years_degree_audit_admin_years_get"];
+        put?: never;
+        /** Admin: create an admission year (optionally copy a previous year) */
+        post: operations["admin_create_year_degree_audit_admin_years_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/degree-audit/admin/years/{year}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Admin: delete an admission year and its majors */
+        delete: operations["admin_delete_year_degree_audit_admin_years__year__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/degree-audit/admin/programs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin: list degree programs (majors and minors) */
+        get: operations["admin_list_programs_degree_audit_admin_programs_get"];
+        put?: never;
+        /** Admin: create a major or minor (optionally copy an existing one) */
+        post: operations["admin_create_program_degree_audit_admin_programs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/degree-audit/admin/programs/{program_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Admin: delete a degree program and its requirements */
+        delete: operations["admin_delete_program_degree_audit_admin_programs__program_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2347,6 +2558,37 @@ export interface components {
             /** Tg Id */
             tg_id?: number | null;
         };
+        /** DegreeAuditJobResponse */
+        DegreeAuditJobResponse: {
+            /** Id */
+            id: string;
+            /** Status */
+            status: string;
+            /** Source */
+            source: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Started At */
+            started_at?: string | null;
+            /** Finished At */
+            finished_at?: string | null;
+            /** Error */
+            error?: string | null;
+        };
+        /** DegreeAuditProgramAdmin */
+        DegreeAuditProgramAdmin: {
+            /** Id */
+            id: number;
+            /** Program Type */
+            program_type: string;
+            /** Program Name */
+            program_name: string;
+            /** Year */
+            year?: string | null;
+        };
         /** DegreeRequirement */
         DegreeRequirement: {
             /** Course Code */
@@ -2365,6 +2607,147 @@ export interface components {
             must_haves: string[];
             /** Excepts */
             excepts: string[];
+        };
+        /** DegreeRequirementAdmin */
+        DegreeRequirementAdmin: {
+            /** Id */
+            id: number;
+            /** Program Type */
+            program_type: string;
+            /** Program Name */
+            program_name: string;
+            /** Year */
+            year?: string | null;
+            /** Position */
+            position: number;
+            /** Course Id */
+            course_id?: string | null;
+            /** Course Code */
+            course_code: string;
+            /** Course Name */
+            course_name?: string | null;
+            /** Credits Need */
+            credits_need: number;
+            /** Min Grade */
+            min_grade: string;
+            /** Comments */
+            comments?: string | null;
+            /**
+             * Options
+             * @default []
+             */
+            options: string[];
+            /**
+             * Must Haves
+             * @default []
+             */
+            must_haves: string[];
+            /**
+             * Must Have Grades
+             * @default []
+             */
+            must_have_grades: string[];
+            /**
+             * Excepts
+             * @default []
+             */
+            excepts: string[];
+            /**
+             * Raw Options
+             * @default []
+             */
+            raw_options: string[];
+            /**
+             * Raw Must Haves
+             * @default []
+             */
+            raw_must_haves: string[];
+            /**
+             * Raw Excepts
+             * @default []
+             */
+            raw_excepts: string[];
+        };
+        /** DegreeRequirementUpsert */
+        DegreeRequirementUpsert: {
+            /** Program Type */
+            program_type: string;
+            /** Program Name */
+            program_name: string;
+            /** Year */
+            year?: string | null;
+            /** Position */
+            position: number;
+            /** Course Id */
+            course_id?: string | null;
+            /** Course Code */
+            course_code: string;
+            /** Course Name */
+            course_name?: string | null;
+            /**
+             * Credits Need
+             * @default 0
+             */
+            credits_need: number;
+            /**
+             * Min Grade
+             * @default D
+             */
+            min_grade: string;
+            /** Comments */
+            comments?: string | null;
+            /**
+             * Options
+             * @default []
+             */
+            options: string[];
+            /**
+             * Must Haves
+             * @default []
+             */
+            must_haves: string[];
+            /**
+             * Must Have Grades
+             * @default []
+             */
+            must_have_grades: string[];
+            /**
+             * Excepts
+             * @default []
+             */
+            excepts: string[];
+            /** Raw Options */
+            raw_options?: string[] | null;
+            /** Raw Must Haves */
+            raw_must_haves?: string[] | null;
+            /** Raw Excepts */
+            raw_excepts?: string[] | null;
+        };
+        /** DegreeSpecialRequirementAdmin */
+        DegreeSpecialRequirementAdmin: {
+            /** Id */
+            id: number;
+            /** Key */
+            key: string;
+            /** Year */
+            year?: string | null;
+            /**
+             * Values
+             * @default []
+             */
+            values: string[];
+        };
+        /** DegreeSpecialRequirementUpsert */
+        DegreeSpecialRequirementUpsert: {
+            /** Key */
+            key: string;
+            /** Year */
+            year?: string | null;
+            /**
+             * Values
+             * @default []
+             */
+            values: string[];
         };
         /**
          * EntityType
@@ -3577,6 +3960,44 @@ export interface components {
          * @enum {string}
          */
         ProfileSort: "name" | "newest";
+        /** ProgramCreateResult */
+        ProgramCreateResult: {
+            /** Id */
+            id: number;
+            /** Program Type */
+            program_type: string;
+            /** Program Name */
+            program_name: string;
+            /** Year */
+            year?: string | null;
+            /** Copied Requirements */
+            copied_requirements: number;
+        };
+        /** ProgramUpsert */
+        ProgramUpsert: {
+            /**
+             * Program Type
+             * @description "major" or "minor"
+             */
+            program_type: string;
+            /** Program Name */
+            program_name: string;
+            /**
+             * Year
+             * @description Admission year; required for majors.
+             */
+            year?: string | null;
+            /**
+             * Copy From Program
+             * @description Existing program name to copy requirements from.
+             */
+            copy_from_program?: string | null;
+            /**
+             * Copy From Year
+             * @description Admission year of the source program (majors only).
+             */
+            copy_from_year?: string | null;
+        };
         /**
          * PubSubMessage
          * @description Complete Pub/Sub message structure
@@ -4090,6 +4511,25 @@ export interface components {
             /** Context */
             ctx?: Record<string, never>;
         };
+        /** YearCreateResult */
+        YearCreateResult: {
+            /** Year */
+            year: string;
+            /** Copied Programs */
+            copied_programs: number;
+            /** Copied Requirements */
+            copied_requirements: number;
+        };
+        /** YearUpsert */
+        YearUpsert: {
+            /** Year */
+            year: string;
+            /**
+             * Copy From
+             * @description Admission year to copy majors from; omit for an empty year.
+             */
+            copy_from?: string | null;
+        };
     };
     responses: never;
     parameters: never;
@@ -4106,6 +4546,7 @@ export interface operations {
                 return_to?: string | null;
                 mock_user?: string | null;
                 reauth?: boolean | null;
+                provider?: "google-dev" | null;
             };
             header?: never;
             path?: never;
@@ -7564,6 +8005,150 @@ export interface operations {
             };
         };
     };
+    create_registrar_audit_job_degree_audit_jobs_registrar_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+                refresh_token?: string | null;
+                app_token?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuditRequestRegistrar"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DegreeAuditJobResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_pdf_audit_job_degree_audit_jobs_pdf_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+                refresh_token?: string | null;
+                app_token?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuditRequestPDF"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DegreeAuditJobResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_degree_audit_job_degree_audit_jobs__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+                refresh_token?: string | null;
+                app_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DegreeAuditJobResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_degree_audit_job_result_degree_audit_jobs__job_id__result_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+                refresh_token?: string | null;
+                app_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_degree_requirements_degree_audit_requirements_get: {
         parameters: {
             query: {
@@ -7606,6 +8191,8 @@ export interface operations {
             query?: {
                 year?: string | null;
                 major?: string | null;
+                majors?: string[] | null;
+                minors?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -7625,6 +8212,538 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AuditResponse"] | null;
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_list_requirements_degree_audit_admin_requirements_get: {
+        parameters: {
+            query: {
+                program_type: string;
+                program_name?: string | null;
+                year?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+                refresh_token?: string | null;
+                app_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DegreeRequirementAdmin"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_create_requirement_degree_audit_admin_requirements_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+                refresh_token?: string | null;
+                app_token?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DegreeRequirementUpsert"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DegreeRequirementAdmin"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_get_requirement_degree_audit_admin_requirements__requirement_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requirement_id: number;
+            };
+            cookie?: {
+                access_token?: string | null;
+                refresh_token?: string | null;
+                app_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DegreeRequirementAdmin"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_update_requirement_degree_audit_admin_requirements__requirement_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requirement_id: number;
+            };
+            cookie?: {
+                access_token?: string | null;
+                refresh_token?: string | null;
+                app_token?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DegreeRequirementUpsert"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DegreeRequirementAdmin"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_delete_requirement_degree_audit_admin_requirements__requirement_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requirement_id: number;
+            };
+            cookie?: {
+                access_token?: string | null;
+                refresh_token?: string | null;
+                app_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_list_special_degree_audit_admin_special_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+                refresh_token?: string | null;
+                app_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DegreeSpecialRequirementAdmin"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_create_special_degree_audit_admin_special_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+                refresh_token?: string | null;
+                app_token?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DegreeSpecialRequirementUpsert"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DegreeSpecialRequirementAdmin"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_update_special_degree_audit_admin_special__special_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                special_id: number;
+            };
+            cookie?: {
+                access_token?: string | null;
+                refresh_token?: string | null;
+                app_token?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DegreeSpecialRequirementUpsert"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DegreeSpecialRequirementAdmin"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_delete_special_degree_audit_admin_special__special_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                special_id: number;
+            };
+            cookie?: {
+                access_token?: string | null;
+                refresh_token?: string | null;
+                app_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_list_years_degree_audit_admin_years_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+                refresh_token?: string | null;
+                app_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_create_year_degree_audit_admin_years_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+                refresh_token?: string | null;
+                app_token?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["YearUpsert"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YearCreateResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_delete_year_degree_audit_admin_years__year__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                year: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+                refresh_token?: string | null;
+                app_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_list_programs_degree_audit_admin_programs_get: {
+        parameters: {
+            query?: {
+                program_type?: string | null;
+                year?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+                refresh_token?: string | null;
+                app_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DegreeAuditProgramAdmin"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_create_program_degree_audit_admin_programs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+                refresh_token?: string | null;
+                app_token?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProgramUpsert"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgramCreateResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_delete_program_degree_audit_admin_programs__program_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                program_id: number;
+            };
+            cookie?: {
+                access_token?: string | null;
+                refresh_token?: string | null;
+                app_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

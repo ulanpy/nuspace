@@ -23,7 +23,10 @@ _DEPT_NUM = r"[A-Z]{2,4}\s*\d{3}[A-Z]?"
 _SECTION_SUFFIX = r"(?:[-/][A-Z])"
 _CROSS_LIST = rf"(?:/{_DEPT_NUM}{_SECTION_SUFFIX}?)"
 _REGULAR_CODE = rf"{_DEPT_NUM}(?:{_CROSS_LIST}+|{_SECTION_SUFFIX}?)?"
-_TRANSFER_CODE = r"T\s*-\s*[A-Z]{2,5}\s*\d{3,4}[A-Z]?"
+# Transfer credits: an NU-style "AIC 2004" code, or the numeric / numeric+letter
+# codes foreign institutions use (e.g. "10121201", "23125c").
+_TRANSFER_CODE_BODY = r"(?:[A-Z]{2,5}\s*\d{3,4}[A-Za-z]?|\d{3,}[A-Za-z]?)"
+_TRANSFER_CODE = rf"T\s*-\s*{_TRANSFER_CODE_BODY}"
 _COURSE_CODE = rf"(?:{_TRANSFER_CODE}|{_REGULAR_CODE})"
 _GRADE = r"(?:PASS|FAIL|TC|[A-Z]{1,3}[+-]?(?:\*{1,2})?)"
 _CREDITS = r"\d+(?:\.\d+)?"
@@ -43,7 +46,7 @@ COURSE_ENTRY_RE = re.compile(
     rf"(?=\s+(?:{_COURSE_CODE})\s+|\s*$)"
 )
 TRANSFER_COURSE_RE = re.compile(
-    rf"^T\s*-\s*([A-Z]{{2,5}}\s*\d{{3,4}}[A-Z]?)\s+(.*?)\s+({_GRADE})\s+"
+    rf"^T\s*-\s*({_TRANSFER_CODE_BODY})\s+(.*?)\s+({_GRADE})\s+"
     rf"({_CREDITS})\s+({_GRADE_POINTS})$"
 )
 

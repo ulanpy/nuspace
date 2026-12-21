@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import datetime
 from typing import List, Optional
 
 from pydantic import BaseModel, Field, field_validator
@@ -89,6 +90,16 @@ class AuditRequestPDF(BaseModel):
         return value
 
 
+class DegreeAuditJobResponse(BaseModel):
+    id: str
+    status: str
+    source: str
+    created_at: datetime
+    started_at: Optional[datetime] = None
+    finished_at: Optional[datetime] = None
+    error: Optional[str] = None
+
+
 class CatalogYear(BaseModel):
     year: str
     majors: List[str]
@@ -108,3 +119,105 @@ class DegreeRequirement(BaseModel):
     options: List[str]
     must_haves: List[str]
     excepts: List[str]
+
+
+# --- Admin CRUD schemas (read/write the DB-backed requirements) ---
+
+
+class DegreeRequirementAdmin(BaseModel):
+    id: int
+    program_type: str
+    program_name: str
+    year: Optional[str] = None
+    position: int
+    course_id: Optional[str] = None
+    course_code: str
+    course_name: Optional[str] = None
+    credits_need: float
+    min_grade: str
+    comments: Optional[str] = None
+    options: List[str] = []
+    must_haves: List[str] = []
+    must_have_grades: List[str] = []
+    excepts: List[str] = []
+    raw_options: List[str] = []
+    raw_must_haves: List[str] = []
+    raw_excepts: List[str] = []
+
+
+class DegreeRequirementUpsert(BaseModel):
+    program_type: str
+    program_name: str
+    year: Optional[str] = None
+    position: int
+    course_id: Optional[str] = None
+    course_code: str
+    course_name: Optional[str] = None
+    credits_need: float = 0.0
+    min_grade: str = "D"
+    comments: Optional[str] = None
+    options: List[str] = []
+    must_haves: List[str] = []
+    must_have_grades: List[str] = []
+    excepts: List[str] = []
+    # Unexpanded CSV cells (e.g. "SOCELECTIVE"). When provided, the backend
+    # re-expands ``options``/``must_haves``/``excepts`` from these.
+    raw_options: Optional[List[str]] = None
+    raw_must_haves: Optional[List[str]] = None
+    raw_excepts: Optional[List[str]] = None
+
+
+class DegreeSpecialRequirementAdmin(BaseModel):
+    id: int
+    key: str
+    year: Optional[str] = None
+    values: List[str] = []
+
+
+class DegreeSpecialRequirementUpsert(BaseModel):
+    key: str
+    year: Optional[str] = None
+    values: List[str] = []
+
+
+# --- Admin CRUD schemas (years and programs) ---
+
+
+class DegreeAuditProgramAdmin(BaseModel):
+    id: int
+    program_type: str
+    program_name: str
+    year: Optional[str] = None
+
+
+class YearUpsert(BaseModel):
+    year: str
+    copy_from: Optional[str] = Field(
+        None, description="Admission year to copy majors from; omit for an empty year."
+    )
+
+
+class YearCreateResult(BaseModel):
+    year: str
+    copied_programs: int
+    copied_requirements: int
+
+
+class ProgramUpsert(BaseModel):
+    program_type: str = Field(..., description='"major" or "minor"')
+    program_name: str
+    year: Optional[str] = Field(None, description="Admission year; required for majors.")
+    copy_from_program: Optional[str] = Field(
+        None, description="Existing program name to copy requirements from."
+    )
+    copy_from_year: Optional[str] = Field(
+        None, description="Admission year of the source program (majors only)."
+    )
+
+
+class ProgramCreateResult(BaseModel):
+    id: int
+    program_type: str
+    program_name: str
+    year: Optional[str] = None
+    copied_requirements: int

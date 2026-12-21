@@ -110,6 +110,26 @@ export const qk = {
     infoCatalog: (filters: { keyword?: string; sort?: string }) =>
       ["courses", "info-catalog", filters] as const,
     degreeAudit: () => ["courses", "degree-audit"] as const,
+    /** Admin degree-audit panel keys, under one prefix for subtree invalidation. */
+    adminDegreeAudit: {
+      all: () => ["courses", "degree-audit-admin"] as const,
+      years: () => ["courses", "degree-audit-admin", "years"] as const,
+      programs: () => ["courses", "degree-audit-admin", "programs"] as const,
+      requirements: (
+        programType: string,
+        programName: string,
+        year: string | null
+      ) =>
+        [
+          "courses",
+          "degree-audit-admin",
+          "requirements",
+          programType,
+          programName,
+          year ?? "",
+        ] as const,
+      special: () => ["courses", "degree-audit-admin", "special"] as const,
+    },
     /**
      * One key per plan. A student can keep several schedule variants, and
      * caching them under a single key would show the previous plan's courses

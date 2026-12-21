@@ -65,9 +65,22 @@ class Config(BaseSettings):
     GEMINI_API_KEY: str | None = None
     GEMINI_MODEL: str = "gemini-3-flash-preview"
     GEMINI_LOCATION: str = "global"
-    # Dense search embeddings (768 dimensions), over the same client.
+    # Embeddings need a regional endpoint; Gemini 3 Flash uses global.
+    GEMINI_EMBEDDING_LOCATION: str = "europe-central2"
     GEMINI_EMBEDDING_MODEL: str = "gemini-embedding-001"
     GEMINI_USE_ENTERPRISE: bool | None = None
+    # Async degree audit (Cloud Tasks → Cloud Run worker → GCS handoff).
+    # Bucket defaults to "<project>-degree-audit-tmp" when empty; the worker URL
+    # is a Terraform output and must be supplied by the deployment environment.
+    DEGREE_AUDIT_BUCKET_NAME: str = ""
+    DEGREE_AUDIT_TASKS_QUEUE: str = "degree-audit"
+    DEGREE_AUDIT_TASKS_LOCATION: str = "europe-central2"
+    DEGREE_AUDIT_WORKER_URL: str = ""
+    DEGREE_AUDIT_TASK_SERVICE_ACCOUNT: str = ""
+    DEGREE_AUDIT_WORKER_SERVICE_ACCOUNT: str = ""
+    DEGREE_AUDIT_CALLBACK_AUDIENCE: str = ""
+    DEGREE_AUDIT_DISPATCH_DEADLINE_SECONDS: int = 300
+    DEGREE_AUDIT_JOB_STALE_SECONDS: int = 3600
     # Header mapping for easy reference when setting values
     GCS_METADATA_HEADERS: dict = {
         "filename": "x-goog-meta-filename",
@@ -97,17 +110,25 @@ class Config(BaseSettings):
         env_file_encoding = "utf-8"
         extra = "allow"
 
+    def _cookie_name(self, base: str) -> str:
+        # Production and staging share the .nuspace.kz parent domain (so one
+        # sign-in works across all service hosts), but must not share cookie
+        # slots. Namespace staging's cookies so a production session cannot be
+        # sent to staging (and vice versa) with the wrong signing/realm.
+        name = base if not self.IS_DEBUG else base.removeprefix("_")
+        return f"{name}_staging" if self.ENVIRONMENT == "staging" else name
+
     @cached_property
     def COOKIE_ACCESS_NAME(self) -> str:
-        return self._COOKIE_ACCESS_NAME if not self.IS_DEBUG else "access_token"
+        return self._cookie_name(self._COOKIE_ACCESS_NAME)
 
     @cached_property
     def COOKIE_REFRESH_NAME(self) -> str:
-        return self._COOKIE_REFRESH_NAME if not self.IS_DEBUG else "refresh_token"
+        return self._cookie_name(self._COOKIE_REFRESH_NAME)
 
     @cached_property
     def COOKIE_APP_NAME(self) -> str:
-        return self._COOKIE_APP_NAME if not self.IS_DEBUG else "app_token"
+        return self._cookie_name(self._COOKIE_APP_NAME)
 
     @cached_property
     def SIGNING_SERVICE_ACCOUNT_INFO(self) -> dict | None:

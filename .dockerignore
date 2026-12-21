@@ -1,7 +1,39 @@
+# Only web/ is needed by the root-context builds (web/Dockerfile.dev).
+# Anything excluded here also shrinks the context sent to the Docker daemon
+# and keeps host build artifacts out of image layers.
+
+# Dependencies and caches (the image installs its own deps).
 node_modules
-frontend/node_modules
-.git
+**/node_modules
+**/.pnpm-store
+**/.npm
+**/.cache
+
+# Generated/build artifacts.
+**/out
+**/dist
+**/.tanstack
+**/.next
+
+# Python and tool caches.
 **/.venv
+**/__pycache__
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+**/*.pyc
+
+# VCS and local-only files.
+.git
+.github
+**/.DS_Store
+**/*.log
+
+# Other components build from their own contexts; keep them out of this one.
 infra
 ansible
 ssl
+backend
+terraform
+docs
+frontend

@@ -4,14 +4,16 @@ from backend.core.configs.config import Config, config
 from google import genai
 
 
-def build_gemini_client(app_config: Config | None = None) -> genai.Client:
+def build_gemini_client(
+    app_config: Config | None = None, *, location: str | None = None
+) -> genai.Client:
     """Developer API (API key) locally; GCP enterprise (ADC) on prod VM."""
     cfg = app_config or config
     if cfg.gemini_use_enterprise:
         return genai.Client(
             enterprise=True,
             project=cfg.GCP_PROJECT_ID,
-            location=cfg.GEMINI_LOCATION,
+            location=location or cfg.GEMINI_LOCATION,
         )
     if not cfg.GEMINI_API_KEY:
         raise ValueError(
