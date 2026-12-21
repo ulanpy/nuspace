@@ -6,7 +6,7 @@ from backend.modules.courses.degree_audit.dependencies import (
     get_degree_audit_task_enqueuer,
     verify_degree_audit_worker_token,
 )
-from backend.modules.courses.degree_audit.schemas import AuditResponse
+from backend.modules.courses.degree_audit.schemas import AuditProgramResult, AuditResponse, TCCourse
 
 
 class FakeEnqueuer:
@@ -18,7 +18,13 @@ class FakeEnqueuer:
 
 
 @pytest.mark.asyncio
-async def test_pdf_job_http_round_trip(app, db, member, owner, monkeypatch) -> None:
+@pytest.mark.parametrize(
+    "unmapped_tc_courses",
+    [[], [TCCourse(code="23125c", title="Directed Study", credits=6.0)]],
+)
+async def test_pdf_job_http_round_trip(
+    app, db, member, owner, monkeypatch, unmapped_tc_courses
+) -> None:
     enqueuer = FakeEnqueuer()
     uploads = []
     deletes = []
@@ -71,8 +77,9 @@ async def test_pdf_job_http_round_trip(app, db, member, owner, monkeypatch) -> N
         year="2025",
         majors=["Computer Science"],
         minors=[],
-        audits=[],
+        audits=[AuditProgramResult(name="Computer Science", type="major", results=[])],
         csv_base64="",
+        unmapped_tc_courses=unmapped_tc_courses,
     )
     result_holder[job_id] = {
         "job_id": job_id,
@@ -87,7 +94,7 @@ async def test_pdf_job_http_round_trip(app, db, member, owner, monkeypatch) -> N
 
     result = await member.client.get(f"/api/degree-audit/jobs/{job_id}/result")
     assert result.status_code == 200, result.text
-    assert result.json()["majors"] == ["Computer Science"]
+    assert result.json() == audit.model_dump(mode="json")
     assert deletes == [job_id]
 
     # The cached-result query is selection-aware and returns the same result.
@@ -96,4 +103,4 @@ async def test_pdf_job_http_round_trip(app, db, member, owner, monkeypatch) -> N
         params={"year": "2025", "majors": "Computer Science"},
     )
     assert cached.status_code == 200
-    assert cached.json()["majors"] == ["Computer Science"]
+    assert cached.json() == audit.model_dump(mode="json")

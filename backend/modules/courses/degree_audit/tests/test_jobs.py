@@ -9,7 +9,9 @@ from backend.modules.courses.degree_audit.schemas import (
     AuditProgramResult,
     AuditRequestRegistrar,
     AuditResponse,
+    TCCourse,
 )
+from backend.modules.courses.degree_audit.service import DegreeAuditService
 from backend.modules.courses.models.degree_audit import DegreeAuditJob
 from fastapi import HTTPException
 
@@ -60,6 +62,7 @@ class FakeRepo:
             summary=payload["summary"],
             warnings=payload["warnings"],
             csv_base64=payload["csv_base64"],
+            unmapped_tc_courses=payload["unmapped_tc_courses"],
         )
 
 
@@ -91,14 +94,7 @@ class FakeDegreeAudit:
         }
 
     def audit_response_from_row(self, row) -> AuditResponse:
-        parsed = json.loads(row.major)
-        return AuditResponse(
-            year=row.admission_year,
-            majors=parsed.get("majors", []),
-            minors=parsed.get("minors", []),
-            audits=[AuditProgramResult(**item) for item in row.results],
-            csv_base64=row.csv_base64,
-        )
+        return DegreeAuditService.audit_response_from_row(row)
 
 
 class FakeEnqueuer:
@@ -241,8 +237,9 @@ async def test_started_and_completion_callbacks_persist_result(service_and_fakes
         year="2025",
         majors=["Computer Science"],
         minors=["History"],
-        audits=[],
+        audits=[AuditProgramResult(name="Computer Science", type="major", results=[])],
         csv_base64="",
+        unmapped_tc_courses=[TCCourse(code="23125c", title="Directed Study", credits=6.0)],
     )
     result_holder[created.id] = {
         "job_id": created.id,
@@ -254,11 +251,13 @@ async def test_started_and_completion_callbacks_persist_result(service_and_fakes
     assert completed.status == "succeeded"
     assert repo.jobs[created.id].status == "succeeded"
     key = audit_major_key(["Computer Science"], ["History"])
-    assert repo.results[("student-1", "2025", key)] is not None
+    assert repo.results[("student-1", "2025", key)]["unmapped_tc_courses"] == [
+        course.model_dump(mode="json") for course in audit.unmapped_tc_courses
+    ]
     assert deletes == [created.id]
 
     result = await service.get_job_result(student_sub="student-1", job_id=created.id, uow=uow)
-    assert result.year == "2025"
+    assert result.model_dump() == audit.model_dump()
     with pytest.raises(HTTPException) as exc_info:
         await service.get_job_result(student_sub="another-student", job_id=created.id, uow=uow)
     assert exc_info.value.status_code == 404
