@@ -35,6 +35,7 @@ class DegreeAuditResult(Base):
     summary = Column(JSONB, nullable=True)
     warnings = Column(JSONB, nullable=False, server_default=text("'[]'::jsonb"))
     csv_base64 = Column(String, nullable=True)
+    unmapped_tc_courses = Column(JSONB, nullable=False, server_default=text("'[]'::jsonb"))
     created_at = Column(DateTime(timezone=True), nullable=False, server_default=text("NOW()"))
     updated_at = Column(
         DateTime(timezone=True), nullable=False, server_default=text("NOW()"), onupdate=utc_now

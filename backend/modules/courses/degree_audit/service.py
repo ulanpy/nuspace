@@ -457,6 +457,9 @@ class DegreeAuditService:
             minors=minors,
             audits=audits,
             csv_base64=row.csv_base64,
+            unmapped_tc_courses=[
+                TCCourse.model_validate(course) for course in row.unmapped_tc_courses or []
+            ],
         )
 
     # --- Admin CRUD (requirements) -------------------------------------------

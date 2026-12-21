@@ -218,4 +218,7 @@ def audit_result_payload(response: AuditResponse) -> dict:
         summary=None,
         warnings=[],
         csv_base64=response.csv_base64,
+        unmapped_tc_courses=[
+            course.model_dump(mode="json") for course in response.unmapped_tc_courses
+        ],
     )
