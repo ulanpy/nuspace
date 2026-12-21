@@ -363,6 +363,28 @@ jobs:
             --project="$DEPLOY_GCP_PROJECT"
           echo "Updated channel-poll-job to $CLOUD_RUN_IMAGE"
 
+      - name: Update degree-audit worker Cloud Run service image
+        run: |
+          # Keep the async degree-audit worker on the FastAPI image. The service
+          # must already exist (terraform apply); image updates are ignored by Terraform.
+          if ! current_service=$(gcloud run services describe degree-audit-worker \
+            --region=europe-central2 \
+            --project="$DEPLOY_GCP_PROJECT" \
+            --format=json 2>/dev/null); then
+            echo "degree-audit-worker not found in $DEPLOY_GCP_PROJECT (apply terraform first); skipping image update"
+            exit 0
+          fi
+          if jq -e --arg image "$CLOUD_RUN_IMAGE" '
+            .spec.template.spec.containers[0].image == $image
+          ' <<< "$current_service" >/dev/null; then
+            exit 0
+          fi
+          gcloud run services update degree-audit-worker \
+            --image="$CLOUD_RUN_IMAGE" \
+            --region=europe-central2 \
+            --project="$DEPLOY_GCP_PROJECT"
+          echo "Updated degree-audit-worker to $CLOUD_RUN_IMAGE"
+
       - name: Get VM information and Docker credentials from Secret Manager
         id: secrets
         run: |

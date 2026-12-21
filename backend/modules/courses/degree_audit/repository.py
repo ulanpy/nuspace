@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import List, Optional
 
 from backend.modules.courses.models.degree_audit import (
+    DegreeAuditJob,
     DegreeAuditProgram,
     DegreeAuditResult,
     DegreeAuditYear,
@@ -257,6 +258,36 @@ class DegreeAuditRepository:
             stmt = stmt.where(DegreeAuditResult.major == major)
         stmt = stmt.order_by(DegreeAuditResult.updated_at.desc())
         result = await self.db_session.execute(stmt)
+        return result.scalars().first()
+
+    # --- Async audit jobs ---------------------------------------------------
+
+    async def add_job(self, job: DegreeAuditJob) -> None:
+        self.db_session.add(job)
+
+    async def get_job(
+        self, job_id: str, *, student_sub: Optional[str] = None, for_update: bool = False
+    ) -> Optional[DegreeAuditJob]:
+        stmt = select(DegreeAuditJob).where(DegreeAuditJob.id == job_id)
+        if student_sub is not None:
+            stmt = stmt.where(DegreeAuditJob.student_sub == student_sub)
+        if for_update:
+            stmt = stmt.with_for_update()
+        result = await self.db_session.execute(stmt)
+        return result.scalars().first()
+
+    async def get_active_job(
+        self, *, student_sub: str, request_hash: str
+    ) -> Optional[DegreeAuditJob]:
+        result = await self.db_session.execute(
+            select(DegreeAuditJob)
+            .where(
+                DegreeAuditJob.student_sub == student_sub,
+                DegreeAuditJob.request_hash == request_hash,
+                DegreeAuditJob.status.in_(("queued", "running")),
+            )
+            .order_by(DegreeAuditJob.created_at.desc())
+        )
         return result.scalars().first()
 
     # --- Transaction helpers -------------------------------------------------

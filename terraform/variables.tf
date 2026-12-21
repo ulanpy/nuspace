@@ -271,3 +271,45 @@ variable "telegram_alert_chat_id" {
   type        = string
   default     = ""
 }
+
+variable "degree_audit_bucket_name" {
+  description = "Private temp bucket for async degree-audit input/result bundles (defaults to <project>-degree-audit-tmp)"
+  type        = string
+  default     = ""
+}
+
+variable "degree_audit_queue_name" {
+  description = "Cloud Tasks queue for async degree-audit jobs"
+  type        = string
+  default     = "degree-audit"
+}
+
+variable "degree_audit_worker_service_name" {
+  description = "Cloud Run service name for the degree-audit worker"
+  type        = string
+  default     = "degree-audit-worker"
+}
+
+variable "degree_audit_worker_image" {
+  description = "Container image for the degree-audit worker service (same backend image as fastapi)"
+  type        = string
+  default     = "kamikadze24/fastapi:latest"
+}
+
+variable "degree_audit_worker_account_id" {
+  description = "Service account ID for the degree-audit worker runtime"
+  type        = string
+  default     = "nuspace-degree-audit-worker"
+}
+
+variable "degree_audit_task_account_id" {
+  description = "Service account ID used by Cloud Tasks OIDC tokens to invoke the degree-audit worker"
+  type        = string
+  default     = "nuspace-degree-audit-invoker"
+}
+
+variable "degree_audit_api_base_url" {
+  description = "Public API base URL the worker uses for completion callbacks"
+  type        = string
+  default     = "https://nuspace.kz"
+}

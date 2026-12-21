@@ -104,3 +104,28 @@ output "channel_poll_gcs_prefix" {
   value       = format("gs://%s/telegram/", var.media_bucket_name)
   description = "GCS prefix the channel poll job writes (telegram/<channel>/result.json) and FastAPI indexes"
 }
+
+output "degree_audit_bucket_name" {
+  value       = google_storage_bucket.degree_audit_tmp.name
+  description = "Private GCS bucket for async degree-audit job bundles"
+}
+
+output "degree_audit_queue_name" {
+  value       = google_cloud_tasks_queue.degree_audit.name
+  description = "Cloud Tasks queue for async degree-audit jobs"
+}
+
+output "degree_audit_worker_url" {
+  value       = google_cloud_run_v2_service.degree_audit_worker.uri
+  description = "Cloud Run URL of the degree-audit worker"
+}
+
+output "degree_audit_worker_service_account" {
+  value       = google_service_account.degree_audit_worker.email
+  description = "Runtime service account of the degree-audit worker"
+}
+
+output "degree_audit_task_service_account" {
+  value       = google_service_account.degree_audit_task.email
+  description = "OIDC service account used by Cloud Tasks to invoke the degree-audit worker"
+}

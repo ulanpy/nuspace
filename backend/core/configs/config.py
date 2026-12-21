@@ -69,6 +69,18 @@ class Config(BaseSettings):
     GEMINI_EMBEDDING_LOCATION: str = "europe-central2"
     GEMINI_EMBEDDING_MODEL: str = "gemini-embedding-001"
     GEMINI_USE_ENTERPRISE: bool | None = None
+    # Async degree audit (Cloud Tasks → Cloud Run worker → GCS handoff).
+    # Bucket defaults to "<project>-degree-audit-tmp" when empty; the worker URL
+    # is a Terraform output and must be supplied by the deployment environment.
+    DEGREE_AUDIT_BUCKET_NAME: str = ""
+    DEGREE_AUDIT_TASKS_QUEUE: str = "degree-audit"
+    DEGREE_AUDIT_TASKS_LOCATION: str = "europe-central2"
+    DEGREE_AUDIT_WORKER_URL: str = ""
+    DEGREE_AUDIT_TASK_SERVICE_ACCOUNT: str = ""
+    DEGREE_AUDIT_WORKER_SERVICE_ACCOUNT: str = ""
+    DEGREE_AUDIT_CALLBACK_AUDIENCE: str = ""
+    DEGREE_AUDIT_DISPATCH_DEADLINE_SECONDS: int = 300
+    DEGREE_AUDIT_JOB_STALE_SECONDS: int = 3600
     # Header mapping for easy reference when setting values
     GCS_METADATA_HEADERS: dict = {
         "filename": "x-goog-meta-filename",

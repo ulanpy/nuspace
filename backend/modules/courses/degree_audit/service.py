@@ -5,17 +5,18 @@ import json
 from typing import Dict, List, Optional, Tuple
 
 from backend.core.database.uow import UnitOfWork
+from backend.modules.courses.degree_audit.audit_core import (
+    apply_tc_mappings,
+    audit_major_key,
+    audit_result_payload,
+    run_audits_with_requirements,
+    serialize_requirement,
+)
 from backend.modules.courses.degree_audit.degree_audit import (
     Requirement,
-    apply_transfer_credit_mappings,
-    audit_results_to_csv_string,
-    audit_transcript,
-    compute_credit_summary,
     encode_must_have_cell,
     encode_option_cell,
     expand_except_cell,
-    format_credit,
-    list_transfer_credit_lines,
 )
 from backend.modules.courses.degree_audit.repository import DegreeAuditRepository
 from backend.modules.courses.degree_audit.schemas import (
@@ -280,19 +281,17 @@ class DegreeAuditService:
     def _transcript_with_tc_mappings(
         self, transcript: Transcript, tc_mappings: List[TCMapping]
     ) -> Tuple[Transcript, List[TCCourse]]:
-        if tc_mappings:
-            work = apply_transfer_credit_mappings(transcript, tc_mappings)
-        else:
-            work = transcript
-        unmapped = [
-            TCCourse(code=c, title=t, credits=cr) for c, t, cr in list_transfer_credit_lines(work)
-        ]
-        return work, unmapped
+        return apply_tc_mappings(transcript, tc_mappings)
 
-    async def _fetch_transcript_from_registrar(self, username: str, password: str) -> Transcript:
+    async def fetch_registrar_transcript_pdf(self, username: str, password: str) -> bytes:
+        """Download the unofficial transcript PDF while the API handles credentials.
+
+        The password stays in this process: async jobs receive only the fetched PDF
+        in their GCS input bundle, never the registrar credentials.
+        """
         try:
             async with self._client_factory() as client:
-                pdf_bytes = await client.fetch_unofficial_transcript_pdf(username, password)
+                return await client.fetch_unofficial_transcript_pdf(username, password)
         except ValueError as exc:
             if str(exc) == "Invalid registrar credentials":
                 raise HTTPException(
@@ -309,6 +308,8 @@ class DegreeAuditService:
                 detail=exc.detail,
             ) from exc
 
+    async def _fetch_transcript_from_registrar(self, username: str, password: str) -> Transcript:
+        pdf_bytes = await self.fetch_registrar_transcript_pdf(username, password)
         try:
             return parse_transcript_bytes(_normalize_pdf_bytes(pdf_bytes))
         except Exception:
@@ -316,6 +317,30 @@ class DegreeAuditService:
                 status_code=status.HTTP_502_BAD_GATEWAY,
                 detail="invalid_transcript_pdf",
             )
+
+    async def load_requirement_snapshot(
+        self, repo: DegreeAuditRepository, *, year: str, majors: List[str], minors: List[str]
+    ) -> dict:
+        """Serialize the current requirements for the worker's DB-free computation."""
+        major_requirements = {
+            major: [
+                serialize_requirement(requirement)
+                for requirement in await self._load(
+                    repo, program_type="major", program_name=major, year=year
+                )
+            ]
+            for major in majors
+        }
+        minor_requirements = {
+            minor: [
+                serialize_requirement(requirement)
+                for requirement in await self._load(
+                    repo, program_type="minor", program_name=minor, year=None
+                )
+            ]
+            for minor in minors
+        }
+        return {"majors": major_requirements, "minors": minor_requirements}
 
     async def _run_audits(
         self,
@@ -326,85 +351,25 @@ class DegreeAuditService:
         minors: List[str],
         repo: DegreeAuditRepository,
     ) -> AuditResponse:
-        audits = []
-        csv_b64 = None
-
-        for major in majors:
-            requirements = await self._load(
+        major_requirements = {
+            major: await self._load(
                 repo, program_type="major", program_name=major, year=year
             )
-            audit_results = audit_transcript(transcript, requirements, expected_major=major)
-            summary_raw = compute_credit_summary(transcript, requirements, audit_results)
-
-            results_out = [
-                AuditRequirementResult(
-                    course_code=res.requirement.course_code,
-                    course_name=res.requirement.course_name,
-                    credits_required=format_credit(res.requirement.credits_need),
-                    min_grade=res.requirement.min_grade,
-                    status=res.status,
-                    used_courses="; ".join(res.used_courses),
-                    credits_applied=format_credit(res.credits_applied),
-                    credits_remaining=format_credit(res.credits_remaining),
-                    note=res.note or res.requirement.comments,
-                )
-                for res in audit_results
-            ]
-            summary = AuditSummary(**summary_raw) if summary_raw else None
-
-            if csv_b64 is None:
-                csv_data = audit_results_to_csv_string(audit_results, summary=summary_raw)
-                csv_b64 = base64.b64encode(csv_data.encode("utf-8")).decode("ascii")
-
-            audits.append(
-                AuditProgramResult(
-                    name=major,
-                    type="major",
-                    results=results_out,
-                    summary=summary,
-                    warnings=[],
-                )
-            )
-
-        for minor in minors:
-            requirements = await self._load(
+            for major in majors
+        }
+        minor_requirements = {
+            minor: await self._load(
                 repo, program_type="minor", program_name=minor, year=None
             )
-            audit_results = audit_transcript(transcript, requirements, expected_major=minor)
-            summary_raw = compute_credit_summary(transcript, requirements, audit_results)
-
-            results_out = [
-                AuditRequirementResult(
-                    course_code=res.requirement.course_code,
-                    course_name=res.requirement.course_name,
-                    credits_required=format_credit(res.requirement.credits_need),
-                    min_grade=res.requirement.min_grade,
-                    status=res.status,
-                    used_courses="; ".join(res.used_courses),
-                    credits_applied=format_credit(res.credits_applied),
-                    credits_remaining=format_credit(res.credits_remaining),
-                    note=res.note or res.requirement.comments,
-                )
-                for res in audit_results
-            ]
-            summary = AuditSummary(**summary_raw) if summary_raw else None
-
-            audits.append(
-                AuditProgramResult(
-                    name=minor,
-                    type="minor",
-                    results=results_out,
-                    summary=summary,
-                    warnings=[],
-                )
-            )
-
-        return AuditResponse(
+            for minor in minors
+        }
+        return run_audits_with_requirements(
+            transcript,
             year=year,
             majors=majors,
             minors=minors,
-            audits=audits,
-            csv_base64=csv_b64,
+            major_requirements=major_requirements,
+            minor_requirements=minor_requirements,
         )
 
     async def _save_result(
@@ -417,13 +382,8 @@ class DegreeAuditService:
         minors: List[str],
         response: AuditResponse,
     ) -> None:
-        major_key = json.dumps({"majors": majors, "minors": minors}, sort_keys=True)
-        payload = dict(
-            results=[r.model_dump() for r in response.audits],
-            summary=None,
-            warnings=[],
-            csv_base64=response.csv_base64,
-        )
+        major_key = audit_major_key(majors, minors)
+        payload = audit_result_payload(response)
         async with uow:
             repo = uow.get_repo(DegreeAuditRepository)
             await repo.upsert_audit_result(
@@ -440,13 +400,29 @@ class DegreeAuditService:
         uow: UnitOfWork,
         year: Optional[str] = None,
         major: Optional[str] = None,
+        majors: Optional[List[str]] = None,
+        minors: Optional[List[str]] = None,
     ) -> Optional[AuditResponse]:
         async with uow:
             repo = uow.get_repo(DegreeAuditRepository)
-            row = await repo.latest_audit_result(student_sub=student_sub, year=year, major=major)
+            if majors is not None or minors is not None:
+                if not year:
+                    return None
+                row = await repo.get_audit_result(
+                    student_sub=student_sub,
+                    admission_year=year,
+                    major=audit_major_key(majors or [], minors or []),
+                )
+            else:
+                row = await repo.latest_audit_result(
+                    student_sub=student_sub, year=year, major=major
+                )
         if not row:
             return None
+        return self.audit_response_from_row(row)
 
+    @staticmethod
+    def audit_response_from_row(row) -> AuditResponse:
         try:
             parsed = json.loads(row.major)
             majors = parsed.get("majors", [])
@@ -798,6 +774,11 @@ class DegreeAuditService:
             ),
             raw_excepts=list(source.raw_excepts) if source.raw_excepts is not None else None,
         )
+
+
+def normalize_pdf_bytes(pdf_bytes: bytes) -> bytes:
+    """Public alias for the PDF/base64 normalization used by async jobs."""
+    return _normalize_pdf_bytes(pdf_bytes)
 
 
 def _normalize_pdf_bytes(pdf_bytes: bytes) -> bytes:

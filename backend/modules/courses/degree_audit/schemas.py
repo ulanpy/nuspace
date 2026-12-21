@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import datetime
 from typing import List, Optional
 
 from pydantic import BaseModel, Field, field_validator
@@ -87,6 +88,16 @@ class AuditRequestPDF(BaseModel):
         if len(value) > max_bytes:
             raise ValueError("pdf_file_too_large")
         return value
+
+
+class DegreeAuditJobResponse(BaseModel):
+    id: str
+    status: str
+    source: str
+    created_at: datetime
+    started_at: Optional[datetime] = None
+    finished_at: Optional[datetime] = None
+    error: Optional[str] = None
 
 
 class CatalogYear(BaseModel):

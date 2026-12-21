@@ -104,3 +104,10 @@ resource "google_project_service" "iap_api" {
   service            = "iap.googleapis.com"
   disable_on_destroy = false
 }
+
+# Enable Cloud Tasks for asynchronous degree-audit jobs.
+resource "google_project_service" "cloudtasks_api" {
+  project            = var.project_id
+  service            = "cloudtasks.googleapis.com"
+  disable_on_destroy = false
+}

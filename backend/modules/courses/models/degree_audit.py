@@ -141,3 +141,43 @@ class DegreeAuditProgram(Base):
     updated_at = Column(
         DateTime(timezone=True), nullable=False, server_default=text("NOW()"), onupdate=utc_now
     )
+
+
+class DegreeAuditJob(Base):
+    """One queued asynchronous degree-audit computation.
+
+    The row is owned by the API process; the Cloud Run worker never connects to
+    Postgres. Input artifacts live under a private GCS prefix, and the worker
+    reports progress/completion through OIDC-authenticated API callbacks.
+    """
+
+    __tablename__ = "degree_audit_jobs"
+    __table_args__ = (
+        Index("ix_degree_audit_jobs_status_created", "status", "created_at"),
+        Index(
+            "uq_degree_audit_jobs_active_request",
+            "student_sub",
+            "request_hash",
+            unique=True,
+            postgresql_where=text("status IN ('queued', 'running')"),
+        ),
+    )
+
+    id = Column(String(36), primary_key=True)
+    student_sub = Column(
+        String, ForeignKey("users.sub", ondelete="CASCADE"), nullable=False, index=True
+    )
+    source = Column(String(16), nullable=False)  # "registrar" | "pdf"
+    status = Column(String(16), nullable=False, server_default=text("'queued'"))
+    admission_year = Column(String(16), nullable=False)
+    majors = Column(JSONB, nullable=False, server_default=text("'[]'::jsonb"))
+    minors = Column(JSONB, nullable=False, server_default=text("'[]'::jsonb"))
+    request_hash = Column(String(64), nullable=False)
+    input_prefix = Column(String(256), nullable=False)
+    error_code = Column(String(64), nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=text("NOW()"))
+    started_at = Column(DateTime(timezone=True), nullable=True)
+    finished_at = Column(DateTime(timezone=True), nullable=True)
+    updated_at = Column(
+        DateTime(timezone=True), nullable=False, server_default=text("NOW()"), onupdate=utc_now
+    )

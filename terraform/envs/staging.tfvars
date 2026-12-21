@@ -48,3 +48,7 @@ media_migration_region = "europe-central2"
 
 # WIF: GitHub repo allowed to impersonate (format: owner/repo)
 github_repository = "ulanpy/nuspace"
+
+degree_audit_worker_image = "europe-central2-docker.pkg.dev/nuspace-staging/nuspace-staging-images/fastapi@sha256:f7dc2548a219b864c382d35eadeee2148f681f41564692b6b42e1a8e1964c24c"
+
+degree_audit_api_base_url = "https://stage.nuspace.kz"

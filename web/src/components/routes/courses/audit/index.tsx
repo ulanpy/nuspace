@@ -28,7 +28,11 @@ import {
   transferCreditMappingRows,
 } from "@/lib/courses/audit"
 import { registrarErrorMessage } from "@/lib/courses"
-import type { AuditResponse, TransferCreditMapping } from "@/lib/courses"
+import type {
+  AuditResponse,
+  DegreeAuditJob,
+  TransferCreditMapping,
+} from "@/lib/courses"
 import type { TransferCreditMappingRow } from "@/lib/courses/audit"
 import { Page } from "@/components/shared/page"
 import { EmptyState, QueryBoundary } from "@/components/shared/query/boundary"
@@ -159,16 +163,17 @@ export function DegreeAuditScreen({
   const [usePdf, setUsePdf] = useState(false)
   const [auditError, setAuditError] = useState<unknown>(null)
   const [latestResult, setLatestResult] = useState<AuditResponse | null>(null)
+  const [jobStatus, setJobStatus] = useState<DegreeAuditJob | null>(null)
   const [mappingRows, setMappingRows] = useState<TransferCreditMappingRow[]>([])
   const [mappingOpen, setMappingOpen] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
   const pendingAudit = useRef<PendingAuditInput | null>(null)
 
   const catalog = useQuery(auditCatalogQueryOptions())
-  const cached = useQuery(cachedAuditQueryOptions(year, majors[0]))
+  const cached = useQuery(cachedAuditQueryOptions(year, majors, minors))
 
-  const registrarAudit = useRegistrarAudit()
-  const transcriptAudit = useTranscriptAudit()
+  const registrarAudit = useRegistrarAudit(setJobStatus)
+  const transcriptAudit = useTranscriptAudit(setJobStatus)
   const resetRegistrarAudit = registrarAudit.reset
   const resetTranscriptAudit = transcriptAudit.reset
 
@@ -177,6 +182,7 @@ export function DegreeAuditScreen({
     // those variables include the password or transcript File.
     resetRegistrarAudit()
     resetTranscriptAudit()
+    setJobStatus(null)
   }, [resetRegistrarAudit, resetTranscriptAudit])
   const resetSensitiveMutationStateRef = useRef(resetSensitiveMutationState)
   useEffect(() => {
@@ -646,6 +652,12 @@ export function DegreeAuditScreen({
                   </form>
                 )}
 
+                <AuditJobProgress
+                  key={jobStatus?.id ?? "idle"}
+                  job={jobStatus}
+                  active={isPending}
+                />
+
                 {auditError !== null && (
                   <p className="text-body text-destructive" role="alert">
                     {registrarErrorMessage(auditError, "running the audit")}
@@ -669,6 +681,43 @@ export function DegreeAuditScreen({
         }}
       />
     </Page>
+  )
+}
+
+function AuditJobProgress({
+  job,
+  active,
+}: {
+  job: DegreeAuditJob | null
+  active: boolean
+}) {
+  const [now, setNow] = useState(() => Date.now())
+
+  useEffect(() => {
+    if (!active || !job) return () => undefined
+    const interval = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => {
+      window.clearInterval(interval)
+    }
+  }, [active, job])
+
+  if (!active || !job || (job.status !== "queued" && job.status !== "running")) {
+    return null
+  }
+
+  const elapsedSeconds = Math.max(
+    0,
+    Math.floor((now - Date.parse(job.created_at)) / 1000)
+  )
+  const minutes = String(Math.floor(elapsedSeconds / 60)).padStart(2, "0")
+  const seconds = String(elapsedSeconds % 60).padStart(2, "0")
+
+  return (
+    <output className="block text-caption text-muted-foreground">
+      {job.status === "queued" ? "Audit queued" : "Running audit"} · {minutes}:
+      {seconds}. Usually this takes 10–30 seconds. You can close this page — the
+      result will be saved.
+    </output>
   )
 }
 

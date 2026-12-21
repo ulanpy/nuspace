@@ -7,14 +7,18 @@ from backend.core.configs.config import config
 from backend.core.database.uow import UnitOfWork
 from backend.modules.auth.dependencies import get_creds_or_401
 from backend.modules.courses.degree_audit.dependencies import (
+    get_degree_audit_job_service,
     get_degree_audit_service,
     require_admin,
+    verify_degree_audit_worker_token,
 )
+from backend.modules.courses.degree_audit.jobs import DegreeAuditJobService
 from backend.modules.courses.degree_audit.schemas import (
     AuditRequestPDF,
     AuditRequestRegistrar,
     AuditResponse,
     CatalogResponse,
+    DegreeAuditJobResponse,
     DegreeAuditProgramAdmin,
     DegreeRequirement,
     DegreeRequirementAdmin,
@@ -27,7 +31,7 @@ from backend.modules.courses.degree_audit.schemas import (
     YearUpsert,
 )
 from backend.modules.courses.degree_audit.service import DegreeAuditService
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 
 router = APIRouter(prefix="/degree-audit", tags=["Degree Audit"])
 
@@ -92,6 +96,112 @@ async def audit_from_pdf(
     )
 
 
+@router.post(
+    "/jobs/registrar",
+    response_model=DegreeAuditJobResponse,
+    summary="Queue degree audit using registrar transcript",
+    status_code=status.HTTP_202_ACCEPTED,
+)
+async def create_registrar_audit_job(
+    payload: AuditRequestRegistrar,
+    creds: Annotated[tuple[dict, dict], Depends(get_creds_or_401)],
+    uow: UnitOfWork = Depends(get_uow),
+    service: DegreeAuditJobService = Depends(get_degree_audit_job_service),
+) -> DegreeAuditJobResponse:
+    username = creds[0]["email"].split("@")[0] if not config.IS_DEBUG else "bauyrzhan.kizatov"
+    return await service.create_registrar_job(
+        student_sub=creds[1]["sub"],
+        username=username,
+        payload=payload,
+        uow=uow,
+    )
+
+
+@router.post(
+    "/jobs/pdf",
+    response_model=DegreeAuditJobResponse,
+    summary="Queue degree audit using an uploaded transcript PDF",
+    status_code=status.HTTP_202_ACCEPTED,
+)
+async def create_pdf_audit_job(
+    payload: AuditRequestPDF,
+    creds: Annotated[tuple[dict, dict], Depends(get_creds_or_401)],
+    uow: UnitOfWork = Depends(get_uow),
+    service: DegreeAuditJobService = Depends(get_degree_audit_job_service),
+) -> DegreeAuditJobResponse:
+    return await service.create_pdf_job(
+        student_sub=creds[1]["sub"],
+        payload=payload,
+        uow=uow,
+    )
+
+
+@router.get(
+    "/jobs/{job_id}",
+    response_model=DegreeAuditJobResponse,
+    summary="Get asynchronous degree audit job status",
+)
+async def get_degree_audit_job(
+    job_id: str,
+    creds: Annotated[tuple[dict, dict], Depends(get_creds_or_401)],
+    uow: UnitOfWork = Depends(get_uow),
+    service: DegreeAuditJobService = Depends(get_degree_audit_job_service),
+) -> DegreeAuditJobResponse:
+    return await service.get_job(
+        student_sub=creds[1]["sub"],
+        job_id=job_id,
+        uow=uow,
+    )
+
+
+@router.get(
+    "/jobs/{job_id}/result",
+    response_model=AuditResponse,
+    summary="Get the result of a completed asynchronous degree audit job",
+)
+async def get_degree_audit_job_result(
+    job_id: str,
+    creds: Annotated[tuple[dict, dict], Depends(get_creds_or_401)],
+    uow: UnitOfWork = Depends(get_uow),
+    service: DegreeAuditJobService = Depends(get_degree_audit_job_service),
+) -> AuditResponse:
+    return await service.get_job_result(
+        student_sub=creds[1]["sub"],
+        job_id=job_id,
+        uow=uow,
+    )
+
+
+@router.post(
+    "/internal/jobs/{job_id}/started",
+    response_model=DegreeAuditJobResponse,
+    summary="Internal: worker started an audit job",
+    include_in_schema=False,
+)
+async def degree_audit_job_started(
+    job_id: str,
+    _claims: Annotated[dict, Depends(verify_degree_audit_worker_token)],
+    uow: UnitOfWork = Depends(get_uow),
+    service: DegreeAuditJobService = Depends(get_degree_audit_job_service),
+) -> DegreeAuditJobResponse:
+    return await service.mark_started(job_id=job_id, uow=uow)
+
+
+@router.post(
+    "/internal/jobs/{job_id}/complete",
+    response_model=DegreeAuditJobResponse,
+    summary="Internal: worker completed an audit job",
+    include_in_schema=False,
+)
+async def degree_audit_job_complete(
+    job_id: str,
+    _claims: Annotated[dict, Depends(verify_degree_audit_worker_token)],
+    uow: UnitOfWork = Depends(get_uow),
+    service: DegreeAuditJobService = Depends(get_degree_audit_job_service),
+) -> DegreeAuditJobResponse:
+    return await service.complete_job(job_id=job_id, uow=uow)
+
+
 @router.get(
     "/requirements",
     response_model=list[DegreeRequirement],
@@ -116,6 +226,8 @@ async def get_degree_requirements(
 async def get_cached_result(
     year: str | None = None,
     major: str | None = None,
+    majors: Annotated[list[str] | None, Query()] = None,
+    minors: Annotated[list[str] | None, Query()] = None,
     _creds: Annotated[tuple[dict, dict], Depends(get_creds_or_401)] = None,
     uow: UnitOfWork = Depends(get_uow),
     service: DegreeAuditService = Depends(get_degree_audit_service),
@@ -125,6 +237,8 @@ async def get_cached_result(
         uow=uow,
         year=year,
         major=major,
+        majors=majors,
+        minors=minors,
     )
 
 
