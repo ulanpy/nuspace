@@ -48,4 +48,4 @@ media_migration_region = "europe-central2"
 # WIF: GitHub repo allowed to impersonate (format: owner/repo)
 github_repository = "ulanpy/nuspace"
 
-degree_audit_worker_image = "europe-central2-docker.pkg.dev/nuspace2025/nuspace-production-images/fastapi@sha256:f09bc35e55c3ed88537af366cdd7712cde48f85a6fc9bdffeaada97468f6d6f5"
+degree_audit_worker_image = "europe-central2-docker.pkg.dev/nuspace2025/nuspace-production-images/fastapi@sha256:efcf9e4d68c5833d4bc5872a4dad870e91dfb0840c781755c13a860412277400"
