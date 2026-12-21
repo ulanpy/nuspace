@@ -30,9 +30,8 @@ resource "google_storage_notification" "bucket_object_finalize" {
   event_types    = ["OBJECT_FINALIZE"]
 }
 
-# Stable prod/staging push subscription (Terraform-managed). Backend also creates
-# gcs-object-created-sub-{ROUTING_PREFIX} at startup for dev tunnels; on prod both
-# may exist — keep this one so apply does not delete the known-good webhook path.
+# Stable prod/staging push subscription (Terraform-managed). The application
+# no longer creates or updates Pub/Sub subscriptions during startup.
 resource "google_pubsub_subscription" "gcs_object_created_push" {
   name  = "${var.subscription_name}-${var.subscription_suffix}"
   topic = google_pubsub_topic.gcs_object_created.name

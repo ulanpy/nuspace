@@ -2,30 +2,20 @@ import json
 import os
 
 from fastapi import FastAPI
-from google.api_core.exceptions import AlreadyExists, NotFound, PermissionDenied
 from google.auth.credentials import with_scopes_if_required
-from google.cloud import pubsub_v1, storage
+from google.cloud import storage
 from google.oauth2 import service_account
 
 from backend.core.configs.config import Config
 
-PUBSUB_SCOPES = ("https://www.googleapis.com/auth/pubsub",)
 
-
-# TODO: This method is not per fastapi app.
-# Hence, should be launched once across entire app.
-# It works currently because we have only one fastapi app AND requests to gcloud are idempotent.
 def setup_gcp(app: FastAPI) -> None:
-    """
-    Sets up Google Cloud Storage and Pub/Sub integration:
-    1. Creates a subscription to the GCS bucket's object change notifications topic
-    2. Configures push delivery to our API endpoint with OIDC authentication
-    3. Enables real-time notifications when files are uploaded to the bucket
+    """Create the GCS client and cache credentials for signed URLs.
 
-    Note for local development: push endpoint set as cloudflared ephemeral tunnel
-    directing to http://nginx:80 (nginx) which then routes to the http://fastapi:8000/api/bucket/gcs-hook
-
-    In production, the push endpoint is set to the real API endpoint (https://nuspace.kz/api/bucket/gcs-hook)
+    Bucket CORS and the Pub/Sub push subscription are Terraform-managed; the app
+    must not mutate shared GCP resources during startup. In production the push
+    subscription calls ``/api/bucket/gcs-hook``; in dev a tunnel can be wired
+    there explicitly when needed.
     """
     config: Config = app.state.config
 
@@ -46,8 +36,11 @@ def setup_gcp(app: FastAPI) -> None:
                 bucket = app.state.storage_client.create_bucket(config.BUCKET_NAME, location="US")
                 print(f"✅ Created emulator bucket: {bucket.name}")
             except Exception as e:
-                print(f"⚠️  Warning: Could not create emulator bucket '{config.BUCKET_NAME}': {e}")
-        # Skip CORS and Pub/Sub setup in emulator mode
+                print(
+                    f"⚠️  Warning: Could not create emulator bucket "
+                    f"'{config.BUCKET_NAME}': {e}"
+                )
+        # CORS, Pub/Sub and the real bucket are Terraform-managed.
         return
 
     # Real GCP setup: rely on Application Default Credentials (ADC)
@@ -96,23 +89,19 @@ def setup_gcp(app: FastAPI) -> None:
             storage_client_project = signing_info.get("project_id") or config.GCP_PROJECT_ID
         except Exception as exc:
             print(
-                "⚠️  Warning: Could not create storage credentials from signing service account info. "
-                f"Falling back to Application Default Credentials. Error: {exc}"
+                "⚠️  Warning: Could not create storage credentials from signing "
+                "service account info. Falling back to Application Default "
+                f"Credentials. Error: {exc}"
             )
             base_credentials = None
             signing_info = None
 
     storage_client_credentials = None
-    pubsub_credentials = None
 
     if base_credentials:
         storage_client_credentials = with_scopes_if_required(
             base_credentials,
             storage.Client.SCOPE,
-        )
-        pubsub_credentials = with_scopes_if_required(
-            base_credentials,
-            PUBSUB_SCOPES,
         )
 
     app.state.storage_client = storage.Client(
@@ -134,70 +123,3 @@ def setup_gcp(app: FastAPI) -> None:
     except Exception as e:
         print(f"⚠️  Warning: Could not cache signing credentials: {e}")
         app.state.signing_credentials = None
-
-    bucket = app.state.storage_client.bucket(config.BUCKET_NAME)
-    bucket.cors = [
-        {
-            "origin": ["*"],
-            "method": ["GET", "POST", "PUT", "OPTIONS"],
-            "responseHeader": list(config.GCS_METADATA_HEADERS.values()),
-            "maxAgeSeconds": 3600,
-        }
-    ]
-    try:
-        bucket.patch()
-        print(f"✅ Set CORS policies for bucket {bucket.name}")
-    except Exception as e:
-        print(f"⚠️  Warning: Could not set CORS policies: {e}")
-        # Don't fail startup, but log the issue
-
-    # Use ADC for Pub/Sub as well
-    client = pubsub_v1.SubscriberClient(credentials=pubsub_credentials)
-    topic_path = client.topic_path(config.GCP_PROJECT_ID, config.GCP_TOPIC_ID)
-    subscription_path = client.subscription_path(
-        project=config.GCP_PROJECT_ID,
-        subscription=f"gcs-object-created-sub-{config.ROUTING_PREFIX}",
-    )
-    try:
-        subscription = client.create_subscription(
-            name=subscription_path,
-            topic=topic_path,
-        )
-        print(f"Subscription created: {subscription.name}")
-    except AlreadyExists:
-        print(f"Subscription already exists: {subscription_path}")
-    except (PermissionDenied, NotFound) as e:
-        print(
-            "⚠️  Warning: Could not create subscription due to permission or missing resource: "
-            f"{e}. Skipping Pub/Sub subscription setup; app will continue to start."
-        )
-        return
-
-    push_config = pubsub_v1.types.PushConfig(  # type: ignore
-        push_endpoint=f"{config.PUBLIC_WEBHOOK_URL}/api/bucket/gcs-hook",
-        oidc_token=pubsub_v1.types.PushConfig.OidcToken(
-            service_account_email=config.PUSH_AUTH_SERVICE_ACCOUNT,
-            audience=config.PUSH_AUTH_AUDIENCE,
-        ),
-    )
-    update_mask = {"paths": ["push_config"]}
-
-    try:
-        response = client.update_subscription(
-            request={
-                "subscription": {
-                    "name": subscription_path,
-                    "push_config": push_config,
-                },
-                "update_mask": update_mask,
-            }
-        )
-        print(f"✅ Updated push endpoint to: {response.push_config.push_endpoint}")
-        print(f"✅ Push auth service account: {config.PUSH_AUTH_SERVICE_ACCOUNT}")
-    except PermissionDenied as e:
-        print(
-            "⚠️  Warning: Could not update push config (OIDC). This typically requires "
-            "roles/iam.serviceAccountTokenCreator on the push service account for the Pub/Sub service agent, "
-            "and roles/pubsub.editor for managing subscriptions. "
-            f"Error: {e}"
-        )

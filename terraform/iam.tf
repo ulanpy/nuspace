@@ -5,7 +5,7 @@ resource "google_service_account" "vm_service_account" {
   depends_on   = [google_project_service.iam_api]
   account_id   = var.vm_account_id
   display_name = "Nuspace VM Service Account"
-  description  = "Service account for VM with bucket access and CORS management permissions"
+  description  = "Service account for the VM and its runtime containers"
 }
 
 # Dedicated SA for GCS V4 signed URLs (upload/download). JSON key lives in Secret Manager;
@@ -24,26 +24,12 @@ resource "google_project_iam_member" "signing_service_account_storage_object_adm
   member  = "serviceAccount:${google_service_account.signing_service_account.email}"
 }
 
-resource "google_project_iam_member" "signing_service_account_pubsub_editor" {
-  project = var.project_id
-  role    = "roles/pubsub.editor"
-  member  = "serviceAccount:${google_service_account.signing_service_account.email}"
-}
-
 # Grant the VM service account Storage Admin role for bucket management (CORS, policies, etc.)
 resource "google_project_iam_member" "storage_admin" {
   project = var.project_id
   role    = "roles/storage.admin"
   member  = "serviceAccount:${google_service_account.vm_service_account.email}"
 }
-
-# Grant the VM service account Pub/Sub Editor role for managing subscriptions
-resource "google_project_iam_member" "pubsub_editor" {
-  project = var.project_id
-  role    = "roles/pubsub.editor"
-  member  = "serviceAccount:${google_service_account.vm_service_account.email}"
-}
-
 
 
 # Create a service account for Ansible deployment
