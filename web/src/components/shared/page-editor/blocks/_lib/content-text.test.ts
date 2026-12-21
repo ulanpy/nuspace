@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { createHash } from "node:crypto"
 import { readFileSync } from "node:fs"
 import { describe, it } from "node:test"
 
@@ -175,14 +176,50 @@ describe("pageContentText", () => {
 })
 
 // Shared with the backend's `test_content_text.py`, so both stay in lockstep.
+// Cases over the length cap carry a small `generate` spec instead of a huge
+// inline document; both test suites expand it the same way at runtime.
+type Generator =
+  | { kind: "repeat_text"; unit: string; count: number; suffix?: string }
+  | { kind: "repeat_items"; unit: string; count: number }
+
+type Fixture = {
+  name: string
+  page_content?: unknown
+  expected?: string
+  generate?: Generator
+  // Lengths are UTF-16 code units (what JS `slice` and the cap count).
+  expected_length?: number
+  expected_sha256?: string
+  expected_head?: string
+  expected_tail?: string
+}
+
+function expand(spec: Generator): unknown {
+  if (spec.kind === "repeat_text") {
+    return { text: spec.unit.repeat(spec.count) + (spec.suffix ?? "") }
+  }
+  return { items: Array<string>(spec.count).fill(spec.unit) }
+}
+
 const fixtures = JSON.parse(
   readFileSync(new URL("./content-text.fixtures.json", import.meta.url), "utf8")
-) as { name: string; page_content: unknown; expected: string }[]
+) as Fixture[]
 
 describe("pageContentText golden fixtures", () => {
   for (const fixture of fixtures) {
     it(fixture.name, () => {
-      assert.equal(pageContentText(fixture.page_content), fixture.expected)
+      if (!fixture.generate) {
+        assert.equal(pageContentText(fixture.page_content), fixture.expected)
+        return
+      }
+      const result = pageContentText(expand(fixture.generate))
+      assert.equal(result.length, fixture.expected_length)
+      assert.equal(
+        createHash("sha256").update(result, "utf8").digest("hex"),
+        fixture.expected_sha256
+      )
+      assert.equal(result.slice(0, 40), fixture.expected_head)
+      assert.equal(result.slice(-40), fixture.expected_tail)
     })
   }
 })
