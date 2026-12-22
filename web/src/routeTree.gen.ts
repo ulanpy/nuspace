@@ -20,6 +20,7 @@ import { Route as AppEventsIndexRouteImport } from './routes/_app/events/index'
 import { Route as PublicAboutIndexRouteImport } from './routes/_public/about/index'
 import { Route as PublicPrivacyIndexRouteImport } from './routes/_public/privacy/index'
 import { Route as PublicTermsIndexRouteImport } from './routes/_public/terms/index'
+import { Route as PublicToolsIndexRouteImport } from './routes/_public/tools/index'
 import { Route as AppAccountMyIndexRouteImport } from './routes/_app/_account/my/index'
 import { Route as AppCoursesAdminDegreeAuditRouteImport } from './routes/_app/courses/admin/degree-audit'
 import { Route as AppCoursesAuditIndexRouteImport } from './routes/_app/courses/audit/index'
@@ -87,6 +88,11 @@ const PublicPrivacyIndexRoute = PublicPrivacyIndexRouteImport.update({
 const PublicTermsIndexRoute = PublicTermsIndexRouteImport.update({
   id: '/terms/',
   path: '/terms/',
+  getParentRoute: () => PublicRouteRoute,
+} as any)
+const PublicToolsIndexRoute = PublicToolsIndexRouteImport.update({
+  id: '/tools/',
+  path: '/tools/',
   getParentRoute: () => PublicRouteRoute,
 } as any)
 const AppAccountMyIndexRoute = AppAccountMyIndexRouteImport.update({
@@ -185,6 +191,7 @@ export interface FileRoutesByFullPath {
   '/about/': typeof PublicAboutIndexRoute
   '/privacy/': typeof PublicPrivacyIndexRoute
   '/terms/': typeof PublicTermsIndexRoute
+  '/tools/': typeof PublicToolsIndexRoute
   '/courses/admin/degree-audit': typeof AppCoursesAdminDegreeAuditRoute
   '/my/': typeof AppAccountMyIndexRoute
   '/courses/audit/': typeof AppCoursesAuditIndexRoute
@@ -209,6 +216,7 @@ export interface FileRoutesByTo {
   '/about': typeof PublicAboutIndexRoute
   '/privacy': typeof PublicPrivacyIndexRoute
   '/terms': typeof PublicTermsIndexRoute
+  '/tools': typeof PublicToolsIndexRoute
   '/courses/admin/degree-audit': typeof AppCoursesAdminDegreeAuditRoute
   '/my': typeof AppAccountMyIndexRoute
   '/courses/audit': typeof AppCoursesAuditIndexRoute
@@ -239,6 +247,7 @@ export interface FileRoutesById {
   '/_public/about/': typeof PublicAboutIndexRoute
   '/_public/privacy/': typeof PublicPrivacyIndexRoute
   '/_public/terms/': typeof PublicTermsIndexRoute
+  '/_public/tools/': typeof PublicToolsIndexRoute
   '/_app/courses/admin/degree-audit': typeof AppCoursesAdminDegreeAuditRoute
   '/_app/_account/my/': typeof AppAccountMyIndexRoute
   '/_app/courses/audit/': typeof AppCoursesAuditIndexRoute
@@ -267,6 +276,7 @@ export interface FileRouteTypes {
     | '/about/'
     | '/privacy/'
     | '/terms/'
+    | '/tools/'
     | '/courses/admin/degree-audit'
     | '/my/'
     | '/courses/audit/'
@@ -291,6 +301,7 @@ export interface FileRouteTypes {
     | '/about'
     | '/privacy'
     | '/terms'
+    | '/tools'
     | '/courses/admin/degree-audit'
     | '/my'
     | '/courses/audit'
@@ -320,6 +331,7 @@ export interface FileRouteTypes {
     | '/_public/about/'
     | '/_public/privacy/'
     | '/_public/terms/'
+    | '/_public/tools/'
     | '/_app/courses/admin/degree-audit'
     | '/_app/_account/my/'
     | '/_app/courses/audit/'
@@ -420,6 +432,13 @@ declare module '@tanstack/react-router' {
       path: '/terms'
       fullPath: '/terms/'
       preLoaderRoute: typeof PublicTermsIndexRouteImport
+      parentRoute: typeof PublicRouteRoute
+    }
+    '/_public/tools/': {
+      id: '/_public/tools/'
+      path: '/tools'
+      fullPath: '/tools/'
+      preLoaderRoute: typeof PublicToolsIndexRouteImport
       parentRoute: typeof PublicRouteRoute
     }
     '/_app/_account/my/': {
@@ -624,6 +643,7 @@ interface PublicRouteRouteChildren {
   PublicAboutIndexRoute: typeof PublicAboutIndexRoute
   PublicPrivacyIndexRoute: typeof PublicPrivacyIndexRoute
   PublicTermsIndexRoute: typeof PublicTermsIndexRoute
+  PublicToolsIndexRoute: typeof PublicToolsIndexRoute
 }
 
 const PublicRouteRouteChildren: PublicRouteRouteChildren = {
@@ -631,6 +651,7 @@ const PublicRouteRouteChildren: PublicRouteRouteChildren = {
   PublicAboutIndexRoute: PublicAboutIndexRoute,
   PublicPrivacyIndexRoute: PublicPrivacyIndexRoute,
   PublicTermsIndexRoute: PublicTermsIndexRoute,
+  PublicToolsIndexRoute: PublicToolsIndexRoute,
 }
 
 const PublicRouteRouteWithChildren = PublicRouteRoute._addFileChildren(

@@ -1,3 +1,5 @@
+import type { StudentTool } from "./types"
+
 const PLANNER_KEYWORDS = [
   "course planning",
   "schedule planner",
@@ -23,9 +25,26 @@ const CALENDAR_EXPORT_KEYWORDS = [
   "ics",
 ] as const
 
-export const STUDENT_TOOLS = [
+export const TOOL_CATEGORIES = [
+  "Course planning",
+  "Registration",
+  "Academic resources",
+] as const
+
+export const STUDENT_TOOLS: readonly StudentTool[] = [
   {
     name: "Course Planner",
+    category: "Course planning",
+    creators: [
+      {
+        name: "@cerebrum101",
+        href: "https://github.com/cerebrum101/courseplanner",
+      },
+    ],
+    screenshot: new URL(
+      "../../assets/student-tools/course-planner.jpg",
+      import.meta.url
+    ).href,
     href: "https://courseplan.vercel.app/",
     logo: new URL(
       "../../assets/student-tools/course-planner.png",
@@ -42,6 +61,12 @@ export const STUDENT_TOOLS = [
   },
   {
     name: "sabaq",
+    category: "Course planning",
+    creators: [
+      { name: "@ieraasyl", href: "https://github.com/ieraasyl/sabaq" },
+    ],
+    screenshot: new URL("../../assets/student-tools/sabaq.jpg", import.meta.url)
+      .href,
     href: "https://sabaq.ieraasyl.workers.dev/",
     logo: new URL("../../assets/student-tools/sabaq.png", import.meta.url).href,
     description:
@@ -79,6 +104,17 @@ export const STUDENT_TOOLS = [
   },
   {
     name: "crashed.nu",
+    category: "Course planning",
+    creators: [
+      {
+        name: "@superhooman",
+        href: "https://github.com/superhooman/crashed.nu",
+      },
+    ],
+    screenshot: new URL(
+      "../../assets/student-tools/crashed.jpg",
+      import.meta.url
+    ).href,
     href: "https://crashed.nu/",
     logo: new URL("../../assets/student-tools/crashed.png", import.meta.url)
       .href,
@@ -101,6 +137,8 @@ export const STUDENT_TOOLS = [
   },
   {
     name: "Dormy",
+    category: "Registration",
+    creators: [],
     href: "https://dormy-two.vercel.app/registrar/course-registration",
     logo: new URL("../../assets/student-tools/dormy.svg", import.meta.url).href,
     description:
@@ -116,6 +154,10 @@ export const STUDENT_TOOLS = [
   },
   {
     name: "MOE Syllabi",
+    screenshot: new URL("../../assets/student-tools/moe.jpg", import.meta.url)
+      .href,
+    category: "Academic resources",
+    creators: [{ name: "Student Government Ministry of Education" }],
     href: "https://docs.google.com/spreadsheets/d/1R9a86iwqr7oDo60hZt6WQLPm0EDRXNTu5-r7vt0IKgU/edit?usp=sharing",
     logo: new URL("../../assets/student-tools/moe.png", import.meta.url).href,
     description:
@@ -132,6 +174,14 @@ export const STUDENT_TOOLS = [
   },
   {
     name: "SeatWatch",
+    category: "Registration",
+    creators: [
+      { name: "@dovyjonz", href: "https://github.com/dovyjonz/seatwatch" },
+    ],
+    screenshot: new URL(
+      "../../assets/student-tools/seatwatch.jpg",
+      import.meta.url
+    ).href,
     href: "https://seatwatch.fyi/",
     logo: new URL("../../assets/student-tools/seatwatch.svg", import.meta.url)
       .href,

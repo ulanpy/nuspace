@@ -152,9 +152,12 @@ function StudentToolResults({
 }) {
   return (
     <section aria-label="Student tools" className="space-y-2">
-      <h2 className="text-meta font-medium text-muted-foreground">
-        Student tools
-      </h2>
+      <div className="flex items-center justify-between text-meta">
+        <h2 className="font-medium text-muted-foreground">Student tools</h2>
+        <Link to="/tools" className="text-primary hover:underline">
+          View all tools
+        </Link>
+      </div>
       <ul className="divide-y rounded-lg border">
         {tools.map(({ name, href, logo, description }) => (
           <li key={href}>
