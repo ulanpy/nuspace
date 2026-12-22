@@ -23,6 +23,7 @@ import {
   type SearchResponse,
 } from "@/lib/search"
 
+import { findStudentTools } from "@/lib/student-tools"
 import { sessionQueryOptions } from "@/lib/user"
 
 import { Overview, OverviewSignIn } from "./overview"
@@ -144,6 +145,47 @@ function DestinationCard({ destination }: { destination: Destination }) {
   )
 }
 
+function StudentToolResults({
+  tools,
+}: {
+  tools: ReturnType<typeof findStudentTools>
+}) {
+  return (
+    <section aria-label="Student tools" className="space-y-2">
+      <h2 className="text-meta font-medium text-muted-foreground">
+        Student tools
+      </h2>
+      <ul className="divide-y rounded-lg border">
+        {tools.map(({ name, href, logo, description }) => (
+          <li key={href}>
+            <a
+              href={href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="group flex items-center gap-3 rounded-lg px-4 py-3 hover:bg-muted"
+            >
+              <img src={logo} alt="" className="size-8 shrink-0 rounded-tile" />
+              <span className="flex-1">
+                <span className="block text-title text-primary group-hover:underline">
+                  {name}
+                  <span className="sr-only"> (opens in a new tab)</span>
+                </span>
+                <span className="block text-meta text-muted-foreground">
+                  {description}
+                </span>
+              </span>
+              <ArrowUpRightIcon
+                aria-hidden
+                className="size-4 shrink-0 text-muted-foreground"
+              />
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 function NothingFound({ q, kind }: { q: string; kind?: SearchFilter }) {
   const suggestion = emptySuggestion(q, kind)
   return (
@@ -186,6 +228,9 @@ export function Results({ q, kind }: { q: string; kind?: SearchFilter }) {
     ? undefined
     : destinationFor(q, window.location.hostname)
 
+  const tools = kind ? [] : findStudentTools(q)
+  const directCount = tools.length + (destination ? 1 : 0)
+
   let body
   if (query.isPending) {
     body = <SkeletonLines count={4} />
@@ -199,16 +244,16 @@ export function Results({ q, kind }: { q: string; kind?: SearchFilter }) {
       />
     )
   } else if (results.length === 0) {
-    // The destination card is the answer; "nothing found" under it would contradict it.
-    body = destination ? null : (
-      <Overview
-        q={q}
-        seed={overviewSeed}
-        viewerSub={viewerSub}
-        results={results}
-        fallback={<NothingFound q={q} kind={kind} />}
-      />
-    )
+    body =
+      directCount > 0 ? null : (
+        <Overview
+          q={q}
+          seed={overviewSeed}
+          viewerSub={viewerSub}
+          results={results}
+          fallback={<NothingFound q={q} kind={kind} />}
+        />
+      )
   } else {
     body = (
       <>
@@ -255,11 +300,14 @@ export function Results({ q, kind }: { q: string; kind?: SearchFilter }) {
         {query.isError && !query.data
           ? "Search is unavailable"
           : first
-            ? countLine(first.estimated_total)
+            ? countLine(first.estimated_total + directCount)
             : " "}
       </p>
       {destination ? <DestinationCard destination={destination} /> : null}
-      {query.isSuccess && session === null && <OverviewSignIn />}
+      {tools.length > 0 && <StudentToolResults tools={tools} />}
+      {query.isSuccess &&
+        session === null &&
+        (results.length > 0 || directCount === 0) && <OverviewSignIn />}
       {body}
     </div>
   )
