@@ -42,7 +42,7 @@ export const STUDENT_TOOLS: readonly StudentTool[] = [
       },
     ],
     screenshot: new URL(
-      "../../assets/student-tools/course-planner.jpg",
+      "../../assets/student-tools/course-planner.webp",
       import.meta.url
     ).href,
     href: "https://courseplan.vercel.app/",
@@ -65,8 +65,10 @@ export const STUDENT_TOOLS: readonly StudentTool[] = [
     creators: [
       { name: "@ieraasyl", href: "https://github.com/ieraasyl/sabaq" },
     ],
-    screenshot: new URL("../../assets/student-tools/sabaq.jpg", import.meta.url)
-      .href,
+    screenshot: new URL(
+      "../../assets/student-tools/sabaq.webp",
+      import.meta.url
+    ).href,
     href: "https://sabaq.ieraasyl.workers.dev/",
     logo: new URL("../../assets/student-tools/sabaq.png", import.meta.url).href,
     description:
@@ -112,7 +114,7 @@ export const STUDENT_TOOLS: readonly StudentTool[] = [
       },
     ],
     screenshot: new URL(
-      "../../assets/student-tools/crashed.jpg",
+      "../../assets/student-tools/crashed.webp",
       import.meta.url
     ).href,
     href: "https://crashed.nu/",
@@ -154,7 +156,7 @@ export const STUDENT_TOOLS: readonly StudentTool[] = [
   },
   {
     name: "MOE Syllabi",
-    screenshot: new URL("../../assets/student-tools/moe.jpg", import.meta.url)
+    screenshot: new URL("../../assets/student-tools/moe.webp", import.meta.url)
       .href,
     category: "Academic resources",
     creators: [{ name: "Student Government Ministry of Education" }],
@@ -179,7 +181,7 @@ export const STUDENT_TOOLS: readonly StudentTool[] = [
       { name: "@dovyjonz", href: "https://github.com/dovyjonz/seatwatch" },
     ],
     screenshot: new URL(
-      "../../assets/student-tools/seatwatch.jpg",
+      "../../assets/student-tools/seatwatch.webp",
       import.meta.url
     ).href,
     href: "https://seatwatch.fyi/",
