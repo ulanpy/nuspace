@@ -109,6 +109,12 @@ export function Launcher() {
               </DropdownMenuItem>
             ))}
           </div>
+          <DropdownMenuItem
+            render={<Link to="/tools" />}
+            className="mt-1 justify-center text-primary"
+          >
+            View all tools
+          </DropdownMenuItem>
         </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>

@@ -1,0 +1,59 @@
+name: Submit a student tool
+description: Suggest a tool for the Nuspace directory.
+title: "[Student tool] "
+body:
+  - type: markdown
+    attributes:
+      value: Maintainers review each submission before listing it. This issue is public. Only share public contact details and screenshots free of personal data.
+  - type: input
+    id: tool
+    attributes:
+      label: Tool name
+    validations:
+      required: true
+  - type: input
+    id: website
+    attributes:
+      label: Website URL
+      placeholder: https://example.org
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What can students do with this tool?
+    validations:
+      required: true
+  - type: dropdown
+    id: category
+    attributes:
+      label: Category
+      options:
+        - Course planning
+        - Registration
+        - Academic resources
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: creators
+    attributes:
+      label: Creators or organizations
+      description: Include the names and any public profile links to display.
+    validations:
+      required: true
+  - type: input
+    id: contact
+    attributes:
+      label: Public contact link or GitHub handle
+    validations:
+      required: true
+  - type: input
+    id: repository
+    attributes:
+      label: GitHub repository URL
+  - type: textarea
+    id: screenshot
+    attributes:
+      label: Screenshot
+      description: Attach an image you have permission to share on Nuspace.
