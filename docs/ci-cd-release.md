@@ -37,8 +37,7 @@ gh workflow run "Deploy production" --ref main -f release=<full-commit-sha>
 - downloads the release manifest and frontend archive from the GitHub release;
 - copies the FastAPI digest into the target environment's Artifact Registry
   when it is not already there;
-- uploads the same frontend archive into the target environment's own bucket
-  under the manifest's content key;
+- passes the downloaded frontend archive to Ansible, which unpacks it on the VM;
 - updates the Cloud Run jobs/worker by digest and runs Ansible on the VM using
   the manifest's pinned `postgres-walg` and backup image digests.
 

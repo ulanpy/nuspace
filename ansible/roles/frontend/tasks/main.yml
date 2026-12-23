@@ -1,6 +1,6 @@
 ---
 - name: Determine whether the frontend artifact is deployed
-  when: frontend_artifact_uri | default('') | length > 0
+  when: frontend_artifact_path | default('') | length > 0
   block:
     - name: Read the deployed frontend artifact identity
       ansible.builtin.command:
@@ -21,22 +21,19 @@
         frontend_rollout_needed: >-
           {{
             not frontend_current_index.stat.exists
-            or frontend_current_artifact.stdout | trim != frontend_artifact_uri
+            or frontend_current_artifact.stdout | trim != (frontend_artifact_identity | default(frontend_artifact_path))
           }}
 
 - name: Install the pinned frontend artifact
   when: frontend_rollout_needed | default(false) | bool
   block:
-    - name: Download the frontend archive to the Ansible controller
-      ansible.builtin.command:
-        argv:
-          - gcloud
-          - storage
-          - cp
-          - "{{ frontend_artifact_uri }}"
-          - "{{ frontend_download_path }}"
+    - name: Verify the frontend release archive is on the controller
+      ansible.builtin.stat:
+        path: "{{ frontend_artifact_path }}"
       delegate_to: localhost
       become: false
+      register: frontend_release_archive
+      failed_when: not (frontend_release_archive.stat.exists | default(false))
 
     - name: Create a staging directory for the frontend archive
       ansible.builtin.tempfile:
@@ -46,7 +43,7 @@
 
     - name: Unpack the archive into the staging directory
       ansible.builtin.unarchive:
-        src: "{{ frontend_download_path }}"
+        src: "{{ frontend_artifact_path }}"
         dest: "{{ frontend_staging.path }}"
         remote_src: false
 
@@ -100,7 +97,7 @@
 - name: Record the frontend artifact after a successful reload
   ansible.builtin.copy:
     dest: "/home/{{ ansible_user }}/nuspace/web/.frontend-artifact"
-    content: "{{ frontend_artifact_uri }}\n"
+    content: "{{ frontend_artifact_identity | default(frontend_artifact_path) }}\n"
     owner: "{{ ansible_user }}"
     group: "{{ ansible_user }}"
     mode: '0644'

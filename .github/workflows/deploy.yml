@@ -147,36 +147,6 @@ jobs:
           fi
           gcloud config set project "$DEPLOY_GCP_PROJECT"
 
-      - name: Upload frontend release artifact
-        id: frontend
-        shell: bash
-        run: |
-          uri="gs://$DEPLOY_GCP_PROJECT-frontend-artifacts/frontend/${FRONTEND_KEY}.tar.gz"
-          if ! gcloud storage cp --if-generation-match=0 "$RUNNER_TEMP/release/frontend.tar.gz" "$uri"; then
-            gcloud storage objects describe "$uri" >/dev/null
-          fi
-          generation=$(gcloud storage objects describe "$uri" --format='value(generation)')
-          if [[ ! "$generation" =~ ^[0-9]+$ ]]; then
-            echo "No valid generation for $uri" >&2
-            exit 1
-          fi
-          echo "uri=$uri" >> "$GITHUB_OUTPUT"
-          echo "generation=$generation" >> "$GITHUB_OUTPUT"
-
-
-      - name: Pin frontend artifact for deployment
-        env:
-          FRONTEND_URI: ${{ steps.frontend.outputs.uri }}
-          FRONTEND_GENERATION: ${{ steps.frontend.outputs.generation }}
-        shell: bash
-        run: |
-          generation="${FRONTEND_GENERATION:-$(gcloud storage objects describe "$FRONTEND_URI" --format='value(generation)')}"
-          if [[ ! "$generation" =~ ^[0-9]+$ ]]; then
-            echo "No valid generation for $FRONTEND_URI" >&2
-            exit 1
-          fi
-          echo "FRONTEND_ARTIFACT=$FRONTEND_URI#$generation" >> "$GITHUB_ENV"
-
       - name: Log in to Docker Hub
         uses: docker/login-action@v3
         with:
@@ -404,7 +374,7 @@ jobs:
           # Run the Ansible playbook
           cd ansible && ANSIBLE_HOST_KEY_CHECKING=False ansible-playbook playbook.yml \
             --inventory inventory.yml \
-            --extra-vars "fastapi_image=$FASTAPI_IMAGE postgres_walg_image=$POSTGRES_WALG_IMAGE backup_image=$BACKUP_IMAGE allowed_migration_revisions=$MIGRATION_REVISIONS deploy_revision=$RELEASE_SHA ansible_user_var=${{ steps.secrets.outputs.ANSIBLE_USER }} docker_user=${{ steps.secrets.outputs.DOCKER_USERNAME }} docker_pass=${{ steps.secrets.outputs.DOCKER_PASSWORD }} gcp_project=${{ env.DEPLOY_GCP_PROJECT }} github_ref_name=${{ github.ref_name }} backend_changed=true nginx_changed=true redis_changed=true rabbitmq_changed=true prometheus_changed=true grafana_changed=true loki_changed=true alloy_changed=true tempo_changed=true pyroscope_changed=true wg_easy_changed=true meilisearch_changed=true compose_changed=true frontend_artifact_uri='$FRONTEND_ARTIFACT' frontend_download_path='$RUNNER_TEMP/frontend-deploy.tar.gz'"
+            --extra-vars "fastapi_image=$FASTAPI_IMAGE postgres_walg_image=$POSTGRES_WALG_IMAGE backup_image=$BACKUP_IMAGE allowed_migration_revisions=$MIGRATION_REVISIONS deploy_revision=$RELEASE_SHA ansible_user_var=${{ steps.secrets.outputs.ANSIBLE_USER }} docker_user=${{ steps.secrets.outputs.DOCKER_USERNAME }} docker_pass=${{ steps.secrets.outputs.DOCKER_PASSWORD }} gcp_project=${{ env.DEPLOY_GCP_PROJECT }} github_ref_name=${{ github.ref_name }} backend_changed=true nginx_changed=true redis_changed=true rabbitmq_changed=true prometheus_changed=true grafana_changed=true loki_changed=true alloy_changed=true tempo_changed=true pyroscope_changed=true wg_easy_changed=true meilisearch_changed=true compose_changed=true frontend_artifact_path='$RUNNER_TEMP/release/frontend.tar.gz' frontend_artifact_identity='frontend-$FRONTEND_KEY'"
 
       - name: Cleanup OS Login SSH key
         if: always()
