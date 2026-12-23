@@ -169,3 +169,19 @@ resource "google_cloud_run_v2_service_iam_member" "degree_audit_worker_invoker" 
   role     = "roles/run.invoker"
   member   = "serviceAccount:${google_service_account.degree_audit_task.email}"
 }
+
+# The deploy workflow runs as the Ansible service account and updates the worker
+# image after each release.
+resource "google_cloud_run_v2_service_iam_member" "degree_audit_worker_ansible_developer" {
+  project  = var.project_id
+  location = google_cloud_run_v2_service.degree_audit_worker.location
+  name     = google_cloud_run_v2_service.degree_audit_worker.name
+  role     = "roles/run.developer"
+  member   = "serviceAccount:${google_service_account.ansible_service_account.email}"
+}
+
+resource "google_service_account_iam_member" "ansible_act_as_degree_audit_worker" {
+  service_account_id = google_service_account.degree_audit_worker.name
+  role               = "roles/iam.serviceAccountUser"
+  member             = "serviceAccount:${google_service_account.ansible_service_account.email}"
+}

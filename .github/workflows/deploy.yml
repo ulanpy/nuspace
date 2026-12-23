@@ -235,9 +235,13 @@ jobs:
           if ! current_service=$(gcloud run services describe degree-audit-worker \
             --region=europe-central2 \
             --project="$DEPLOY_GCP_PROJECT" \
-            --format=json 2>/dev/null); then
-            echo "degree-audit-worker not found in $DEPLOY_GCP_PROJECT (apply terraform first); skipping image update"
-            exit 0
+            --format=json 2>&1); then
+            if grep -qiE 'not found|NOT_FOUND' <<< "$current_service"; then
+              echo "degree-audit-worker not found in $DEPLOY_GCP_PROJECT (apply terraform first); skipping image update"
+              exit 0
+            fi
+            echo "$current_service" >&2
+            exit 1
           fi
           if jq -e --arg image "$CLOUD_RUN_IMAGE" '
             .spec.template.spec.containers[0].image == $image
