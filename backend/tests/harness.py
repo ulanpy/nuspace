@@ -247,6 +247,14 @@ async def db(app: FastAPI, _database: _Database) -> async_sessionmaker[AsyncSess
         response = await client.delete(f"/indexes/{index['uid']}/documents")
         await meilisearch.wait_for_task(client, response)
 
+    # Rate limits and in-flight leases live in Redis, not in the DB or indexes.
+    # Every viewer fixture reuses the same persona sub, so without this reset
+    # an earlier test can make a later overview return 429 depending on timing.
+    redis = app.state.redis
+    stale_keys = [key async for key in redis.scan_iter(match="search:overview:*")]
+    if stale_keys:
+        await redis.delete(*stale_keys)
+
     return app.state.db_manager.get_session_maker()
 
 
