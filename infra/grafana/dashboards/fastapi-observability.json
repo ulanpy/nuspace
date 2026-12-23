@@ -2977,7 +2977,7 @@
         "type": "loki",
         "uid": "P8E80F9AEF21F6940"
       },
-      "description": "Structured JSON access logs emitted by Nginx for FastAPI only. path is the route template (or [unmatched]); raw_path is the actual URL. Expand a line for status_code, duration_seconds, raw_path, user_sub, and RequestID to open the matching request.",
+      "description": "Structured JSON access logs emitted by Nginx for FastAPI only. path is the route template (or [unmatched]); raw_path is the requested path without its query string. Expand a line for status_code, duration_seconds, raw_path, user_sub, and RequestID to open the matching request.",
       "gridPos": {
         "h": 12,
         "w": 24,
