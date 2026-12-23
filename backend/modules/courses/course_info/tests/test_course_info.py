@@ -295,6 +295,10 @@ async def test_verified_joint_section_shares_a_report_without_merging_courses(
     assert reports[0]["id"] == reports[1]["id"]
     assert reports[0]["joint_course_codes"] == ["ANT 214", "SOC 214"]
     assert reports[2]["joint_course_codes"] == reports[3]["joint_course_codes"] == []
+    # The schedule lists a cross-listed course under both names at once.
+    for code, first in (("SOC 214/ANT 214", "SOC 214"), ("ANT 214/SOC 214", "ANT 214")):
+        detail = await guest.client.get("/api/course-info", params={"code": code})
+        assert detail.json()["code"] == first
     for incomplete_code in ("NUR 212", "NUR 213"):
         missing = await guest.client.get("/api/course-info", params={"code": incomplete_code})
         assert missing.status_code == 404

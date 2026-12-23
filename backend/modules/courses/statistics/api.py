@@ -3,7 +3,7 @@ from typing import Annotated, List, Literal
 from backend.common.dependencies import get_uow
 from backend.core.database.uow import UnitOfWork
 from backend.modules.auth.dependencies import get_creds_or_guest
-from backend.modules.courses.course_info.catalog import Syllabus, normalize_code
+from backend.modules.courses.course_info.catalog import Syllabus, normalize_code, report_codes
 from backend.modules.courses.models import CourseInfo, CourseInfoCode, GradeReport
 from backend.modules.courses.statistics import schemas
 from backend.modules.courses.statistics.course_reports import course_grade_reports
@@ -42,7 +42,10 @@ async def get_course_info(
         course = await session.scalar(
             select(CourseInfo)
             .join(CourseInfoCode, CourseInfoCode.course_info_id == CourseInfo.id)
-            .where(CourseInfoCode.code == normalize_code(code))
+            .where(CourseInfoCode.code.in_(report_codes(code)))
+            # The schedule cross-lists as "WCS 210/ASC 200"; the first name leads.
+            .order_by(CourseInfoCode.code != normalize_code(code.split("/")[0]))
+            .limit(1)
         )
         if course is None:
             raise HTTPException(status_code=404, detail="Course not found")
