@@ -2,6 +2,11 @@ name: Deploy staging
 
 on:
   workflow_dispatch:
+    inputs:
+      release:
+        description: Full commit SHA of a built release
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -9,6 +14,9 @@ permissions:
 
 jobs:
   deploy:
-    if: github.ref == 'refs/heads/dev'
+    if: github.ref == 'refs/heads/main'
     uses: ./.github/workflows/deploy.yml
+    with:
+      environment: staging
+      release: ${{ inputs.release }}
     secrets: inherit

@@ -1,0 +1,71 @@
+# Release workflow
+
+`main` is the only long-lived branch. A push to `main` builds one immutable
+release; deployments are manual and never build images.
+
+## Build
+
+`.github/workflows/build.yml` runs on every push to `main` (and can be
+dispatched manually). It:
+
+- builds the FastAPI image when its `backend/` tree is new, using the
+  branchless tag `kamikadze24/fastapi:backend-<tree>`;
+- builds `postgres-walg` and the backup sidecar by their infra tree;
+- builds the frontend once and packages it as `frontend.tar.gz`;
+- records all Docker image digests, the frontend content key, and the Alembic
+  revision graph in `manifest.json`;
+- publishes the manifest and frontend archive as assets on GitHub release
+  `release-<commit-sha>`.
+
+The release is keyed by the full commit SHA. If that release already exists,
+the build is a no-op. Never overwrite a published release; a rebuild is a new
+commit (and therefore a new release).
+
+## Deploy
+
+Both environments are manual:
+
+```bash
+gh workflow run "Deploy staging" --ref main -f release=<full-commit-sha>
+gh workflow run "Deploy production" --ref main -f release=<full-commit-sha>
+```
+
+`Deploy staging` and `Deploy production` are thin wrappers over
+`.github/workflows/deploy.yml`. The deploy workflow:
+
+- verifies that the input is a full commit SHA present in `main` history;
+- downloads the release manifest and frontend archive from the GitHub release;
+- copies the FastAPI digest into the target environment's Artifact Registry
+  when it is not already there;
+- uploads the same frontend archive into the target environment's own bucket
+  under the manifest's content key;
+- updates the Cloud Run jobs/worker by digest and runs Ansible on the VM using
+  the manifest's pinned `postgres-walg` and backup image digests.
+
+Environment selection is an explicit workflow input, never inferred from the
+branch name. Production should additionally be protected by a GitHub
+Environment with manual approval.
+
+## Rollback
+
+Redeploy an older release:
+
+```bash
+gh workflow run "Deploy production" --ref main -f release=<older-commit-sha>
+```
+
+No images are rebuilt and Git history is not rewritten. The manifest records
+the same artifacts that were used when that release was first deployed.
+
+The backend role refuses a deployment when the database's current Alembic
+revision is not part of the target release's migration revisions. This blocks
+rolling the application back past an applied migration; back down migrations
+must be handled explicitly.
+
+## Known limits
+
+- Upstream third-party images (`redis`, `rabbitmq`, `nginx`, etc.) are still
+  referenced by tag in `infra/prod.docker-compose.yml`; pin them by digest if
+  bit-for-bit environment parity is required.
+- Release assets and old images are not garbage-collected yet. Keep at least
+  the rollback window before adding retention.

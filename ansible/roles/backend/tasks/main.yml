@@ -68,6 +68,31 @@
   when: backend_rollout_needed | default(false) | bool
   register: postgres_ready
 
+- name: Read current database migration revision
+  ansible.builtin.shell: |
+    #!/bin/bash
+    set -e
+    docker exec postgres sh -lc 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "SELECT version_num FROM alembic_version"' 2>/dev/null || true
+  args:
+    executable: /bin/bash
+  register: current_db_migration
+  changed_when: false
+  when:
+    - backend_rollout_needed | default(false) | bool
+    - allowed_migration_revisions is defined
+
+- name: Refuse a database schema newer than the target release
+  ansible.builtin.assert:
+    that:
+      - (current_db_migration.stdout | trim) == ''
+        or ((current_db_migration.stdout.split() | difference(allowed_migration_revisions.split(','))) | length) == 0
+    fail_msg: >-
+      Database migration state "{{ current_db_migration.stdout | trim }}" is not contained
+      in the target release migration revisions "{{ allowed_migration_revisions }}".
+  when:
+    - backend_rollout_needed | default(false) | bool
+    - allowed_migration_revisions is defined
+
 - name: Run DB migrations (alembic upgrade head)
   ansible.builtin.shell: |
     #!/bin/bash

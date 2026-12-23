@@ -9,7 +9,7 @@ x-container-logging: &container-logging
 services:
   postgres:
     logging: *container-logging
-    image: kamikadze24/postgres-walg:latest
+    image: ${POSTGRES_WALG_IMAGE:-kamikadze24/postgres-walg:latest}
     networks:
       - nuros
     restart: always
@@ -42,7 +42,7 @@ services:
 
   backup:
     logging: *container-logging
-    image: kamikadze24/nuspace-backup:latest
+    image: ${BACKUP_IMAGE:-kamikadze24/nuspace-backup:latest}
     container_name: backup
     init: true
     networks:
@@ -267,7 +267,7 @@ services:
   # Creates/updates grafana_ro (SELECT-only) from env. Idempotent — safe on fresh VM or restart.
   grafana-db-init:
     logging: *container-logging
-    image: kamikadze24/postgres-walg:latest
+    image: ${POSTGRES_WALG_IMAGE:-kamikadze24/postgres-walg:latest}
     container_name: grafana-db-init
     networks:
       - nuros

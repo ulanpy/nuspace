@@ -1,0 +1,243 @@
+name: Build release
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: nuspace-build-main
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    outputs:
+      release_exists: ${{ steps.check.outputs.exists }}
+    steps:
+      - name: Check whether this release already exists
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="release-${GITHUB_SHA}"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "Release $tag already exists; nothing to build."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    needs: preflight
+    if: needs.preflight.outputs.release_exists != 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      FASTAPI_REPOSITORY: kamikadze24/fastapi
+      POSTGRES_WALG_REPOSITORY: kamikadze24/postgres-walg
+      BACKUP_REPOSITORY: kamikadze24/nuspace-backup
+      FRONTEND_NODE_VERSION: '22'
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Resolve source identities
+        id: source
+        run: |
+          echo "backend_tree=$(git rev-parse HEAD:backend)" >> "$GITHUB_OUTPUT"
+          echo "web_tree=$(git rev-parse HEAD:web)" >> "$GITHUB_OUTPUT"
+          echo "postgres_tree=$(git rev-parse HEAD:infra/postgres)" >> "$GITHUB_OUTPUT"
+          echo "backup_tree=$(git rev-parse HEAD:infra/backup)" >> "$GITHUB_OUTPUT"
+          echo "compose_sha=$(sha256sum infra/prod.docker-compose.yml | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Look up FastAPI image for this backend tree
+        id: fastapi_lookup
+        shell: bash
+        run: |
+          tag="$FASTAPI_REPOSITORY:backend-${{ steps.source.outputs.backend_tree }}"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if digest=$(docker buildx imagetools inspect "$tag" --format '{{.Manifest.Digest}}' 2>&1); then
+            echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          elif [[ "$digest" != *"not found"* && "$digest" != *"manifest unknown"* ]]; then
+            echo "$digest" >&2
+            exit 1
+          fi
+
+      - name: Build and push FastAPI image
+        id: fastapi_build
+        if: steps.fastapi_lookup.outputs.digest == ''
+        uses: docker/build-push-action@v5
+        with:
+          context: backend
+          file: backend/Dockerfile
+          push: true
+          tags: ${{ steps.fastapi_lookup.outputs.tag }}
+          cache-from: type=gha,scope=fastapi
+          cache-to: type=gha,mode=max,scope=fastapi
+
+      - name: Pin FastAPI digest
+        shell: bash
+        env:
+          FASTAPI_DIGEST: ${{ steps.fastapi_build.outputs.digest || steps.fastapi_lookup.outputs.digest }}
+        run: |
+          if [[ ! "$FASTAPI_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "FastAPI image digest missing or invalid" >&2
+            exit 1
+          fi
+          echo "FASTAPI_IMAGE=$FASTAPI_REPOSITORY@$FASTAPI_DIGEST" >> "$GITHUB_ENV"
+
+      - name: Look up postgres-walg image for this infra tree
+        id: postgres_lookup
+        shell: bash
+        run: |
+          tag="$POSTGRES_WALG_REPOSITORY:infra-postgres-${{ steps.source.outputs.postgres_tree }}"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if digest=$(docker buildx imagetools inspect "$tag" --format '{{.Manifest.Digest}}' 2>&1); then
+            echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          elif [[ "$digest" != *"not found"* && "$digest" != *"manifest unknown"* ]]; then
+            echo "$digest" >&2
+            exit 1
+          fi
+
+      - name: Build and push postgres-walg image
+        id: postgres_build
+        if: steps.postgres_lookup.outputs.digest == ''
+        uses: docker/build-push-action@v5
+        with:
+          context: infra/postgres
+          file: infra/postgres/Dockerfile
+          push: true
+          tags: ${{ steps.postgres_lookup.outputs.tag }}
+          cache-from: type=gha,scope=postgres-walg
+          cache-to: type=gha,mode=max,scope=postgres-walg
+
+      - name: Look up backup image for this infra tree
+        id: backup_lookup
+        shell: bash
+        run: |
+          tag="$BACKUP_REPOSITORY:infra-backup-${{ steps.source.outputs.backup_tree }}"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if digest=$(docker buildx imagetools inspect "$tag" --format '{{.Manifest.Digest}}' 2>&1); then
+            echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          elif [[ "$digest" != *"not found"* && "$digest" != *"manifest unknown"* ]]; then
+            echo "$digest" >&2
+            exit 1
+          fi
+
+      - name: Build and push backup image
+        id: backup_build
+        if: steps.backup_lookup.outputs.digest == ''
+        uses: docker/build-push-action@v5
+        with:
+          context: infra/backup
+          file: infra/backup/Dockerfile
+          push: true
+          tags: ${{ steps.backup_lookup.outputs.tag }}
+          cache-from: type=gha,scope=nuspace-backup
+          cache-to: type=gha,mode=max,scope=nuspace-backup
+
+      - name: Pin infra image digests
+        shell: bash
+        env:
+          POSTGRES_DIGEST: ${{ steps.postgres_build.outputs.digest || steps.postgres_lookup.outputs.digest }}
+          BACKUP_DIGEST: ${{ steps.backup_build.outputs.digest || steps.backup_lookup.outputs.digest }}
+        run: |
+          if [[ ! "$POSTGRES_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "postgres-walg image digest missing or invalid" >&2
+            exit 1
+          fi
+          if [[ ! "$BACKUP_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "backup image digest missing or invalid" >&2
+            exit 1
+          fi
+          echo "POSTGRES_WALG_IMAGE=$POSTGRES_WALG_REPOSITORY@$POSTGRES_DIGEST" >> "$GITHUB_ENV"
+          echo "BACKUP_IMAGE=$BACKUP_REPOSITORY@$BACKUP_DIGEST" >> "$GITHUB_ENV"
+
+      - name: Compute frontend artifact key
+        id: frontend
+        shell: bash
+        run: |
+          key=$(printf '%s\n' "${{ steps.source.outputs.web_tree }}" "$FRONTEND_NODE_VERSION" | sha256sum | cut -d' ' -f1)
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          package_json_file: web/package.json
+
+      - name: Set up Node.js for frontend build
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.FRONTEND_NODE_VERSION }}
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - name: Build frontend static output
+        working-directory: web
+        run: pnpm install --frozen-lockfile && pnpm build
+
+      - name: Package frontend release asset
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/release"
+          tar czf "$RUNNER_TEMP/release/frontend.tar.gz" -C web/out .
+
+      - name: Compute migration metadata
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/release"
+          python3 .github/scripts/migration_revisions.py > "$RUNNER_TEMP/release/migrations.json"
+
+      - name: Write release manifest
+        shell: bash
+        run: |
+          jq -n \
+            --arg release "$GITHUB_SHA" \
+            --arg backend_tree "${{ steps.source.outputs.backend_tree }}" \
+            --arg backend_image "$FASTAPI_IMAGE" \
+            --arg web_tree "${{ steps.source.outputs.web_tree }}" \
+            --arg frontend_key "${{ steps.frontend.outputs.key }}" \
+            --arg node "$FRONTEND_NODE_VERSION" \
+            --arg postgres_walg_image "$POSTGRES_WALG_IMAGE" \
+            --arg backup_image "$BACKUP_IMAGE" \
+            --arg compose_sha "${{ steps.source.outputs.compose_sha }}" \
+            --slurpfile migrations "$RUNNER_TEMP/release/migrations.json" \
+            '{
+              release: $release,
+              backend: {tree: $backend_tree, image: $backend_image},
+              frontend: {tree: $web_tree, node: $node, key: $frontend_key, asset: "frontend.tar.gz"},
+              infra: {
+                postgres_walg_image: $postgres_walg_image,
+                backup_image: $backup_image,
+                compose_sha: $compose_sha
+              },
+              migrations: $migrations[0]
+            }' > "$RUNNER_TEMP/release/manifest.json"
+
+      - name: Create immutable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="release-${GITHUB_SHA}"
+          gh release create "$tag" \
+            "$RUNNER_TEMP/release/manifest.json" \
+            "$RUNNER_TEMP/release/frontend.tar.gz" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "Release ${GITHUB_SHA::12}" \
+            --notes "Immutable release for ${GITHUB_SHA}."

@@ -1,170 +1,95 @@
-name: Build and Deploy
+name: Deploy release
 
 on:
-  push:
-    branches:
-      - main
   workflow_call:
+    inputs:
+      environment:
+        description: Target environment (staging or production)
+        required: true
+        type: string
+      release:
+        description: Full commit SHA of a built release
+        required: true
+        type: string
 
 concurrency:
-  group: nuspace-deploy-${{ github.ref }}
-  queue: max
+  group: nuspace-deploy-${{ inputs.environment }}
+  cancel-in-progress: false
 
 jobs:
-  build_and_deploy:
+  deploy:
     runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
     permissions:
       id-token: write
       contents: read
     env:
       GCLOUD_VERSION: '472.0.0'
-      FRONTEND_NODE_VERSION: '22'
       FASTAPI_REPOSITORY: kamikadze24/fastapi
-      # Keep deploy target values in job env so both ${{ env.* }} expressions
-      # and shell $VAR references see the same non-empty values from job start.
-      DEPLOY_GCP_PROJECT: ${{ github.ref_name == 'main' && 'nuspace2025' || 'nuspace-staging' }}
-      DEPLOY_ARTIFACT_REPOSITORY: ${{ github.ref_name == 'main' && 'nuspace-production-images' || 'nuspace-staging-images' }}
-      WIF_PROVIDER: ${{ github.ref_name == 'main' && 'projects/283390667737/locations/global/workloadIdentityPools/github-actions/providers/github-oidc' || 'projects/139212374894/locations/global/workloadIdentityPools/github-actions/providers/github-oidc' }}
-      WIF_SERVICE_ACCOUNT: ${{ github.ref_name == 'main' && 'nuspace-ansible-sa@nuspace2025.iam.gserviceaccount.com' || 'nuspace-ansible-sa@nuspace-staging.iam.gserviceaccount.com' }}
+      RELEASE_SHA: ${{ inputs.release }}
+      DEPLOY_GCP_PROJECT: ${{ inputs.environment == 'production' && 'nuspace2025' || 'nuspace-staging' }}
+      DEPLOY_ARTIFACT_REPOSITORY: ${{ inputs.environment == 'production' && 'nuspace-production-images' || 'nuspace-staging-images' }}
+      WIF_PROVIDER: ${{ inputs.environment == 'production' && 'projects/283390667737/locations/global/workloadIdentityPools/github-actions/providers/github-oidc' || 'projects/139212374894/locations/global/workloadIdentityPools/github-actions/providers/github-oidc' }}
+      WIF_SERVICE_ACCOUNT: ${{ inputs.environment == 'production' && 'nuspace-ansible-sa@nuspace2025.iam.gserviceaccount.com' || 'nuspace-ansible-sa@nuspace-staging.iam.gserviceaccount.com' }}
 
     steps:
-      - name: Checkout code
+      - name: Checkout main history
         uses: actions/checkout@v4
-
-      - name: Detect changed paths
-        id: changed_paths
-        if: github.event_name != 'workflow_dispatch'
-        uses: dorny/paths-filter@v3
         with:
-          token: ${{ github.token }}
-          filters: |
-            backend:
-              - 'backend/**'
-            nginx:
-              - 'infra/nginx/**'
-            meilisearch:
-              - 'infra/prod.docker-compose.yml'
-            redis:
-              - 'infra/redis/**'
-            rabbitmq:
-              - 'infra/rabbitmq/**'
-            prometheus:
-              - 'infra/prometheus/**'
-            grafana:
-              - 'infra/grafana/**'
-            loki:
-              - 'infra/loki/**'
-            alloy:
-              - 'infra/alloy/**'
-            tempo:
-              - 'infra/tempo/**'
-            pyroscope:
-              - 'infra/pyroscope/**'
-            wg-easy:
-              - 'infra/wg-easy/**'
-            compose:
-              - 'infra/prod.docker-compose.yml'
-              - 'infra/postgres/**'
-              - 'infra/backup/**'
+          ref: main
+          fetch-depth: 0
 
-      - name: Select deployment changes
-        id: changes
-        env:
-          MANUAL_STAGE: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev' }}
-          FILTER_RESULTS: ${{ toJSON(steps.changed_paths.outputs) }}
+      - name: Validate release
+        shell: bash
         run: |
-          for component in backend nginx meilisearch redis rabbitmq prometheus grafana loki alloy tempo pyroscope wg-easy compose; do
-            value=$(jq -r --arg component "$component" '.[$component] // "false"' <<< "$FILTER_RESULTS")
-            if [ "$MANUAL_STAGE" = "true" ]; then
-              value=true
+          if [[ ! "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "release must be a full 40-character commit SHA" >&2
+            exit 1
+          fi
+          git fetch --no-tags origin main
+          git cat-file -e "${RELEASE_SHA}^{commit}"
+          if ! git merge-base --is-ancestor "$RELEASE_SHA" FETCH_HEAD; then
+            echo "release $RELEASE_SHA is not in main history" >&2
+            exit 1
+          fi
+          git checkout --detach "$RELEASE_SHA"
+
+      - name: Download release artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/release"
+          gh release download "release-${RELEASE_SHA}" \
+            --repo "$GITHUB_REPOSITORY" \
+            --pattern manifest.json \
+            --pattern frontend.tar.gz \
+            --dir "$RUNNER_TEMP/release"
+
+      - name: Read release manifest
+        shell: bash
+        run: |
+          manifest="$RUNNER_TEMP/release/manifest.json"
+          test -s "$manifest"
+          test "$(jq -er .release "$manifest")" = "$RELEASE_SHA"
+          FASTAPI_IMAGE=$(jq -er '.backend.image' "$manifest")
+          POSTGRES_WALG_IMAGE=$(jq -er '.infra.postgres_walg_image' "$manifest")
+          BACKUP_IMAGE=$(jq -er '.infra.backup_image' "$manifest")
+          FRONTEND_KEY=$(jq -er '.frontend.key' "$manifest")
+          MIGRATION_REVISIONS=$(jq -er '.migrations.revisions | join(",")' "$manifest")
+          for image in "$FASTAPI_IMAGE" "$POSTGRES_WALG_IMAGE" "$BACKUP_IMAGE"; do
+            if [[ ! "$image" =~ ^.+@sha256:[0-9a-f]{64}$ ]]; then
+              echo "invalid image digest in manifest: $image" >&2
+              exit 1
             fi
-            echo "$component=$value" >> "$GITHUB_OUTPUT"
           done
+          test -n "$FRONTEND_KEY"
+          test -n "$MIGRATION_REVISIONS"
+          echo "FASTAPI_IMAGE=$FASTAPI_IMAGE" >> "$GITHUB_ENV"
+          echo "POSTGRES_WALG_IMAGE=$POSTGRES_WALG_IMAGE" >> "$GITHUB_ENV"
+          echo "BACKUP_IMAGE=$BACKUP_IMAGE" >> "$GITHUB_ENV"
+          echo "FRONTEND_KEY=$FRONTEND_KEY" >> "$GITHUB_ENV"
+          echo "MIGRATION_REVISIONS=$MIGRATION_REVISIONS" >> "$GITHUB_ENV"
 
-      - name: Log in to Docker Hub
-        uses: docker/login-action@v3
-        with:
-          username: ${{ secrets.DOCKER_USERNAME }}
-          password: ${{ secrets.DOCKER_PASSWORD }}
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Extract Docker metadata
-        id: meta
-        uses: docker/metadata-action@v5
-        with:
-          images: ${{ env.FASTAPI_REPOSITORY }}
-          tags: |
-            type=sha,format=short
-            type=raw,value=latest
-
-      - name: Look up FastAPI image for this backend tree
-        id: fastapi_lookup
-        shell: bash
-        run: |
-          image="$FASTAPI_REPOSITORY:$GITHUB_REF_NAME-$(git rev-parse HEAD:backend)"
-          echo "tag=$image" >> "$GITHUB_OUTPUT"
-          if digest=$(docker buildx imagetools inspect "$image" --format '{{.Manifest.Digest}}' 2>&1); then
-            echo "digest=$digest" >> "$GITHUB_OUTPUT"
-          elif [[ "$digest" != *"not found"* && "$digest" != *"manifest unknown"* ]]; then
-            echo "$digest" >&2
-            exit 1
-          fi
-
-      # --- Build FastAPI Image ---
-      - name: Build and Push FastAPI Image
-        id: fastapi_build
-        if: steps.fastapi_lookup.outputs.digest == ''
-        uses: docker/build-push-action@v5
-        with:
-          context: backend
-          file: backend/Dockerfile
-          push: true
-          tags: ${{ steps.fastapi_lookup.outputs.tag }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha,scope=fastapi
-          cache-to: type=gha,mode=max,scope=fastapi
-
-      - name: Pin FastAPI deploy image
-        shell: bash
-        env:
-          FASTAPI_DIGEST: ${{ steps.fastapi_build.outputs.digest || steps.fastapi_lookup.outputs.digest }}
-        run: |
-          if [[ ! "$FASTAPI_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; then
-            echo "FastAPI image digest missing or invalid" >&2
-            exit 1
-          fi
-          echo "FASTAPI_IMAGE=$FASTAPI_REPOSITORY@$FASTAPI_DIGEST" >> "$GITHUB_ENV"
-          echo "Deploying $FASTAPI_REPOSITORY@$FASTAPI_DIGEST to $DEPLOY_GCP_PROJECT"
-
-      - name: Build and Push Postgres WAL-G Image
-        if: steps.changes.outputs.compose == 'true'
-        uses: docker/build-push-action@v5
-        with:
-          context: infra/postgres
-          file: infra/postgres/Dockerfile
-          push: true
-          tags: |
-            kamikadze24/postgres-walg:${{ steps.meta.outputs.version }}
-            kamikadze24/postgres-walg:latest
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha,scope=postgres-walg
-          cache-to: type=gha,mode=max,scope=postgres-walg
-
-      - name: Build and Push Backup Sidecar Image
-        if: steps.changes.outputs.compose == 'true'
-        uses: docker/build-push-action@v5
-        with:
-          context: infra/backup
-          file: infra/backup/Dockerfile
-          push: true
-          tags: |
-            kamikadze24/nuspace-backup:${{ steps.meta.outputs.version }}
-            kamikadze24/nuspace-backup:latest
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha,scope=nuspace-backup
-          cache-to: type=gha,mode=max,scope=nuspace-backup
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -189,6 +114,13 @@ jobs:
 
       - name: Validate selected GCP deploy target
         run: |
+          case "${{ inputs.environment }}" in
+            staging|production) ;;
+            *)
+              echo "Unsupported environment: ${{ inputs.environment }}" >&2
+              exit 1
+              ;;
+          esac
           if [ -z "$DEPLOY_GCP_PROJECT" ] || [ -z "$WIF_PROVIDER" ] || [ -z "$WIF_SERVICE_ACCOUNT" ]; then
             echo "GCP deploy target env is incomplete" >&2
             exit 1
@@ -215,68 +147,22 @@ jobs:
           fi
           gcloud config set project "$DEPLOY_GCP_PROJECT"
 
-      - name: Look up frontend artifact
+      - name: Upload frontend release artifact
         id: frontend
         shell: bash
-        env:
-          GCS_ACCESS_TOKEN: ${{ steps.gcp_auth.outputs.access_token }}
         run: |
-          tree=$(git rev-parse HEAD:web)
-          key=$(printf '%s\n' "$tree" "$FRONTEND_NODE_VERSION" | sha256sum | cut -d ' ' -f 1)
-          bucket="$DEPLOY_GCP_PROJECT-frontend-artifacts"
-          uri="gs://$bucket/frontend/$key.tar.gz"
-          response=$(mktemp)
-          trap 'rm -f -- "$response"' EXIT
-          status=$(curl --silent --show-error --retry 3 --output "$response" --write-out '%{http_code}' \
-            --header "Authorization: Bearer $GCS_ACCESS_TOKEN" \
-            "https://storage.googleapis.com/storage/v1/b/$bucket/o/frontend%2F$key.tar.gz?fields=generation")
-          echo "uri=$uri" >> "$GITHUB_OUTPUT"
-          case "$status" in
-            200)
-              generation=$(jq -er '.generation' "$response")
-              echo "generation=$generation" >> "$GITHUB_OUTPUT"
-              ;;
-            404)
-              if ! jq -e '.error.message | startswith("No such object:")' "$response" >/dev/null; then
-                cat "$response" >&2
-                exit 1
-              fi
-              echo "No frontend archive for $key"
-              ;;
-            *) cat "$response" >&2; exit 1 ;;
-          esac
-
-      - name: Set up pnpm
-        if: steps.frontend.outputs.generation == ''
-        uses: pnpm/action-setup@v4
-        with:
-          package_json_file: web/package.json
-
-      - name: Set up Node.js for frontend build
-        if: steps.frontend.outputs.generation == ''
-        uses: actions/setup-node@v4
-        with:
-          node-version: ${{ env.FRONTEND_NODE_VERSION }}
-          cache: pnpm
-          cache-dependency-path: web/pnpm-lock.yaml
-
-      - name: Build frontend static output
-        if: steps.frontend.outputs.generation == ''
-        working-directory: web
-        run: pnpm install --frozen-lockfile && pnpm build
-
-      - name: Publish frontend artifact
-        if: steps.frontend.outputs.generation == ''
-        shell: bash
-        env:
-          FRONTEND_URI: ${{ steps.frontend.outputs.uri }}
-        run: |
-          archive="$RUNNER_TEMP/frontend-static.tar.gz"
-          tar czf "$archive" -C web/out .
-          # A concurrent publisher may already have saved this build.
-          if ! gcloud storage cp --if-generation-match=0 "$archive" "$FRONTEND_URI"; then
-            gcloud storage objects describe "$FRONTEND_URI" >/dev/null
+          uri="gs://$DEPLOY_GCP_PROJECT-frontend-artifacts/frontend/${FRONTEND_KEY}.tar.gz"
+          if ! gcloud storage cp --if-generation-match=0 "$RUNNER_TEMP/release/frontend.tar.gz" "$uri"; then
+            gcloud storage objects describe "$uri" >/dev/null
           fi
+          generation=$(gcloud storage objects describe "$uri" --format='value(generation)')
+          if [[ ! "$generation" =~ ^[0-9]+$ ]]; then
+            echo "No valid generation for $uri" >&2
+            exit 1
+          fi
+          echo "uri=$uri" >> "$GITHUB_OUTPUT"
+          echo "generation=$generation" >> "$GITHUB_OUTPUT"
+
 
       - name: Pin frontend artifact for deployment
         env:
@@ -290,6 +176,15 @@ jobs:
             exit 1
           fi
           echo "FRONTEND_ARTIFACT=$FRONTEND_URI#$generation" >> "$GITHUB_ENV"
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
 
       - name: Log in to Artifact Registry for Cloud Run
         uses: docker/login-action@v3
@@ -460,26 +355,6 @@ jobs:
           echo "::add-mask::$DOCKER_PASSWORD"
           echo "DOCKER_PASSWORD=$DOCKER_PASSWORD" >> $GITHUB_OUTPUT
 
-      - name: Check if containers are running on VM
-        id: container_check
-        run: |
-          # Test connection and check container status using instance name
-          gcloud compute ssh ${{ steps.secrets.outputs.VM_NAME }} --zone=europe-central2-a --tunnel-through-iap --command="docker ps --format 'table {{.Names}}\t{{.Status}}'" --ssh-flag="-o ConnectTimeout=10" --quiet > /tmp/container_status.txt 2>/dev/null || echo "Connection failed" > /tmp/container_status.txt
-          
-          # Check if expected containers are running
-          if grep -q "fastapi\|nginx\|postgres\|backup\|redis\|rabbitmq\|prometheus\|grafana\|loki\|alloy\|tempo\|wg-easy" /tmp/container_status.txt; then
-            echo "containers_running=true" >> $GITHUB_OUTPUT
-          else
-            echo "containers_running=false" >> $GITHUB_OUTPUT
-          fi
-          
-          # Always run if there are code changes
-          if [[ "${{ steps.changes.outputs.backend }}" == "true" || "${{ steps.changes.outputs.nginx }}" == "true" || "${{ steps.changes.outputs.redis }}" == "true" || "${{ steps.changes.outputs.rabbitmq }}" == "true" || "${{ steps.changes.outputs.prometheus }}" == "true" || "${{ steps.changes.outputs.grafana }}" == "true" || "${{ steps.changes.outputs.loki }}" == "true" || "${{ steps.changes.outputs.alloy }}" == "true" || "${{ steps.changes.outputs.tempo }}" == "true" || "${{ steps.changes.outputs['wg-easy'] }}" == "true" || "${{ steps.changes.outputs.compose }}" == "true" ]]; then
-            echo "should_deploy=true" >> $GITHUB_OUTPUT
-          else
-            echo "should_deploy=false" >> $GITHUB_OUTPUT
-          fi
-
       - name: Create Ansible configuration
         run: |
           cat > ansible/ansible.cfg << EOF
@@ -529,7 +404,7 @@ jobs:
           # Run the Ansible playbook
           cd ansible && ANSIBLE_HOST_KEY_CHECKING=False ansible-playbook playbook.yml \
             --inventory inventory.yml \
-            --extra-vars "fastapi_image=$FASTAPI_IMAGE deploy_revision=$GITHUB_SHA ansible_user_var=${{ steps.secrets.outputs.ANSIBLE_USER }} docker_user=${{ steps.secrets.outputs.DOCKER_USERNAME }} docker_pass=${{ steps.secrets.outputs.DOCKER_PASSWORD }} gcp_project=${{ env.DEPLOY_GCP_PROJECT }} github_ref_name=${{ github.ref_name }} backend_changed=${{ steps.changes.outputs.backend }} nginx_changed=${{ steps.changes.outputs.nginx }} redis_changed=${{ steps.changes.outputs.redis }} rabbitmq_changed=${{ steps.changes.outputs.rabbitmq }} prometheus_changed=${{ steps.changes.outputs.prometheus }} grafana_changed=${{ steps.changes.outputs.grafana }} loki_changed=${{ steps.changes.outputs.loki }} alloy_changed=${{ steps.changes.outputs.alloy }} tempo_changed=${{ steps.changes.outputs.tempo }} pyroscope_changed=${{ steps.changes.outputs.pyroscope }} wg_easy_changed=${{ steps.changes.outputs['wg-easy'] }} meilisearch_changed=${{ steps.changes.outputs.meilisearch }} compose_changed=${{ steps.changes.outputs.compose }} frontend_artifact_uri='$FRONTEND_ARTIFACT' frontend_download_path='$RUNNER_TEMP/frontend-deploy.tar.gz'"
+            --extra-vars "fastapi_image=$FASTAPI_IMAGE postgres_walg_image=$POSTGRES_WALG_IMAGE backup_image=$BACKUP_IMAGE allowed_migration_revisions=$MIGRATION_REVISIONS deploy_revision=$RELEASE_SHA ansible_user_var=${{ steps.secrets.outputs.ANSIBLE_USER }} docker_user=${{ steps.secrets.outputs.DOCKER_USERNAME }} docker_pass=${{ steps.secrets.outputs.DOCKER_PASSWORD }} gcp_project=${{ env.DEPLOY_GCP_PROJECT }} github_ref_name=${{ github.ref_name }} backend_changed=true nginx_changed=true redis_changed=true rabbitmq_changed=true prometheus_changed=true grafana_changed=true loki_changed=true alloy_changed=true tempo_changed=true pyroscope_changed=true wg_easy_changed=true meilisearch_changed=true compose_changed=true frontend_artifact_uri='$FRONTEND_ARTIFACT' frontend_download_path='$RUNNER_TEMP/frontend-deploy.tar.gz'"
 
       - name: Cleanup OS Login SSH key
         if: always()
