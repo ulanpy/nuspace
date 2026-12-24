@@ -1,10 +1,10 @@
 # Contributing to Nuspace
 
-Welcome! Please be respectful and constructive when working with others.
+Keep contributions focused, constructive, and tested.
 
 [Issues](https://github.com/ulanpy/nuspace/issues) ·
 [Developer chat](https://t.me/nuspacedevcommunity) ·
-[Local setup](README.md#2-configure-environment-variables)
+[Local setup](README.md#local-development)
 
 ## Getting started
 
@@ -19,9 +19,11 @@ something to work on.
 
 ## Development workflow
 
-> [!IMPORTANT]
-> Create feature branches from `dev` and target `dev` in your pull requests.
-> `main` is reserved for production.
+We use trunk-based development. `main` is the only long-lived integration branch.
+Work on short-lived feature branches and open pull requests into `main`.
+Keep changes focused and mergeable; merging does not deploy to production.
+Maintainers deploy a built release to staging or production by its commit SHA.
+See the [release workflow](docs/ci-cd-release.md) for details.
 
 ### Fork setup
 
@@ -49,30 +51,30 @@ git remote add origin https://github.com/YOUR_USERNAME/nuspace.git
 
 </details>
 
-Once your fork is cloned, follow the [local setup instructions](README.md#2-configure-environment-variables)
-starting from environment configuration in `infra/`.
+Follow the [local setup instructions](README.md#local-development) from the point
+where you configure `.env` in `infra/`.
 
 ### Feature branches
 
 ```bash
 git fetch upstream
-git switch -c feat/short-description upstream/dev
+git switch -c feat/short-description upstream/main
 # Make your changes and run relevant checks.
 git add <files>
 git commit -m "feat: describe the change"
 git push -u origin feat/short-description
 ```
 
-Open a pull request from your fork into `ulanpy/nuspace:dev`.
+Open a pull request from your fork into `ulanpy/nuspace:main`.
 
 ### Keeping your branch updated
 
-Your PR must be up to date with `dev` before it can merge:
+Rebase your feature branch when you need changes from `main` or need to resolve conflicts:
 
 ```bash
 git fetch upstream
 git switch feat/short-description
-git rebase upstream/dev
+git rebase upstream/main
 ```
 
 <details>
@@ -84,8 +86,8 @@ rebase, run `git rebase --abort`.
 
 </details>
 
-If you've already pushed your branch, use `--force-with-lease` after rebasing to
-avoid accidentally overwriting someone else's changes:
+If you've already pushed your own feature branch, use `--force-with-lease`
+after rebasing. Never force-push `main`:
 
 ```bash
 git push --force-with-lease origin feat/short-description
@@ -104,9 +106,9 @@ git push --force-with-lease origin feat/short-description
 
 ## Testing & validation
 
-Run the checks relevant to your changes. PRs into `dev` require both CI jobs:
+Run the checks relevant to your changes. CI runs two jobs for pull requests into `main`:
 
-| Area | Required CI checks | Additional local checks |
+| Area | CI checks | Additional local checks |
 | --- | --- | --- |
 | Backend | pytest | Ruff, Black |
 | Frontend | Build, TypeScript, host routes, route tree | Tests, lint, formatting |
@@ -164,17 +166,19 @@ when automated tests do not cover them.
 Explain **what changed, why, and how you tested it**. Link related issues and
 include screenshots for visible UI changes when helpful.
 
-### Merge requirements
+### Before merge
 
-- Your branch is up to date with `dev`. If `dev` moves, update your branch
-  and wait for checks to run again.
+These are the team's review expectations:
+
+- Resolve conflicts with `main` and rerun checks if you update your branch.
 - Both `backend` and `frontend` checks pass.
 - At least one approving review, including approval of the most recent
   reviewable push by someone other than its author.
 - All review conversations are resolved.
 
-Address feedback, resolve conflicts, and push updates to the same branch. New
-commits may require another approval.
+Address feedback and push updates to the same branch. New commits may require
+another approval. Maintainers merge the pull request; release builds and
+deployment are handled separately.
 
 ## Getting help
 

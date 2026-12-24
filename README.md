@@ -1,11 +1,16 @@
 <div align="center">
   <img src="./backend/core/configs/coverpage.jpg" alt="Nuspace Logo" width="200" height="auto" style="border-radius: 10px; margin-bottom: 20px;">
   
-  # Nuspace.kz
+  # Nuspace
   
-  **The superapp for NU students, offering campus services, announcements, and student essentials in one trusted, convenient platform.**
-</div> 
+  **An open-source web platform for Nazarbayev University students.**
 
+  Build your semester schedule, explore courses and grade statistics, track degree requirements, and discover campus resources.
+
+  [nuspace.kz](https://nuspace.kz)
+
+  [![Test](https://github.com/ulanpy/nuspace/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/ulanpy/nuspace/actions/workflows/test.yml)
+</div>
 
 ## Tech Stack
 
@@ -20,7 +25,7 @@
 ### Frontend
 ![TypeScript](https://img.shields.io/badge/TypeScript-007ACC?style=for-the-badge&logo=typescript&logoColor=white)
 ![React 19](https://img.shields.io/badge/React_19-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
-![Vite 7](https://img.shields.io/badge/Vite_7-646CFF?style=for-the-badge&logo=vite&logoColor=white)
+![Vite+](https://img.shields.io/badge/Vite%2B-646CFF?style=for-the-badge&logo=vite&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white)
 
 ### DevOps & Infrastructure
@@ -28,57 +33,36 @@
 ![Terraform](https://img.shields.io/badge/Terraform-7B42BC?style=for-the-badge&logo=terraform&logoColor=white)
 ![Google Cloud](https://img.shields.io/badge/Google_Cloud-4285F4?style=for-the-badge&logo=google-cloud&logoColor=white)
 ![Cloudflare](https://img.shields.io/badge/Cloudflare-F38020?style=for-the-badge&logo=cloudflare&logoColor=white)
-![Git](https://img.shields.io/badge/Git-F05032?style=for-the-badge&logo=git&logoColor=white)
+![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-2088FF?style=for-the-badge&logo=githubactions&logoColor=white)
+![Ansible](https://img.shields.io/badge/Ansible-EE0000?style=for-the-badge&logo=ansible&logoColor=white)
 
 
-## Prerequisites
+## Local development
 
-Before setting up the project, ensure you have the following installed:
-
-- [Docker](https://www.docker.com/) with Docker Compose (v2 recommended)
-- [Git](https://git-scm.com/) 
-
-## Quick Start
-
-### 1. Clone the Repository
+Requires Git and Docker with Compose v2.
 
 ```bash
 git clone https://github.com/ulanpy/nuspace.git
 cd nuspace/infra
-```
-
-### 2. Configure Environment Variables
-
-Create a `.env` file using the provided example:
-
-```bash
 cp .env.example .env
 ```
 
-**Important:** `infra/.env.example` is a local development template. Add a valid `TELEGRAM_BOT_TOKEN` (create a bot through [@BotFather](https://t.me/botfather) if needed). With `MOCK_KEYCLOAK=True` and `USE_GCS_EMULATOR=True`, Keycloak and GCP values marked as `secret` may remain local placeholders. Use development-only values for application secrets. `GEMINI_API_KEY` is needed only for local Gemini event extraction, while Grafana credentials are needed for the monitoring profile.
-
-Staging and production receive their environment configuration through GCP Secret Manager. Do not reuse local placeholder values there; set `IS_DEBUG=False`, `MOCK_KEYCLOAK=False`, and `USE_GCS_EMULATOR=False`.
-
-### 3. Build and Run
-
-Start the application using Docker Compose:
+Edit `.env` in `infra/` before starting. Use a development Telegram bot token (from
+[@BotFather](https://t.me/botfather)) and development-only application secrets.
+With `MOCK_KEYCLOAK=True` and `USE_GCS_EMULATOR=True`, Keycloak and GCP values
+marked as `secret` can remain placeholders. Set `GEMINI_API_KEY` for optional local
+Gemini features and Grafana credentials if you enable monitoring.
 
 ```bash
-# syntax from Compose v2.0 and above
 docker compose up --build
-
-# If older version try
-docker-compose up --build
 ```
 
-Local FastAPI trace and profile export is off by default. To enable it, set
-`OBSERVABILITY_ENABLED=true` in `infra/.env` and run this from `infra/`:
+Open [localhost](http://localhost). Staging and production receive configuration
+from GCP Secret Manager, not the local template. Set `IS_DEBUG=False`,
+`MOCK_KEYCLOAK=False`, and `USE_GCS_EMULATOR=False` in those environments. See the
+[release workflow](docs/ci-cd-release.md) for deployment.
 
-```bash
-docker compose --profile monitoring up -d
-```
-
-### 4. Fill the search indexes
+### Search and Course Info
 
 Meilisearch keeps its indexes on a volume, and the app does not rebuild them when it starts. On a fresh volume they are empty; fill them from Postgres once (and again after a bulk change made outside the app):
 
@@ -98,12 +82,18 @@ docker compose exec fastapi /nuros/backend/.venv/bin/python -m backend.bootstrap
 
 The command preserves existing vectors and can be rerun after an interruption.
 
-### 5. Verify Setup
+### Monitoring
 
-Access the application at [localhost](http://localhost) to confirm everything is running correctly.
+Local trace and profile export is off by default. To enable it, set
+`OBSERVABILITY_ENABLED=true` in `infra/.env` and run from `infra/`:
+
+```bash
+docker compose --profile monitoring up -d
+```
 
 ## Documentation
 
+- [Release workflow](docs/ci-cd-release.md) - immutable releases, manual deployments, and rollback
 - [ADR-0003: Backend Module Architecture](docs/adr/0003-backend-module-architecture.md) - backend module layering, DI, and cross-module boundaries
 - [ADR-0004: Frontend Conventions](docs/adr/0004-frontend-conventions.md) - frontend file organization, naming, and page layout
 - [ADR-0005: Frontend Architecture](docs/adr/0005-frontend-architecture.md) - frontend stack, API generation, and media upload flow
