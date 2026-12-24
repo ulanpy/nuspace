@@ -1,4 +1,5 @@
 name: Deploy production
+run-name: Release ${{ inputs.release }} → production
 
 on:
   workflow_dispatch:
@@ -11,6 +12,7 @@ on:
 permissions:
   contents: read
   id-token: write
+  deployments: write
 
 jobs:
   deploy:

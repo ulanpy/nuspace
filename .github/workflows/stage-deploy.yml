@@ -1,4 +1,5 @@
 name: Deploy staging
+run-name: Release ${{ inputs.release }} → staging
 
 on:
   workflow_dispatch:
@@ -11,6 +12,7 @@ on:
 permissions:
   contents: read
   id-token: write
+  deployments: write
 
 jobs:
   deploy:

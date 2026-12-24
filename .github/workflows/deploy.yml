@@ -19,14 +19,20 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    environment: ${{ inputs.environment }}
+    # Preserve environment secrets and protection rules, but record the selected
+    # release SHA ourselves instead of the workflow dispatch's main HEAD.
+    environment:
+      name: ${{ inputs.environment }}
+      deployment: false
     permissions:
       id-token: write
       contents: read
+      deployments: write
     env:
       GCLOUD_VERSION: '472.0.0'
       FASTAPI_REPOSITORY: kamikadze24/fastapi
       RELEASE_SHA: ${{ inputs.release }}
+      TARGET_ENVIRONMENT: ${{ inputs.environment }}
       DEPLOY_GCP_PROJECT: ${{ inputs.environment == 'production' && 'nuspace2025' || 'nuspace-staging' }}
       DEPLOY_ARTIFACT_REPOSITORY: ${{ inputs.environment == 'production' && 'nuspace-production-images' || 'nuspace-staging-images' }}
       WIF_PROVIDER: ${{ inputs.environment == 'production' && 'projects/283390667737/locations/global/workloadIdentityPools/github-actions/providers/github-oidc' || 'projects/139212374894/locations/global/workloadIdentityPools/github-actions/providers/github-oidc' }}
@@ -53,6 +59,31 @@ jobs:
             exit 1
           fi
           git checkout --detach "$RELEASE_SHA"
+
+      - name: Register selected release deployment
+        id: deployment
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          case "$TARGET_ENVIRONMENT" in
+            staging|production) ;;
+            *) echo "Unsupported deployment environment" >&2; exit 1 ;;
+          esac
+          run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          # The ancestry check above validates the selected SHA.
+          # Record the deployment without merging main into an older release.
+          deployment=$(jq -n --arg ref "$RELEASE_SHA" --arg environment "$TARGET_ENVIRONMENT" \
+            --arg run_url "$run_url" --arg run_attempt "$GITHUB_RUN_ATTEMPT" \
+            '{ref:$ref, environment:$environment, auto_merge:false, required_contexts:[],
+              production_environment:($environment == "production"), transient_environment:false,
+              payload:{run_url:$run_url, run_attempt:$run_attempt}}' |
+            gh api --method POST "repos/$GITHUB_REPOSITORY/deployments" --input -)
+          id=$(jq -er '.id | select(type == "number")' <<< "$deployment")
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          test "$(jq -er .sha <<< "$deployment")" = "$RELEASE_SHA"
+          gh api --method POST "repos/$GITHUB_REPOSITORY/deployments/$id/statuses" \
+            -f state=in_progress -f log_url="$run_url" -F auto_inactive=false >/dev/null
 
       - name: Download release artifacts
         env:
@@ -367,6 +398,7 @@ jobs:
           EOF
 
       - name: Run Ansible Playbook
+        id: rollout
         env:
           ANSIBLE_HOST_KEY_CHECKING: False
           ANSIBLE_REMOTE_TMP: /tmp
@@ -423,3 +455,38 @@ jobs:
             echo "No local SSH public key found for cleanup."
           fi
           rm -f "$HOME/.ssh/google_compute_engine" "$HOME/.ssh/google_compute_engine-cert.pub" "$HOME/.ssh/google_compute_engine.pub"
+
+      - name: Finalize deployment record
+        if: ${{ always() && steps.deployment.outputs.id != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEPLOYMENT_ID: ${{ steps.deployment.outputs.id }}
+          ROLLOUT_OUTCOME: ${{ steps.rollout.outcome }}
+        shell: bash
+        run: |
+          run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          if [[ "$ROLLOUT_OUTCOME" == success ]]; then
+            state=success
+          else
+            state=failure
+          fi
+          gh api --method POST "repos/$GITHUB_REPOSITORY/deployments/$DEPLOYMENT_ID/statuses" \
+            -f state="$state" -f log_url="$run_url" -F auto_inactive=false >/dev/null
+
+          # A failed deployment must not deactivate the last successful one.
+          # Explicitly supersede previous successful records in this environment
+          # (GitHub's auto_inactive does not cover production deployments).
+          if [[ "$state" == success ]]; then
+            previous_ids=$(gh api --paginate --method GET "repos/$GITHUB_REPOSITORY/deployments" \
+              -f environment="$TARGET_ENVIRONMENT" -F per_page=100 --jq '.[].id')
+            while IFS= read -r previous_id; do
+              [[ -n "$previous_id" && "$previous_id" != "$DEPLOYMENT_ID" ]] || continue
+              latest=$(gh api --method GET "repos/$GITHUB_REPOSITORY/deployments/$previous_id/statuses" \
+                -F per_page=1 --jq '.[0] // {}')
+              if [[ "$(jq -r '.state // ""' <<< "$latest")" == success ]]; then
+                previous_log_url=$(jq -r '.log_url // ""' <<< "$latest")
+                gh api --method POST "repos/$GITHUB_REPOSITORY/deployments/$previous_id/statuses" \
+                  -f state=inactive -f log_url="$previous_log_url" -F auto_inactive=false >/dev/null
+              fi
+            done <<< "$previous_ids"
+          fi
