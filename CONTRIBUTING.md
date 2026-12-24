@@ -20,41 +20,40 @@ something to work on.
 ## Development workflow
 
 We use trunk-based development. `main` is the only long-lived integration branch.
-Work on short-lived feature branches and open pull requests into `main`.
-Keep changes focused and mergeable; merging does not deploy to production.
-Maintainers deploy a built release to staging or production by its commit SHA.
-See the [release workflow](docs/ci-cd-release.md) for details.
 
-### Fork setup
+1. Fork [the repository](https://github.com/ulanpy/nuspace).
+2. Create a short-lived feature branch from `main`.
+3. Run the checks relevant to your changes.
+4. Open a pull request against `ulanpy/nuspace:main`.
 
-Fork [the repository](https://github.com/ulanpy/nuspace), then clone your fork
-and add the official repository as `upstream`:
+Keep changes focused and mergeable. Never rewrite the history of `main`.
+Merging does not deploy to production. Maintainers deploy a built release to
+staging or production by its commit SHA; see the
+[release workflow](docs/ci-cd-release.md).
+
+<details>
+<summary>Git commands (optional)</summary>
+
+**Clone your fork and add the official repository as upstream:**
 
 ```bash
 git clone https://github.com/YOUR_USERNAME/nuspace.git
 cd nuspace
 git remote add upstream https://github.com/ulanpy/nuspace.git
-git remote -v
 ```
 
-Here `origin` is your fork and `upstream` is the official repository.
-
-<details>
-<summary>Already cloned the official repository?</summary>
-
-Rename the existing remote and add your fork:
+If you already cloned the official repository, rename its remote and add your
+fork instead:
 
 ```bash
 git remote rename origin upstream
 git remote add origin https://github.com/YOUR_USERNAME/nuspace.git
 ```
 
-</details>
+Follow the [local setup instructions](README.md#local-development) from the
+point where you configure `.env` in `infra/`.
 
-Follow the [local setup instructions](README.md#local-development) from the point
-where you configure `.env` in `infra/`.
-
-### Feature branches
+**Create and push a feature branch:**
 
 ```bash
 git fetch upstream
@@ -65,11 +64,7 @@ git commit -m "feat: describe the change"
 git push -u origin feat/short-description
 ```
 
-Open a pull request from your fork into `ulanpy/nuspace:main`.
-
-### Keeping your branch updated
-
-Rebase your feature branch when you need changes from `main` or need to resolve conflicts:
+**Rebase when you need changes from main or need to resolve conflicts:**
 
 ```bash
 git fetch upstream
@@ -77,21 +72,17 @@ git switch feat/short-description
 git rebase upstream/main
 ```
 
-<details>
-<summary>Resolving rebase conflicts</summary>
+Resolve conflicts, stage the resolved files with `git add`, and run
+`git rebase --continue`. Use `git rebase --abort` to cancel the rebase.
 
-Resolve the conflicts, stage the resolved files with `git add`, and run
-`git rebase --continue`. Repeat as needed. To return to the state before the
-rebase, run `git rebase --abort`.
-
-</details>
-
-If you've already pushed your own feature branch, use `--force-with-lease`
-after rebasing. Never force-push `main`:
+If you have already pushed your own feature branch, update it after rebasing
+with `--force-with-lease`:
 
 ```bash
 git push --force-with-lease origin feat/short-description
 ```
+
+</details>
 
 ## Development guidelines
 
