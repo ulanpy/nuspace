@@ -1,13 +1,12 @@
-<h1 align="center"><sup><img src="web/src/assets/nuspace_logo.svg" alt="" width="28"></sup> Nuspace</h1>
+<h1>Nuspace <img src="web/src/assets/nuspace_logo.svg" alt="" width="42" align="right"></h1>
 
-<div align="center">
-  An open-source platform for Nazarbayev University students to plan semesters, explore courses and grades, track degree requirements, and discover campus resources.
+An open-source platform for Nazarbayev University students.
 
-  [Open Nuspace](https://nuspace.kz) · [Local development](#local-development) · [Contribute](CONTRIBUTING.md)
+Plan your semester, explore courses and grades, track degree requirements, and discover campus resources.
 
-  [![Production](https://img.shields.io/endpoint?url=https%3A%2F%2Fnuspace.kz%2Fapi%2Fversions%2Fbadge&label=production)](https://nuspace.kz/api/versions/release)
-  [![Staging](https://img.shields.io/endpoint?url=https%3A%2F%2Fstage.nuspace.kz%2Fapi%2Fversions%2Fbadge&label=staging)](https://stage.nuspace.kz/api/versions/release)
-</div>
+[Open Nuspace](https://nuspace.kz) · [Local development](#local-development) · [Contribute](CONTRIBUTING.md)
+
+[![Production](https://img.shields.io/endpoint?url=https%3A%2F%2Fnuspace.kz%2Fapi%2Fversions%2Fbadge&label=production)](https://nuspace.kz/api/versions/release) [![Staging](https://img.shields.io/endpoint?url=https%3A%2F%2Fstage.nuspace.kz%2Fapi%2Fversions%2Fbadge&label=staging)](https://stage.nuspace.kz/api/versions/release)
 
 ## Local development
 
