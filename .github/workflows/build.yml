@@ -234,10 +234,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="release-${GITHUB_SHA}"
+          commit_subject="$(git log -1 --format=%s "$GITHUB_SHA")"
+          build_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          printf '%s\n\n[Build release #%s](%s)\n' "$commit_subject" "$GITHUB_RUN_NUMBER" "$build_url" \
+            > "$RUNNER_TEMP/release/notes.md"
           gh release create "$tag" \
             "$RUNNER_TEMP/release/manifest.json" \
             "$RUNNER_TEMP/release/frontend.tar.gz" \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "Release ${GITHUB_SHA::12}" \
-            --notes "Immutable release for ${GITHUB_SHA}."
+            --notes-file "$RUNNER_TEMP/release/notes.md"
