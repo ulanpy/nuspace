@@ -86,6 +86,7 @@ jobs:
         with:
           context: backend
           file: backend/Dockerfile
+          build-args: NUSPACE_BACKEND_TREE=${{ steps.source.outputs.backend_tree }}
           push: true
           tags: ${{ steps.fastapi_lookup.outputs.tag }}
           cache-from: type=gha,scope=fastapi
@@ -173,7 +174,7 @@ jobs:
         id: frontend
         shell: bash
         run: |
-          key=$(printf '%s\n' "${{ steps.source.outputs.web_tree }}" "$FRONTEND_NODE_VERSION" | sha256sum | cut -d' ' -f1)
+          key=$(printf '%s\n' "${{ steps.source.outputs.web_tree }}" "$FRONTEND_NODE_VERSION" "$GITHUB_SHA" | sha256sum | cut -d' ' -f1)
           echo "key=$key" >> "$GITHUB_OUTPUT"
 
       - name: Set up pnpm
@@ -194,8 +195,14 @@ jobs:
 
       - name: Package frontend release asset
         shell: bash
+        env:
+          BACKEND_TREE: ${{ steps.source.outputs.backend_tree }}
+          FRONTEND_TREE: ${{ steps.source.outputs.web_tree }}
         run: |
           mkdir -p "$RUNNER_TEMP/release"
+          jq -n --arg release "$GITHUB_SHA" --arg backend_tree "$BACKEND_TREE" \
+            --arg frontend_tree "$FRONTEND_TREE" \
+            '{release:$release, backend_tree:$backend_tree, frontend_tree:$frontend_tree}' > web/out/release-version.json
           tar czf "$RUNNER_TEMP/release/frontend.tar.gz" -C web/out .
 
       - name: Compute migration metadata

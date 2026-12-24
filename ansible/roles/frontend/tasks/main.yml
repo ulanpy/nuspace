@@ -16,11 +16,17 @@
         path: "/home/{{ ansible_user }}/nuspace/web/out/_hosts/root/index.html"
       register: frontend_current_index
 
+    - name: Check that the deployed release metadata exists
+      ansible.builtin.stat:
+        path: "/home/{{ ansible_user }}/nuspace/web/out/release-version.json"
+      register: frontend_current_marker
+
     - name: Compare the desired artifact with the version on the VM
       ansible.builtin.set_fact:
         frontend_rollout_needed: >-
           {{
             not frontend_current_index.stat.exists
+            or not (frontend_current_marker.stat.isreg | default(false))
             or frontend_current_artifact.stdout | trim != (frontend_artifact_identity | default(frontend_artifact_path))
           }}
 
@@ -53,6 +59,23 @@
       register: frontend_staged_index
       failed_when: not (frontend_staged_index.stat.isreg | default(false))
 
+    - name: Load the immutable frontend release marker
+      ansible.builtin.slurp:
+        src: "{{ frontend_staging.path }}/release-version.json"
+      register: frontend_staged_release
+
+    - name: Verify the marker matches the selected release
+      ansible.builtin.assert:
+        that:
+          - (frontend_staged_release.content | b64decode | from_json).release == deploy_revision
+        fail_msg: Frontend archive release marker does not match the selected release.
+
+    # An interrupted update must not continue reporting the old or new release as current.
+    - name: Clear the previous release marker before publishing static files
+      ansible.builtin.file:
+        path: "/home/{{ ansible_user }}/nuspace/web/out/release-version.json"
+        state: absent
+
     - name: Ensure rsync is available
       ansible.builtin.package:
         name: rsync
@@ -65,6 +88,7 @@
           - --archive
           - --delay-updates
           - --delete-delay
+          - --exclude=/release-version.json
           - "--chown={{ ansible_user }}:{{ ansible_user }}"
           - --chmod=D755,F644
           - "{{ frontend_staging.path }}/"
@@ -93,6 +117,15 @@
   when:
     - (nginx_changed | default(false)) | bool or
       (frontend_rollout_needed | default(false)) | bool
+
+- name: Publish the release marker after the static files and nginx reload succeed
+  ansible.builtin.copy:
+    dest: "/home/{{ ansible_user }}/nuspace/web/out/release-version.json"
+    content: "{{ frontend_staged_release.content | b64decode | from_json | to_nice_json }}\n"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: '0644'
+  when: frontend_rollout_needed | default(false) | bool
 
 - name: Record the frontend artifact after a successful reload
   ansible.builtin.copy:

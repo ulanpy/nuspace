@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from starlette.middleware.sessions import SessionMiddleware
 
 from backend.core.configs.config import config
+from backend.core.versions import create_versions_router
 from backend.lifespan import lifespan
 from backend.middlewares.errors import UnhandledExceptionLoggingMiddleware
 from backend.middlewares.headers import AccessContextMiddleware
@@ -21,6 +22,7 @@ app = FastAPI(
 )
 
 app.mount("/metrics", metrics_app)
+app.include_router(create_versions_router(config.ENVIRONMENT))
 
 app.add_middleware(SessionMiddleware, secret_key=config.SESSION_MIDDLEWARE_KEY)
 

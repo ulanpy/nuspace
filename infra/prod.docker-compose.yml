@@ -97,6 +97,8 @@ services:
       - "metadata.google.internal:169.254.169.254"
     volumes:
       - .env:/.env:ro
+      # Read the same deployed static artifact that nginx serves for /versions.
+      - ../web/out:/var/www/my-app/out:ro
 
   migrate:
     logging: *container-logging
