@@ -8,8 +8,6 @@
   Build your semester schedule, explore courses and grade statistics, track degree requirements, and discover campus resources.
 
   [Open Nuspace](https://nuspace.kz) · [Local development](#local-development) · [Contribute](CONTRIBUTING.md)
-
-  [![Test](https://github.com/ulanpy/nuspace/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/ulanpy/nuspace/actions/workflows/test.yml)
 </div>
 
 ## Local development
