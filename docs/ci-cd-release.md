@@ -45,6 +45,18 @@ Environment selection is an explicit workflow input, never inferred from the
 branch name. Production should additionally be protected by a GitHub
 Environment with manual approval.
 
+The Actions run title includes the selected full release SHA and environment.
+The workflow still executes from `main`, but registers a Deployment with the
+selected release SHA via the GitHub Deployments API after SHA/ancestry validation.
+An invalid SHA is rejected before recording a deployment; later failures appear
+in the deployment history.
+After a successful rollout, previous successful deployments in that environment
+are marked inactive. Failed rollouts leave the last successful record active.
+The record describes the last reported rollout, not continuous runtime health.
+The GitHub Environment remains configured for secrets and approvals; custom
+GitHub App deployment protection rules are incompatible with `deployment: false`.
+The explicit deployment record does not impose additional commit-status gates.
+
 ## Rollback
 
 Redeploy an older release:
