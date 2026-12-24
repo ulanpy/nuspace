@@ -12,7 +12,8 @@ dispatched manually). It:
 - builds the FastAPI image when its `backend/` tree is new, using the
   branchless tag `kamikadze24/fastapi:backend-<tree>`;
 - builds `postgres-walg` and the backup sidecar by their infra tree;
-- builds the frontend once and packages it as `frontend.tar.gz`;
+- builds the frontend once and packages it as `frontend.tar.gz`, including a
+  release-version marker with the source commit SHA and component tree IDs;
 - records all Docker image digests, the frontend content key, and the Alembic
   revision graph in `manifest.json`;
 - waits for the `Test` workflow triggered by the same push to `main` to succeed,
@@ -63,6 +64,27 @@ The record describes the last reported rollout, not continuous runtime health.
 The GitHub Environment remains configured for secrets and approvals; custom
 GitHub App deployment protection rules are incompatible with `deployment: false`.
 The explicit deployment record does not impose additional commit-status gates.
+
+## Runtime versions
+
+The public endpoints at [production](https://nuspace.kz/api/versions) and
+[staging](https://stage.nuspace.kz/api/versions) report the release only when the
+backend image's baked-in source tree matches the backend tree recorded in the
+installed frontend archive. The frontend artifact identity includes the release
+SHA, so identical frontend source trees still receive a new release marker. The
+backend can reuse the same image without restarting solely to change its version.
+
+The frontend role clears the old marker before replacing static files and
+publishes the new marker only after the files and nginx reload succeed. During
+an update, an unmatched pair is reported as `mixed`; missing or invalid metadata
+is `unknown`, and a missing root frontend is `frontend_unavailable`.
+
+README badges use Shields.io to fetch `/api/versions/badge` and link to
+`/api/versions/release`, which redirects to the matched GitHub release. If an
+environment cannot be reached, Shields renders an error badge rather than a
+claimed version. Shields caches endpoint badges for at least five minutes, and
+GitHub may cache them further; this is not an instantaneous health check. Releases predating this feature cannot report a
+version through these endpoints until a supporting release is deployed.
 
 ## Rollback
 
