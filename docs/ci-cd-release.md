@@ -1,7 +1,8 @@
 # Release workflow
 
-`main` is the only long-lived branch. A push to `main` builds one immutable
-release; deployments are manual and never build images.
+`main` is the only long-lived branch. A push to `main` triggers a build and a
+Test run in parallel. An immutable release is published only after both succeed
+for the same commit SHA; deployments are manual and never build images.
 
 ## Build
 
@@ -14,8 +15,14 @@ dispatched manually). It:
 - builds the frontend once and packages it as `frontend.tar.gz`;
 - records all Docker image digests, the frontend content key, and the Alembic
   revision graph in `manifest.json`;
-- publishes the manifest and frontend archive as assets on GitHub release
+- waits for the `Test` workflow triggered by the same push to `main` to succeed,
+  then publishes the manifest and frontend archive on GitHub release
   `release-<commit-sha>`.
+
+If Test fails, is cancelled, or does not finish within the wait timeout, the
+build does not publish a release. Rerun the exact SHA's Test and then Build
+release (where the Actions run is available). Previously published releases are
+not changed retroactively.
 
 The release is keyed by the full commit SHA. If that release already exists,
 the build is a no-op. Never overwrite a published release; a rebuild is a new
@@ -69,9 +76,13 @@ No images are rebuilt and Git history is not rewritten. The manifest records
 the same artifacts that were used when that release was first deployed.
 
 The backend role refuses a deployment when the database's current Alembic
-revision is not part of the target release's migration revisions. This blocks
-rolling the application back past an applied migration; back down migrations
-must be handled explicitly.
+revision is not part of the target release's migration revisions. The current
+deployment workflow runs the same check before changing runtime services, even
+for older releases. A database query error or missing Alembic revision on a
+nonempty database blocks the rollout. A genuinely empty database may run initial
+migrations; on a fresh host only a release carrying the strict guard can defer
+that check until PostgreSQL has started. This blocks rolling the application
+back past an applied migration; down migrations must be handled explicitly.
 
 ## Known limits
 

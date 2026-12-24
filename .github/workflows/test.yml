@@ -46,6 +46,13 @@ jobs:
       - name: Start test stores
         run: docker compose -f infra/test.docker-compose.yml up -d --wait
 
+      - name: Verify migration guard against isolated PostgreSQL
+        shell: bash
+        run: |
+          container_id=$(docker compose -f infra/test.docker-compose.yml ps -q postgres)
+          container_name=$(docker inspect --format '{{.Name}}' "$container_id")
+          NUSPACE_GUARD_TEST_CONTAINER="${container_name#/}" python3 .github/scripts/test_release_safety.py
+
       - name: Set up uv
         uses: astral-sh/setup-uv@v6
         with:
