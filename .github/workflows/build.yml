@@ -38,6 +38,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: read
     env:
       FASTAPI_REPOSITORY: kamikadze24/fastapi
       POSTGRES_WALG_REPOSITORY: kamikadze24/postgres-walg
@@ -228,6 +229,12 @@ jobs:
               },
               migrations: $migrations[0]
             }' > "$RUNNER_TEMP/release/manifest.json"
+
+      - name: Require successful Test for this commit before publishing
+        timeout-minutes: 22
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/wait-for-release-tests.sh
 
       - name: Create immutable release
         env:
