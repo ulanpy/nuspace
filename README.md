@@ -1,11 +1,7 @@
 <div align="center">
-  <a href="https://nuspace.kz"><img src="web/src/assets/nuspace_logo.svg" alt="Nuspace logo" width="96"></a>
+  <h1><img src="web/src/assets/nuspace_logo.svg" alt="" width="36" align="middle"> Nuspace</h1>
 
-  # Nuspace
-
-  **An open-source web platform for Nazarbayev University students.**
-
-  Build your semester schedule, explore courses and grade statistics, track degree requirements, and discover campus resources.
+  An open-source platform for Nazarbayev University students to plan semesters, explore courses and grades, track degree requirements, and discover campus resources.
 
   [Open Nuspace](https://nuspace.kz) · [Local development](#local-development) · [Contribute](CONTRIBUTING.md)
 
