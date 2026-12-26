@@ -2,7 +2,7 @@ from collections.abc import Collection
 from typing import List, Literal, Tuple
 
 from httpx import AsyncClient
-from sqlalchemy import and_, case, delete, func, or_, select, text
+from sqlalchemy import and_, case, delete, func, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute, selectinload
@@ -59,14 +59,49 @@ class PageRepository:
         result = await self.db_session.execute(stmt)
         return result.scalars().one()
 
-    async def update_page(self, page: Page, new_data) -> Page:
-        for field, value in new_data.model_dump(
-            exclude_unset=True, exclude={"media_ids_to_delete"}
-        ).items():
-            if hasattr(page, field):
-                setattr(page, field, value)
-        await self.db_session.flush()
-        stmt = select(Page).where(Page.id == page.id).options(selectinload(Page.owner_user))
+    async def update_page(
+        self, page: Page, new_data, base_revision: int | None = None
+    ) -> Page | None:
+        """Write `new_data` and bump `revision`, in one UPDATE.
+
+        With a `base_revision` the UPDATE is conditional on it, so two writers
+        that read the same revision cannot both win. Returns None when no row
+        matched: the page moved on (or was deleted) since the caller read it.
+        """
+        values = {
+            field: value
+            for field, value in new_data.model_dump(
+                exclude_unset=True, exclude={"media_ids_to_delete", "base_revision"}
+            ).items()
+            if hasattr(Page, field) and field not in {"id", "revision"}
+        }
+        stmt = (
+            update(Page)
+            .where(Page.id == page.id)
+            .values(**values, revision=Page.revision + 1, updated_at=utc_now())
+            .returning(Page.id)
+            .execution_options(synchronize_session=False)
+        )
+        if base_revision is not None:
+            stmt = stmt.where(Page.revision == base_revision)
+        if (await self.db_session.execute(stmt)).first() is None:
+            return None
+        return await self._reload(page.id)
+
+    async def get_revision(self, page_id: int) -> int | None:
+        """The page's committed-so-far revision, bypassing any stale loaded copy."""
+        result = await self.db_session.execute(select(Page.revision).where(Page.id == page_id))
+        return result.scalar_one_or_none()
+
+    async def _reload(self, page_id: int) -> Page:
+        # `populate_existing`: the Page instance is already in the session
+        # identity map with pre-UPDATE values, which a plain select would keep.
+        stmt = (
+            select(Page)
+            .where(Page.id == page_id)
+            .options(selectinload(Page.owner_user))
+            .execution_options(populate_existing=True)
+        )
         result = await self.db_session.execute(stmt)
         return result.scalars().one()
 

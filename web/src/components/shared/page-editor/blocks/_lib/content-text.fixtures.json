@@ -1,0 +1,335 @@
+[
+  {
+    "name": "none",
+    "page_content": null,
+    "expected": ""
+  },
+  {
+    "name": "empty object",
+    "page_content": {},
+    "expected": ""
+  },
+  {
+    "name": "empty list",
+    "page_content": [],
+    "expected": ""
+  },
+  {
+    "name": "bare string",
+    "page_content": "  Hello   world  ",
+    "expected": "Hello world"
+  },
+  {
+    "name": "top-level list of blocks",
+    "page_content": [
+      {
+        "type": "Text",
+        "props": {
+          "text": "one"
+        }
+      },
+      {
+        "type": "Text",
+        "props": {
+          "text": "two"
+        }
+      }
+    ],
+    "expected": "one two"
+  },
+  {
+    "name": "nested grid and flex",
+    "page_content": {
+      "root": {
+        "props": {
+          "title": "Club"
+        }
+      },
+      "content": [
+        {
+          "type": "Grid",
+          "props": {
+            "id": "Grid-1",
+            "items": [
+              {
+                "type": "Flex",
+                "props": {
+                  "id": "Flex-2",
+                  "items": [
+                    {
+                      "type": "Text",
+                      "props": {
+                        "id": "Text-3",
+                        "text": "deep phrase"
+                      }
+                    },
+                    {
+                      "type": "Text",
+                      "props": {
+                        "text": "second"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "Text",
+                "props": {
+                  "text": "sibling"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "expected": "Club deep phrase second sibling"
+  },
+  {
+    "name": "richtext tags entities and breaks",
+    "page_content": {
+      "content": [
+        {
+          "type": "RichText",
+          "props": {
+            "text": "<h2>Meetings</h2>\n<p>Tom &amp; Jerry&nbsp;club<br>line &lt;b&gt; &quot;q&quot; &#39;s&#39; &copy; &amp;lt;</p>\r\n<ul><li>A</li><li>B</li></ul>"
+          }
+        }
+      ]
+    },
+    "expected": "Meetings Tom & Jerry club line <b> \"q\" 's' &copy; &lt; A B"
+  },
+  {
+    "name": "data-latex",
+    "page_content": {
+      "content": [
+        {
+          "type": "RichText",
+          "props": {
+            "text": "<p>Every <span data-type=\"inline-math\" data-latex=\"O(n^2)\"></span> and <div data-type=\"block-math\" data-latex=\"O(n \\times k)\"></div> <SPAN DATA-LATEX=\"X\"></SPAN> <span data-latex=\"\">e</span></p>"
+          }
+        }
+      ]
+    },
+    "expected": "Every O(n^2) and O(n \\times k) X e"
+  },
+  {
+    "name": "skipped keys",
+    "page_content": {
+      "id": "x1",
+      "type": "Hero",
+      "className": "a b",
+      "style": "color words",
+      "href": "link words",
+      "buttonHref": "bh words",
+      "src": "src words",
+      "url": "url words",
+      "icon": "star",
+      "iconPosition": "left",
+      "color": "red",
+      "background": "bg words",
+      "backgroundColor": "bgc words",
+      "textColor": "tc",
+      "accentColor": "ac words",
+      "fontFamily": "Inter words",
+      "borderRadius": "br words",
+      "contentWidth": "cw words",
+      "radius": "rad words",
+      "variant": "var words",
+      "tone": "tone words",
+      "width": "w words",
+      "thickness": "th words",
+      "align": "al words",
+      "justify": "ju words",
+      "direction": "di words",
+      "size": "si words",
+      "layout": "la words",
+      "gap": "gap words",
+      "aspectRatio": "ar words",
+      "focalPoint": "fp words",
+      "fit": "fit words",
+      "wrap": "wr words",
+      "language": "lang words",
+      "theme": "theme words",
+      "showLineNumbers": "sln words",
+      "showHeader": "sh words",
+      "striped": "st words",
+      "bordered": "bo words",
+      "compact": "co words",
+      "alignments": [
+        "left words"
+      ],
+      "keep": "kept",
+      "nested": {
+        "id": "skip me",
+        "label": "Kept label"
+      }
+    },
+    "expected": "kept Kept label"
+  },
+  {
+    "name": "non-text values",
+    "page_content": {
+      "a": "#fff",
+      "b": "#FF00AA80",
+      "c": "rgb(1, 2, 3)",
+      "d": "calc(100% - 4px)",
+      "e": "https://example.com/x",
+      "f": "mailto:a@b.c",
+      "g": "/media/a.png",
+      "h": "16px",
+      "i": "-1.5rem",
+      "j": "42",
+      "k": "3.14",
+      "l": "100%",
+      "m": "VAR(--x)",
+      "n": "linear-gradient(red, blue)",
+      "o": "http://",
+      "p": "https://a b",
+      "q": "12 apples",
+      "r": "#ggg",
+      "s": "url(x) trailing",
+      "t": "1.",
+      "u": "5 px"
+    },
+    "expected": "https://a b 12 apples #ggg url(x) trailing 1. 5 px"
+  },
+  {
+    "name": "non-string values",
+    "page_content": {
+      "n": 5,
+      "b": true,
+      "f": false,
+      "z": null,
+      "u": [
+        1,
+        2,
+        null,
+        true
+      ],
+      "o": {
+        "x": 1
+      },
+      "text": "only text"
+    },
+    "expected": "only text"
+  },
+  {
+    "name": "whitespace handling",
+    "page_content": {
+      "a": "  a \t b \n\n c  ",
+      "b": " nb sp ",
+      "c": "　ideo em﻿",
+      "d": "   ",
+      "e": "",
+      "f": "<p> </p>",
+      "g": "x y z\u000bq\fr"
+    },
+    "expected": "a b c nb sp ideo em x y z q r"
+  },
+  {
+    "name": "cyrillic and unicode",
+    "page_content": {
+      "content": [
+        {
+          "type": "Heading",
+          "props": {
+            "text": "Добро пожаловать в шахматный клуб"
+          }
+        },
+        {
+          "type": "RichText",
+          "props": {
+            "text": "<p>Встречи по пятницам &amp; турниры</p>"
+          }
+        },
+        {
+          "type": "Text",
+          "props": {
+            "text": "Қазақша мәтін — ағылшын 日本語 café ñ"
+          }
+        },
+        {
+          "type": "Text",
+          "props": {
+            "text": "emoji 😀 ok"
+          }
+        }
+      ]
+    },
+    "expected": "Добро пожаловать в шахматный клуб Встречи по пятницам & турниры Қазақша мәтін — ағылшын 日本語 café ñ emoji 😀 ok"
+  },
+  {
+    "name": "key order and numeric keys",
+    "page_content": {
+      "1": "one",
+      "2": "two",
+      "b": "second",
+      "a": "first",
+      "z": {
+        "9": "nine",
+        "10": "ten",
+        "y": "y"
+      }
+    },
+    "expected": "one two second first nine ten y"
+  },
+  {
+    "name": "alt text kept",
+    "page_content": {
+      "content": [
+        {
+          "type": "Hero",
+          "props": {
+            "title": "Robotics",
+            "align": "center",
+            "color": "#ff0000",
+            "image": {
+              "url": "/media/a.png",
+              "alt": "Team at the finals"
+            },
+            "padding": "16px"
+          }
+        }
+      ]
+    },
+    "expected": "Robotics Team at the finals"
+  },
+  {
+    "name": "cap cyrillic",
+    "generate": {
+      "kind": "repeat_text",
+      "unit": "ж",
+      "count": 100050
+    },
+    "expected_length": 100000,
+    "expected_sha256": "652c9018aca7ae7b3ccd0bd9129e733a8be5e04cbe21248c63936a6bd34d1646",
+    "expected_head": "жжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжж",
+    "expected_tail": "жжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжж"
+  },
+  {
+    "name": "cap across many strings",
+    "generate": {
+      "kind": "repeat_items",
+      "unit": "abcd",
+      "count": 30000
+    },
+    "expected_length": 100000,
+    "expected_sha256": "2c394a50c4779633135f48984fac2a34c56b4e1c54f9691c57ad79b8e29f25d7",
+    "expected_head": "abcd abcd abcd abcd abcd abcd abcd abcd ",
+    "expected_tail": "abcd abcd abcd abcd abcd abcd abcd abcd "
+  },
+  {
+    "name": "cap on astral boundary",
+    "generate": {
+      "kind": "repeat_text",
+      "unit": "x",
+      "count": 99998,
+      "suffix": "😀tail"
+    },
+    "expected_length": 100000,
+    "expected_sha256": "2b4a9b3c932a079e2bec1b001cd44d50de3ed0e91175c349af9e5bf7fdfcfd22",
+    "expected_head": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "expected_tail": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx😀"
+  }
+]
