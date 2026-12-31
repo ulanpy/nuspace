@@ -2,6 +2,8 @@ import assert from "node:assert/strict"
 import { describe, it } from "node:test"
 import {
   formatTerm,
+  groupRegisteredCoursesByTerm,
+  resolveRegisteredTerm,
   selectedCourseId,
   templateItemsFromCourse,
 } from "./functions"
@@ -232,5 +234,70 @@ describe("formatTerm", () => {
   it("leaves unrecognised values as they came", () => {
     assert.equal(formatTerm("Other"), "Other")
     assert.equal(formatTerm(null), "")
+  })
+})
+
+describe("registered course terms", () => {
+  function registered(termId: string | null, term: string | null) {
+    return { course: { catalog_term_id: termId, term } }
+  }
+
+  it("groups by term id and puts the newest term first", () => {
+    const fall = registered("825", "Fall 2026")
+    const spring = registered("826", "Spring 2027")
+    const groups = groupRegisteredCoursesByTerm([
+      fall,
+      spring,
+      registered("825", "Fall 2026"),
+    ])
+
+    assert.deepEqual(
+      groups.map((group) => [group.value, group.label, group.courses.length]),
+      [
+        ["826", "Spring 2027", 1],
+        ["825", "Fall 2026", 2],
+      ]
+    )
+  })
+
+  it("matches a legacy row without a term id to the same label", () => {
+    const groups = groupRegisteredCoursesByTerm([
+      registered(null, "Fall 2026"),
+      registered("825", "Fall 2026"),
+      registered("826", "Spring 2027"),
+    ])
+
+    assert.deepEqual(
+      groups.map((group) => [group.value, group.courses.length]),
+      [
+        ["826", 1],
+        ["825", 2],
+      ]
+    )
+  })
+
+  it("keeps unassigned legacy courses available in a final group", () => {
+    const groups = groupRegisteredCoursesByTerm([
+      registered(null, null),
+      registered("825", "Fall 2026"),
+    ])
+
+    assert.deepEqual(
+      groups.map((group) => group.label),
+      ["Fall 2026", "Other courses"]
+    )
+  })
+
+  it("prefers an explicit term, then the last synced term, then the newest", () => {
+    const groups = groupRegisteredCoursesByTerm([
+      registered("825", "Fall 2026"),
+      registered("826", "Spring 2027"),
+    ])
+
+    assert.equal(resolveRegisteredTerm(groups, "825", "826")?.value, "825")
+    assert.equal(resolveRegisteredTerm(groups, undefined, "825")?.value, "825")
+    assert.equal(resolveRegisteredTerm(groups, undefined, "999")?.value, "826")
+    assert.equal(resolveRegisteredTerm(groups, undefined, null)?.value, "826")
+    assert.equal(resolveRegisteredTerm([], undefined, null), null)
   })
 })

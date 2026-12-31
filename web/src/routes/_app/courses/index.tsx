@@ -3,9 +3,14 @@ import { useCallback } from "react"
 import { z } from "zod"
 
 import { MyCoursesScreen } from "@/components/routes/courses"
-import { Page } from "@/components/shared/page"
 
 const myCoursesSearchSchema = z.object({
+  /**
+   * The registrar term being viewed, e.g. `825`. Kept in the URL so a term's
+   * courses stay linkable; without it My Courses opens on the latest synced
+   * term.
+   */
+  term: z.string().optional(),
   course: z.coerce.number().optional(),
 })
 
@@ -29,9 +34,20 @@ function MyCoursesRoute() {
     [navigate]
   )
 
+  const onTermSelect = useCallback(
+    (term: string) => {
+      void navigate({
+        search: (previous) => ({ ...previous, term, course: undefined }),
+      })
+    },
+    [navigate]
+  )
+
   return (
-    <Page title="My courses">
-      <MyCoursesScreen search={search} onCourseSelect={onCourseSelect} />
-    </Page>
+    <MyCoursesScreen
+      search={search}
+      onCourseSelect={onCourseSelect}
+      onTermSelect={onTermSelect}
+    />
   )
 }

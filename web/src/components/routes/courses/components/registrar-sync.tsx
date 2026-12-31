@@ -40,7 +40,12 @@ function SyncSummary({ result }: { result: RegistrarSyncResponse }) {
   )
 }
 
-export function RegistrarSync() {
+export function RegistrarSync({
+  onSynced,
+}: {
+  /** Called after a successful import so the caller can focus its term. */
+  onSynced?: (result: RegistrarSyncResponse) => void
+}) {
   const [termId, setTermId] = useState("")
   const terms = useQuery(registrarSyncTermsQueryOptions())
   const [password, setPassword] = useState("")
@@ -103,7 +108,10 @@ export function RegistrarSync() {
             event.preventDefault()
             const file = fileRef.current?.files?.[0]
             if (file && selectedTerm)
-              pdfSync.mutate({ file, termId: selectedTerm.value })
+              pdfSync.mutate(
+                { file, termId: selectedTerm.value },
+                { onSuccess: onSynced }
+              )
           }}
           className="space-y-3"
         >
@@ -152,6 +160,7 @@ export function RegistrarSync() {
                 term_id: selectedTerm.value,
               },
               {
+                onSuccess: onSynced,
                 // Held only long enough to make the request.
                 onSettled: () => {
                   setPassword("")

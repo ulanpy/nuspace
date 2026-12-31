@@ -36,7 +36,9 @@ export function GpaSummaryCard({ summary }: { summary: GpaSummary }) {
     <Card className="gap-4 rounded-lg border border-border px-4 py-3.5 ring-0 sm:flex-row sm:items-center sm:gap-6 sm:px-5">
       <div className="flex shrink-0 items-baseline gap-2">
         <p className="text-display tabular-nums">{formatGpa(current)}</p>
-        <span className="text-meta text-muted-foreground">GPA</span>
+        <span className="text-meta whitespace-nowrap text-muted-foreground">
+          GPA
+        </span>
       </div>
 
       <div className="min-w-0 flex-1 sm:min-w-32 sm:px-2">

@@ -87,6 +87,18 @@ function refreshCourses(client: QueryClient) {
   return client.invalidateQueries({ queryKey: qk.courses.registered() })
 }
 
+/**
+ * A registrar import changes both the course list and the latest-synced term
+ * used to choose My Courses' default term. Keep the schedule query fresh too;
+ * item edits only touch the former and should not refetch it.
+ */
+function refreshAfterRegistrarSync(client: QueryClient) {
+  return Promise.all([
+    refreshCourses(client),
+    client.invalidateQueries({ queryKey: qk.courses.schedule() }),
+  ])
+}
+
 export function useAddCourseItem() {
   const client = useQueryClient()
 
@@ -255,7 +267,7 @@ export function useRegistrarSync() {
           body: { ...body, schedule_view: "auto" },
         })
       ),
-    onSuccess: () => refreshCourses(client),
+    onSuccess: () => refreshAfterRegistrarSync(client),
   })
 }
 
@@ -276,7 +288,7 @@ export function useRegistrarPdfSync() {
           body: { pdf_file: await toBase64(file), term_id: termId },
         })
       ),
-    onSuccess: () => refreshCourses(client),
+    onSuccess: () => refreshAfterRegistrarSync(client),
   })
 }
 
@@ -659,6 +671,102 @@ export function formatTerm(term: string | null | undefined): string {
   const [season, year] = /^\d/.test(first) ? [second, first] : [first, second]
   const name = TERM_SEASONS[season.toUpperCase()]
   return name ? `${name} ${year}` : raw
+}
+
+/** The term fields a registered course carries, for grouping without the API type. */
+interface TermScopedCourse {
+  course: {
+    catalog_term_id: string | null
+    term: string | null
+  }
+}
+
+export interface RegisteredTermGroup<T extends TermScopedCourse> {
+  /** The catalog term id, or a stable synthetic key for older rows without one. */
+  value: string
+  label: string
+  courses: T[]
+}
+
+const UNASSIGNED_TERM = "__unassigned__"
+
+function normalizedTermLabel(term: string | null): string {
+  return formatTerm(term).trim().toLocaleLowerCase("en")
+}
+
+function termGroupOrder(value: string): number {
+  if (/^\d+$/.test(value)) return 0
+  return value === UNASSIGNED_TERM ? 2 : 1
+}
+
+/**
+ * Group registered courses by term, newest first.
+ *
+ * A registrar sync is term-scoped: importing Spring adds Spring but preserves
+ * Fall for its history. My Courses still has to show one term at a time, so old
+ * courses do not leak into the current GPA. Older rows without a catalog term
+ * id are matched by their label when possible and otherwise kept in an
+ * "Other courses" group rather than disappearing.
+ */
+export function groupRegisteredCoursesByTerm<T extends TermScopedCourse>(
+  courses: readonly T[]
+): RegisteredTermGroup<T>[] {
+  const idByLabel = new Map<string, string>()
+  for (const registered of courses) {
+    const label = normalizedTermLabel(registered.course.term)
+    if (registered.course.catalog_term_id && label) {
+      idByLabel.set(label, registered.course.catalog_term_id)
+    }
+  }
+
+  const groups = new Map<string, RegisteredTermGroup<T>>()
+  for (const registered of courses) {
+    const label = normalizedTermLabel(registered.course.term)
+    const value =
+      registered.course.catalog_term_id ??
+      idByLabel.get(label) ??
+      (label ? `label:${label}` : UNASSIGNED_TERM)
+    const group = groups.get(value)
+    if (group) {
+      group.courses.push(registered)
+    } else {
+      groups.set(value, {
+        value,
+        label:
+          formatTerm(registered.course.term) ||
+          (registered.course.catalog_term_id
+            ? `Term ${registered.course.catalog_term_id}`
+            : "Other courses"),
+        courses: [registered],
+      })
+    }
+  }
+
+  return [...groups.values()].sort((left, right) => {
+    const order = termGroupOrder(left.value) - termGroupOrder(right.value)
+    if (order !== 0) return order
+    if (termGroupOrder(left.value) === 0) {
+      return Number(right.value) - Number(left.value)
+    }
+    return right.label.localeCompare(left.label)
+  })
+}
+
+/**
+ * The term My Courses opens on: an explicit URL choice while it still exists,
+ * then the term of the latest registrar sync, then the newest term present.
+ */
+export function resolveRegisteredTerm<T extends TermScopedCourse>(
+  groups: readonly RegisteredTermGroup<T>[],
+  requested: string | undefined,
+  lastSynced: string | null | undefined
+): RegisteredTermGroup<T> | null {
+  return (
+    groups.find((group) => group.value === requested) ??
+    groups.find((group) => group.value === lastSynced) ??
+    groups[0] ??
+    null
+  )
 }
 
 interface TemplateCourse {
