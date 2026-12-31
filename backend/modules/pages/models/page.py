@@ -66,6 +66,10 @@ class Page(Base):
     # save time (#439). Searchable; never served back.
     content_text: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
     vote_score: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    # Optimistic-concurrency token. `PageRepository.update_page` bumps it in SQL
+    # on every content/metadata write and, given a `base_revision`, only writes
+    # when it still matches. Votes and saves never touch it.
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
     created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False, index=True)
     updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
 

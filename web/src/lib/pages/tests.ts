@@ -5,6 +5,7 @@ import {
   adminPageActions,
   applyOptimisticVote,
   hasNonEmptyContent,
+  isPageRevisionConflict,
   mergeUniqueNonEmptyPages,
   pageAddress,
   pageListSortParams,
@@ -16,6 +17,8 @@ import {
   sortingToSearch,
   suggestAvailableSlugs,
 } from "./functions"
+import { ApiError } from "@/api/client"
+import { apiErrorMessage } from "@/api/errors"
 import type { Page } from "./types"
 
 /** Nobody's permissions. The ownership answer must not depend on these. */
@@ -56,6 +59,7 @@ const pageWith = (owner: string | null, ownerUserSub?: string): Page => ({
   media: [],
   permissions: NO_PERMISSIONS,
   vote_score: 0,
+  revision: 1,
   my_vote: 0,
   is_saved: false,
 })
@@ -403,5 +407,38 @@ describe("savedPageSortParam", () => {
     assert.equal(savedPageSortParam("saved"), "saved_at")
     assert.equal(savedPageSortParam("name"), "name")
     assert.equal(savedPageSortParam(undefined), undefined)
+  })
+})
+
+describe("isPageRevisionConflict", () => {
+  const conflict = new ApiError(409, {
+    detail: {
+      code: "page_revision_conflict",
+      message: "This Page was changed elsewhere. Reload to see the latest version.",
+      current_revision: 4,
+    },
+  })
+
+  it("recognises the revision 409", () => {
+    assert.equal(isPageRevisionConflict(conflict), true)
+  })
+
+  it("shows the server's message to the user", () => {
+    assert.equal(
+      apiErrorMessage(conflict, "fallback"),
+      "This Page was changed elsewhere. Reload to see the latest version."
+    )
+  })
+
+  it("is not fooled by the taken-slug 409 or other failures", () => {
+    assert.equal(
+      isPageRevisionConflict(new ApiError(409, { detail: "That handle is already taken." })),
+      false
+    )
+    assert.equal(
+      isPageRevisionConflict(new ApiError(403, { detail: { code: "page_revision_conflict" } })),
+      false
+    )
+    assert.equal(isPageRevisionConflict(new Error("boom")), false)
   })
 })

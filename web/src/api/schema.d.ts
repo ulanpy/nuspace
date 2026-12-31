@@ -3341,8 +3341,9 @@ export interface components {
             };
             /**
              * Content Text
-             * @description The text inside the page's blocks, for search
+             * @description Deprecated and ignored. The server derives the search text from `page_content` whenever it is written; a value sent here is discarded.
              * @default
+             * @deprecated
              */
             content_text: string;
             /**
@@ -3388,6 +3389,11 @@ export interface components {
              * @default 0
              */
             vote_score: number;
+            /**
+             * Revision
+             * @default 1
+             */
+            revision: number;
             /**
              * Created At
              * Format: date-time
@@ -3540,7 +3546,8 @@ export interface components {
             } | null;
             /**
              * Content Text
-             * @description The text inside the page's blocks, for search
+             * @description Deprecated and ignored. The server derives the search text from `page_content` whenever it is written; a value sent here is discarded.
+             * @deprecated
              */
             content_text?: string | null;
             /** @description Who may see this page */
@@ -3550,6 +3557,11 @@ export interface components {
              * @description IDs of media attachments to delete as part of this update
              */
             media_ids_to_delete?: number[] | null;
+            /**
+             * Base Revision
+             * @description The `revision` the caller last read. When sent, the write only happens if the page is still at that revision; otherwise the response is 409. Omit it to overwrite unconditionally.
+             */
+            base_revision?: number | null;
         };
         /**
          * PageVisibility

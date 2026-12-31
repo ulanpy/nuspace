@@ -16,7 +16,19 @@ from backend.modules.shared.slug import raise_slug_taken
 router = APIRouter(tags=["Page Routes"])
 
 
-@router.post("/pages", response_model=schemas.PageResponse)
+@router.post(
+    "/pages",
+    response_model=schemas.PageResponse,
+    responses={
+        status.HTTP_422_UNPROCESSABLE_CONTENT: {
+            "description": (
+                "`page_content` is not a valid page document. Answers "
+                '`{"detail": {"code": "page_content_invalid", "message": "...", '
+                '"errors": [{"path": "$.content[0].props.id", "message": "..."}]}}`.'
+            )
+        },
+    },
+)
 async def add_page(
     request: Request,
     page_data: schemas.PageCreateRequest,
@@ -194,7 +206,26 @@ async def get_page(
     return await page_service.get_page_response(infra=infra, slug=slug, user=user)
 
 
-@router.patch("/pages/{slug}", response_model=schemas.PageResponse)
+@router.patch(
+    "/pages/{slug}",
+    response_model=schemas.PageResponse,
+    responses={
+        status.HTTP_422_UNPROCESSABLE_CONTENT: {
+            "description": (
+                "`page_content` is not a valid page document. Answers "
+                '`{"detail": {"code": "page_content_invalid", "message": "...", '
+                '"errors": [{"path": "$.content[0].props.id", "message": "..."}]}}`.'
+            )
+        },
+        status.HTTP_409_CONFLICT: {
+            "description": (
+                "The slug is taken, or `base_revision` is stale. A stale revision answers "
+                '`{"detail": {"code": "page_revision_conflict", "message": "...", '
+                '"current_revision": <int>}}`.'
+            )
+        },
+    },
+)
 async def update_page(
     request: Request,
     slug: str,
@@ -203,7 +234,11 @@ async def update_page(
     infra: Infra = Depends(get_infra),
     page_service: PageService = Depends(get_page_service),
 ) -> schemas.PageResponse:
-    """Updates fields of an existing page. Owner, page admin or site admin only."""
+    """Updates fields of an existing page. Owner, page admin or site admin only.
+
+    Send `base_revision` (the `revision` last read) to refuse the write, with a 409, when
+    the page changed since. Every successful write bumps `revision` by one.
+    """
     try:
         return await page_service.update_page(infra=infra, slug=slug, new_data=new_data, user=user)
     except IntegrityError:

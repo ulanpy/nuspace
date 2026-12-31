@@ -40,7 +40,11 @@ class PageCreateRequest(BaseModel):
     content_text: str = Field(
         default="",
         max_length=CONTENT_TEXT_MAX_LENGTH,
-        description="The text inside the page's blocks, for search",
+        deprecated=True,
+        description=(
+            "Deprecated and ignored. The server derives the search text from `page_content` "
+            "whenever it is written; a value sent here is discarded."
+        ),
     )
     visibility: PageVisibility = Field(
         default=PageVisibility.public,
@@ -66,6 +70,7 @@ class BasePage(BaseModel):
     page_content: dict
     owner: str | None = None
     vote_score: int = 0
+    revision: int = 1
     created_at: datetime
     updated_at: datetime
 
@@ -151,7 +156,11 @@ class PageUpdateRequest(BaseModel):
     content_text: str | None = Field(
         default=None,
         max_length=CONTENT_TEXT_MAX_LENGTH,
-        description="The text inside the page's blocks, for search",
+        deprecated=True,
+        description=(
+            "Deprecated and ignored. The server derives the search text from `page_content` "
+            "whenever it is written; a value sent here is discarded."
+        ),
     )
     visibility: PageVisibility | None = Field(
         default=None,
@@ -161,6 +170,15 @@ class PageUpdateRequest(BaseModel):
     media_ids_to_delete: list[int] | None = Field(
         default=None,
         description="IDs of media attachments to delete as part of this update",
+    )
+    base_revision: int | None = Field(
+        default=None,
+        ge=1,
+        description=(
+            "The `revision` the caller last read. When sent, the write only happens if the "
+            "page is still at that revision; otherwise the response is 409. Omit it to "
+            "overwrite unconditionally."
+        ),
     )
 
     @field_validator("slug", mode="before")
