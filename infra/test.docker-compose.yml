@@ -31,7 +31,6 @@ services:
     extends:
       file: docker-compose.yml
       service: postgres
-    container_name: !reset null
     restart: "no"
     environment:
       POSTGRES_USER: postgres
@@ -54,7 +53,6 @@ services:
     extends:
       file: docker-compose.yml
       service: meilisearch
-    container_name: !reset null
     restart: "no"
     environment:
       MEILI_MASTER_KEY: test-master-key
